@@ -212,7 +212,7 @@ export function SettingsScreen() {
           <span lang="en">This game is designed as a virtual entertainment experience and does not provide real-money gambling or wagering services.</span>
           <br />{signedIn ? '你的游戏进度保存在云端服务器，设置会自动同步到你的其他设备。' : canLogin ? '游客数据只保存在这台设备的浏览器中，登录后可以保存到云端。' : '你的进度只保存在这台设备的浏览器中，可以在上方导出存档备份。在线房间只在服务器运行期间存在。'}
           <br />
-          创始人：<b className="gold">Timothy Ong</b>（Founder of APEX）
+          创始人：<b className="gold">T</b>（Founder of APEX）
         </p>
       </div>
       {confirm && (

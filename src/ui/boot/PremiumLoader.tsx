@@ -82,7 +82,7 @@ export function PremiumLoader({ onReady }: { onReady: () => void }) {
         <span aria-hidden>虚拟游戏 · 仅供娱乐 · 不涉及真钱赌博 · NO REAL-MONEY GAMBLING</span>
       </div>
       <div className="apl-credits" aria-hidden>
-        <b>创始人</b> Timothy Ong · Founder of APEX<span>·</span>
+        <b>创始人</b> T · Founder of APEX<span>·</span>
         <b>游戏测试员</b> 熊
       </div>
     </div>
