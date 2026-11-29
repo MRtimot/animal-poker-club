@@ -36,6 +36,7 @@ import { useBlackjackDirector } from './animation/blackjack/useBlackjackDirector
 import { useBlackjackProgress } from './progress/blackjackTracker';
 import { useBaccaratDirector } from './animation/baccarat/useBaccaratDirector';
 import { useBaccaratProgress } from './progress/baccaratTracker';
+import { useSlotDirector } from './animation/slot/useSlotDirector';
 
 const DPR: Record<Quality, [number, number]> = { low: [0.75, 1], medium: [1, 1.5], high: [1, 2], ultra: [1.5, 2] };
 
@@ -48,6 +49,10 @@ const loadBlackjackScene = () => import('./three/blackjack/BlackjackScene');
 const loadBlackjackHUD = () => import('./ui/blackjack/BlackjackHUD');
 const loadBaccaratScene = () => import('./three/baccarat/BaccaratScene');
 const loadBaccaratHUD = () => import('./ui/baccarat/BaccaratHUD');
+const loadSlotScene = () => import('./three/slot/SlotScene');
+const loadSlotHUD = () => import('./ui/slot/SlotHUD');
+const loadSlotHub = () => import('./ui/slot/SlotHub');
+const loadSlotHubScene = () => import('./three/slot/SlotHubScene');
 const loadCreator = () => import('./ui/creator/CreatorScreen');
 const loadHub = () => import('./ui/home/HubScreen');
 const loadOnline = () => import('./ui/lobby/OnlineScreen');
@@ -99,6 +104,10 @@ const BlackjackScene = lazyRetry(() => loadBlackjackScene().then((m) => ({ defau
 const BlackjackHUD = lazyRetry(() => loadBlackjackHUD().then((m) => ({ default: m.BlackjackHUD })));
 const BaccaratScene = lazyRetry(() => loadBaccaratScene().then((m) => ({ default: m.BaccaratScene })));
 const BaccaratHUD = lazyRetry(() => loadBaccaratHUD().then((m) => ({ default: m.BaccaratHUD })));
+const SlotScene = lazyRetry(() => loadSlotScene().then((m) => ({ default: m.SlotScene })));
+const SlotHUD = lazyRetry(() => loadSlotHUD().then((m) => ({ default: m.SlotHUD })));
+const SlotHub = lazyRetry(() => loadSlotHub().then((m) => ({ default: m.SlotHub })));
+const SlotHubScene = lazyRetry(() => loadSlotHubScene().then((m) => ({ default: m.SlotHubScene })));
 const CreatorScreen = lazyRetry(() => loadCreator().then((m) => ({ default: m.CreatorScreen })));
 const HubScreen = lazyRetry(() => loadHub().then((m) => ({ default: m.HubScreen })));
 const OnlineScreen = lazyRetry(() => loadOnline().then((m) => ({ default: m.OnlineScreen })));
@@ -110,7 +119,7 @@ const PostFXLazy = lazyRetry(loadPostFX);
 /** 首屏完成后，在浏览器空闲时预取其他页面的代码（失败也没关系，真正进入时会重试） */
 function prefetchScreens() {
   const run = () => {
-    for (const load of [loadHub, loadOnline, loadLobby, loadGameScene, loadGameHUD, loadBlackjackScene, loadBlackjackHUD, loadBaccaratScene, loadBaccaratHUD, loadCreator, loadSettings, loadCollection]) load().catch(() => undefined);
+    for (const load of [loadHub, loadOnline, loadLobby, loadGameScene, loadGameHUD, loadBlackjackScene, loadBlackjackHUD, loadBaccaratScene, loadBaccaratHUD, loadSlotHub, loadSlotHubScene, loadSlotScene, loadSlotHUD, loadCreator, loadSettings, loadCollection]) load().catch(() => undefined);
     if (useSettings.getState().quality === 'high' || useSettings.getState().quality === 'ultra') loadPostFX().catch(() => undefined);
   };
   const ric = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
@@ -191,6 +200,7 @@ function Scene({ creatorAnim }: { creatorAnim: { name: AnimName; start: number }
   const view = useGame((s) => s.view);
   const bj = useGame((s) => s.bj);
   const bac = useGame((s) => s.bac);
+  const slot = useGame((s) => s.slot);
   const room = useGame((s) => s.room);
   const playerId = useGame((s) => s.playerId);
   const cameraMode = useGame((s) => s.cameraMode);
@@ -200,6 +210,8 @@ function Scene({ creatorAnim }: { creatorAnim: { name: AnimName; start: number }
   let content: ReactNode;
   if (screen === 'game' && bj) content = <BlackjackScene view={bj} />;
   else if (screen === 'game' && bac) content = <BaccaratScene view={bac} />;
+  else if (screen === 'game' && slot) content = <SlotScene view={slot} />;
+  else if (screen === 'slots') content = <SlotHubScene />;
   else if (screen === 'game' && view) content = <GameScene view={view} />;
   else if (screen === 'home') content = <HomeWorld />;
   else if (screen === 'creator' || screen === 'onboarding') content = <CreatorScene config={animal} anim={creatorAnim} />;
@@ -370,14 +382,17 @@ function Directors() {
   const screen = useGame((s) => s.screen);
   const bj = useGame((s) => s.bj);
   const bac = useGame((s) => s.bac);
+  const slot = useGame((s) => s.slot);
   const active = screen === 'game' ? view : null;
   const activeBj = screen === 'game' ? bj : null;
   const activeBac = screen === 'game' ? bac : null;
+  const activeSlot = screen === 'game' ? slot : null;
   useTableDirector(active);
   // 失败演出（所有模式共用）：自己输掉关键一局（输光出局 / 一局输掉一半以上筹码）时的电影化演出（只是画面表现）
-  useDefeatDirector(active, activeBj, activeBac);
+  useDefeatDirector(active, activeBj, activeBac, activeSlot);
   useBlackjackDirector(activeBj);
   useBaccaratDirector(activeBac);
+  useSlotDirector(activeSlot);
   useChatReactions(active, activeBj, activeBac);
   useProgressTracker(view, mode);
   useBlackjackProgress(bj, mode);
@@ -403,8 +418,10 @@ function HudConnector() {
   const view = useGame((s) => s.view);
   const bj = useGame((s) => s.bj);
   const bac = useGame((s) => s.bac);
+  const slot = useGame((s) => s.slot);
   if (bj) return <BlackjackHUD view={bj} />;
   if (bac) return <BaccaratHUD view={bac} />;
+  if (slot) return <SlotHUD view={slot} />;
   return view ? <GameHUD view={view} /> : null;
 }
 
@@ -419,7 +436,7 @@ export default function App() {
 function AppContent() {
   const screen = useGame((s) => s.screen);
   // 只订阅“是否有牌桌”，避免每次状态同步都重新渲染整个画布
-  const hasView = useGame((s) => s.view !== null || s.bj !== null || s.bac !== null);
+  const hasView = useGame((s) => s.view !== null || s.bj !== null || s.bac !== null || s.slot !== null);
   const room = useGame((s) => s.room);
   const quality = useSettings((s) => s.quality);
   const [ready, setReady] = useState(false);
@@ -457,7 +474,7 @@ function AppContent() {
   useEffect(() => {
     if (ready) prefetchScreens();
   }, [ready]);
-  const sceneKind = screen === 'game' ? 'game' : screen === 'creator' || screen === 'onboarding' ? 'creator' : screen === 'room' && room ? 'room' : 'home';
+  const sceneKind = screen === 'game' ? 'game' : screen === 'creator' || screen === 'onboarding' ? 'creator' : screen === 'room' && room ? 'room' : screen === 'slots' ? 'slots' : 'home';
 
   useEffect(() => {
     // 先确认登录状态（服务器验证会话），再重连之前的在线房间
@@ -535,6 +552,7 @@ function AppContent() {
         {screen === 'onboarding' && <OnboardingScreen />}
         {screen === 'profile' && <ProfileScreen />}
         {screen === 'quick' && <HubScreen />}
+        {screen === 'slots' && <SlotHub />}
         {screen === 'online' && <OnlineScreen />}
         {screen === 'room' && room && <RoomLobby />}
         {screen === 'room' && !room && <OnlineScreen />}

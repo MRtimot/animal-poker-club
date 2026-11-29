@@ -10,6 +10,7 @@ import { prefersReducedMotion } from '../../utils/reducedMotion';
 import { isPC } from '../../utils/pc';
 import { useDefeat } from '../../animation/defeat/defeatStore';
 import { defeatShot } from './defeatCamera';
+import { FRONT_WORLD_Z } from '../slot/layout';
 
 /** 当前镜头焦点（景深使用） */
 export const cameraFocus = new THREE.Vector3(0, 1, 0);
@@ -20,7 +21,7 @@ const BOARD_CENTER = new THREE.Vector3(boardPos(2)[0], 1.0, boardPos(2)[2]);
 const tmpV = new THREE.Vector3();
 
 /** 牌局 HUD 占用的屏幕区域（与 gameHud.css 中的 --hud-top / --hud-bottom 一致） */
-export type TablePreset = 'holdem' | 'blackjack' | 'baccarat';
+export type TablePreset = 'holdem' | 'blackjack' | 'baccarat' | 'slot';
 
 /** 21 点：顶栏下面还有庄家的牌条，底部操作区更高（与 blackjack.css 一致） */
 function blackjackInsets(w: number, h: number): { top: number; bottom: number } {
@@ -38,7 +39,16 @@ function baccaratInsets(w: number, h: number): { top: number; bottom: number } {
   return { top: 118, bottom: 168 };
 }
 
+/** 老虎机：顶栏 + 底部的下注 / 转动按钮（与 slot.css 一致） */
+function slotInsets(w: number, h: number): { top: number; bottom: number } {
+  if (h <= 520 && w >= 600) return { top: 48, bottom: 96 };
+  if (w <= 760) return h <= 700 ? { top: 96, bottom: 176 } : { top: 112, bottom: 214 };
+  if (w <= 1100 && h > w) return { top: 96, bottom: 220 };
+  return { top: 70, bottom: 132 };
+}
+
 export function hudInsets(w: number, h: number, preset: TablePreset = 'holdem'): { top: number; bottom: number } {
+  if (preset === 'slot') return slotInsets(w, h);
   if (preset === 'blackjack') return blackjackInsets(w, h);
   if (preset === 'baccarat') return baccaratInsets(w, h);
   if (w <= 760) return { top: 54, bottom: 196 };
@@ -115,7 +125,25 @@ export function CameraRig({ mode, layout, preset = 'holdem' }: { mode: CameraMod
     }
 
     // 基础机位
-    if (mode === 'overview' && (preset === 'blackjack' || preset === 'baccarat')) {
+    if (preset === 'slot') {
+      // 老虎机：正面看着转轮窗口；竖屏按机器宽度拉开距离（转轮必须看得清），横屏 / 电脑能看到旁边的动物与自己
+      // 机器正面在世界坐标里的 z（three/slot/layout.ts）
+      const fz = FRONT_WORLD_Z;
+      const tanH = Math.tan((wantFov * Math.PI) / 360) * aspect;
+      const fit = portrait ? 1.72 / Math.max(0.2, tanH) : 0;
+      if (mode === 'player') {
+        tmpPos.set(-0.55, portrait ? 3.4 : 3.4, portrait ? Math.max(fz + 5, fz + fit + 0.8) : fz + 5.2);
+        tmpLook.set(0.05, 2.25, fz);
+      } else if (portrait) {
+        tmpPos.set(0, 2.75, fz + fit);
+        tmpLook.set(0, 2.3, fz);
+      } else {
+        const short = size.height < 520;
+        // 手机横屏（很矮）：靠近一些，让转轮在底部操作区上方足够大
+        tmpPos.set(0.3, short ? 2.75 : 2.95, fz + (short ? 5.4 : aspect < 1.4 ? 7.6 : 6.6));
+        tmpLook.set(0.2, short ? 2.45 : 2.2, fz);
+      }
+    } else if (mode === 'overview' && (preset === 'blackjack' || preset === 'baccarat')) {
       // 21 点：视线从玩家越过桌面看向庄家，庄家、双方的牌与下注区都在画面里
       const short = !portrait && size.height < 520;
       tmpPos.set(0, portrait ? 11.6 : short ? 10.4 : aspect < 1.4 ? 9.8 : 8, portrait ? 8.4 : short ? 9.4 : aspect < 1.4 ? 9.4 : 8.5);

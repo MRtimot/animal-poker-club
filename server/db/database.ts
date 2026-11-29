@@ -159,6 +159,11 @@ const MIGRATIONS: { version: number; sql: string }[] = [
       ALTER TABLE player_progress ADD COLUMN refill_used INTEGER NOT NULL DEFAULT 0;
     `,
   },
+  {
+    // 老虎机统计（JSON：字段由 normalizeSlot 校验；旧存档自动补零）
+    version: 5,
+    sql: `ALTER TABLE player_statistics ADD COLUMN slot TEXT NOT NULL DEFAULT '{}';`,
+  },
 ];
 
 export function openDatabase(file: string): DB {

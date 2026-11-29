@@ -16,7 +16,11 @@ import { DEALER_ID, type BjRoundFacts, type BlackjackView } from '../src/core/bl
 import { BaccaratController, type BaccaratState } from '../src/core/baccarat/controller';
 import { bacTierById } from '../src/core/baccarat/rules';
 import { BAC_DEALER_ID, type BacRoundFacts, type BaccaratView } from '../src/core/baccarat/types';
-import { GAME_MODES, gameModeOf, isGameMode } from '../src/core/gameMode';
+import { SlotController, type SlotState } from '../src/core/slot/controller';
+import { slotHostProfile } from '../src/core/slot/hosts';
+import { machineById } from '../src/core/slot/machines';
+import { isSlotMachineId, type SlotSpinFacts } from '../src/core/slot/types';
+import { DEFAULT_GAME_MODE, GAME_MODES, gameModeOf, isRoomGameMode } from '../src/core/gameMode';
 import {
   BLIND_OPTIONS,
   CHIP_OPTIONS,
@@ -54,6 +58,7 @@ export interface AccountLink {
   recordGame(userId: string, key: string, f: GameFacts): ProgressEvent | null;
   recordBlackjack(userId: string, key: string, f: BjRoundFacts, useWallet: boolean): ProgressEvent | null;
   recordBaccarat(userId: string, key: string, f: BacRoundFacts, useWallet: boolean): ProgressEvent | null;
+  recordSlot(userId: string, key: string, f: SlotSpinFacts, useWallet: boolean): ProgressEvent | null;
   chipsOf(userId: string): number;
   refillChips(userId: string, below: number, amount: number): number | string;
   refillsLeft(userId: string): number;
@@ -106,6 +111,8 @@ interface RoomRec {
   bj?: BlackjackState | null;
   /** 百家乐牌桌（与 game / bj 同一时间只会有一个） */
   bac?: BaccaratState | null;
+  /** 单人老虎机（与 game / bj / bac 同一时间只会有一个） */
+  slot?: SlotState | null;
   /** 多人房间里每名玩家已经补充过几次桌上筹码（每个房间最多 3 次；换游戏模式也不清零） */
   rebuys?: Record<string, number>;
   chat: ChatMessage[];
@@ -181,6 +188,7 @@ class Tx {
   ctrl: GameController | null = null;
   bjc: BlackjackController | null = null;
   bacc: BaccaratController | null = null;
+  slotc: SlotController | null = null;
   collision = false;
   /** 请求者已经不在房间里 */
   notMember = false;
@@ -190,6 +198,7 @@ class Tx {
     private hydrate: (tx: Tx) => GameController | null,
     private hydrateBj: (tx: Tx) => BlackjackController | null,
     private hydrateBac: (tx: Tx) => BaccaratController | null,
+    private hydrateSlot: (tx: Tx) => SlotController | null,
   ) {}
 
   touch() {
@@ -210,9 +219,14 @@ class Tx {
     if (!this.bacc) this.bacc = this.hydrateBac(this);
     return this.bacc;
   }
+  /** 老虎机的控制器 */
+  slot(): SlotController | null {
+    if (!this.slotc) this.slotc = this.hydrateSlot(this);
+    return this.slotc;
+  }
   /** 当前牌桌（任何一种游戏）的控制器 */
-  table(): GameController | BlackjackController | BaccaratController | null {
-    return this.controller() ?? this.blackjack() ?? this.baccarat();
+  table(): GameController | BlackjackController | BaccaratController | SlotController | null {
+    return this.controller() ?? this.blackjack() ?? this.baccarat() ?? this.slot();
   }
   error(message: string) {
     this.direct.push({ t: 'error', message });
@@ -399,6 +413,35 @@ export class RoomServer {
     return c;
   };
 
+  private hydrateSlot = (tx: Tx): SlotController | null => {
+    const room = tx.room;
+    if (!room?.slot) return null;
+    const c = SlotController.fromState(JSON.parse(JSON.stringify(room.slot)), { autoRun: false });
+    this.wireSlot(tx, c);
+    return c;
+  };
+
+  /** 把老虎机控制器接到本次修改上：结算、账号筹码、补给（只有单人模式；登录玩家押账号的虚拟筹码） */
+  private wireSlot(tx: Tx, c: SlotController) {
+    const room = tx.room!;
+    const key = `${room.instanceId}:${room.gameSeq}`;
+    const accounts = this.accounts;
+    const userOf = (id: string) => (room.solo && accounts ? (room.members.find((m) => m.id === id)?.userId ?? null) : null);
+    c.hooks = {
+      balanceOf: (id) => {
+        const userId = userOf(id);
+        if (!userId) return null;
+        try {
+          return Math.max(0, accounts!.chipsOf(userId) - this.heldElsewhere(userId, room.code));
+        } catch {
+          return null;
+        }
+      },
+      ...this.refillHooks(room, userOf, () => c.engine.minBet),
+      onRound: (facts) => this.settleSlot(room, c.engine.playerId, facts, `${key}:slot:${facts.spinId}`),
+    };
+  }
+
   /** 把百家乐控制器接到本次修改上：台词、结算、持久筹码（与 21 点相同：只有登录玩家的单人桌使用账号筹码） */
   /**
    * 补充筹码（21 点、百家乐共用）：
@@ -510,6 +553,13 @@ export class RoomServer {
       const ph = rec.room.bac.engine.phase;
       if (ph !== 'round-end' && ph !== 'idle') held += p.bets.player + p.bets.banker + p.bets.tie;
     }
+    // 老虎机：正在转动的那一注（结果公开、结算之前）
+    for (const [other, rec] of this.cache) {
+      if (other === code || !rec.room.slot || !rec.room.solo) continue;
+      const m = rec.room.members.find((x) => x.userId === userId);
+      const e = rec.room.slot.engine;
+      if (m && e.playerId === m.id && e.phase === 'spinning') held += e.inPlay;
+    }
     return held;
   }
 
@@ -538,7 +588,7 @@ export class RoomServer {
     try {
       for (let attempt = 0; attempt < 8; attempt++) {
         const base = await this.getRoomRec(code);
-        const tx = new Tx(base ? (JSON.parse(JSON.stringify(base.room)) as RoomRec) : null, this.hydrate, this.hydrateBj, this.hydrateBac);
+        const tx = new Tx(base ? (JSON.parse(JSON.stringify(base.room)) as RoomRec) : null, this.hydrate, this.hydrateBj, this.hydrateBac, this.hydrateSlot);
         fn(tx);
         if (tx.collision) return tx;
         if (tx.ctrl && tx.room && !tx.deleted) {
@@ -553,6 +603,7 @@ export class RoomServer {
         }
         if (tx.bjc && tx.room && !tx.deleted && tx.changed) tx.room.bj = tx.bjc.toState();
         if (tx.bacc && tx.room && !tx.deleted && tx.changed) tx.room.bac = tx.bacc.toState();
+        if (tx.slotc && tx.room && !tx.deleted && tx.changed) tx.room.slot = tx.slotc.toState();
         if (tx.changed && tx.room && !tx.deleted) {
           const now = Date.now();
           // 旧版本的房间记录没有这些时间：从现在开始计算
@@ -590,7 +641,7 @@ export class RoomServer {
         return tx;
       }
       requester?.conn?.send({ t: 'error', message: '服务器繁忙，请重试' });
-      return new Tx(null, this.hydrate, this.hydrateBj, this.hydrateBac);
+      return new Tx(null, this.hydrate, this.hydrateBj, this.hydrateBac, this.hydrateSlot);
     } finally {
       release();
       if (this.locks.get(code) === chained) this.locks.delete(code);
@@ -646,6 +697,7 @@ export class RoomServer {
       let ctrl: GameController | null = null;
       let bjc: BlackjackController | null = null;
       let bacc: BaccaratController | null = null;
+      let slotc: SlotController | null = null;
       for (const s of local) {
         if (!latest.members.some((m) => m.id === s.playerId)) continue;
         if (s.lastRoomJson !== info) {
@@ -664,6 +716,10 @@ export class RoomServer {
           bacc ??= BaccaratController.fromState(JSON.parse(JSON.stringify(latest.bac)), { autoRun: false });
           this.sendBaccarat(s, latest, bacc, s.playerId);
         }
+        if (latest.slot) {
+          slotc ??= SlotController.fromState(JSON.parse(JSON.stringify(latest.slot)), { autoRun: false });
+          this.sendSlot(s, latest, slotc, s.playerId);
+        }
       }
     }
     this.arm(ev.code, ev.by === this.store.instanceId);
@@ -675,7 +731,7 @@ export class RoomServer {
     if (old) clearTimeout(old);
     this.wake.delete(code);
     const rec = this.cache.get(code);
-    const at = rec?.room.game?.pending?.at ?? rec?.room.bj?.pending?.at ?? rec?.room.bac?.pending?.at;
+    const at = rec?.room.game?.pending?.at ?? rec?.room.bj?.pending?.at ?? rec?.room.bac?.pending?.at ?? rec?.room.slot?.pending?.at;
     if (!rec || at == null || rec.room.game?.gameOver) return;
     const hasLocal = [...this.sessions.values()].some((s) => s.conn && s.roomCode === code);
     if (!primary && !hasLocal) return;
@@ -1003,7 +1059,7 @@ export class RoomServer {
         if (s.roomCode) await this.leave(s);
         await this.createRoom(
           s,
-          { gameMode: solo.baccarat ? 'baccarat' : solo.blackjack ? 'blackjack-21' : 'texas-holdem', maxPlayers: solo.opponents.length + 1, startingChips: solo.startingChips, smallBlind: solo.smallBlind, bigBlind: solo.bigBlind, turnSeconds: 45 },
+          { gameMode: solo.slot ? 'slot-machine' : solo.baccarat ? 'baccarat' : solo.blackjack ? 'blackjack-21' : 'texas-holdem', maxPlayers: solo.opponents.length + 1, startingChips: solo.startingChips, smallBlind: solo.smallBlind, bigBlind: solo.bigBlind, turnSeconds: 45 },
           solo,
         );
         return;
@@ -1132,7 +1188,7 @@ export class RoomServer {
         case 'setMode': {
           if (!isHost) return tx.error('只有房主可以切换游戏模式');
           if (room.status !== 'lobby' || room.solo) return tx.error('牌局进行中不能切换游戏模式');
-          if (!isGameMode(msg.gameMode)) return tx.error('没有这个游戏模式');
+          if (!isRoomGameMode(msg.gameMode)) return tx.error('在线房间没有这个游戏模式');
           if (gameModeOf(room.settings) === msg.gameMode) return;
           room.settings.gameMode = msg.gameMode;
           // 换了玩法：请大家重新确认准备
@@ -1159,6 +1215,34 @@ export class RoomServer {
             !cmd || typeof cmd !== 'object' || typeof cmd.type !== 'string' || !Number.isSafeInteger(msg.round)
               ? '无效操作'
               : c.handle(me.id, cmd.type === 'bet' ? { type: 'bet', bets: cmd.bets } : ({ type: cmd.type } as Exclude<typeof cmd, { type: 'bet' }>), { round: msg.round });
+          if (actionId) {
+            me.recentActions = [...(me.recentActions ?? []), [actionId, result] as [string, string | null]].slice(-30);
+            tx.touch();
+          }
+          if (!result) tx.touch();
+          reply(result);
+          return;
+        }
+        case 'slot': {
+          const actionId = typeof msg.actionId === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(msg.actionId) ? msg.actionId : null;
+          const reply = (message: string | null, duplicate = false) => {
+            const ack: ServerMessage | null = actionId ? { t: 'ack', actionId, ok: !message, ...(message ? { message } : {}), ...(duplicate ? { duplicate } : {}) } : null;
+            if (!ack) {
+              if (message) tx.error(message);
+            } else if (!message && !duplicate) tx.to(s.sessionId, ack);
+            else tx.direct.push(ack);
+          };
+          const c = tx.slot();
+          if (!c) return reply('当前没有老虎机');
+          const seen = me.recentActions?.find(([id]) => id === actionId);
+          if (actionId && seen) return reply(seen[1], true);
+          const cmd = msg.cmd;
+          // 每个命令都必须带当前的第几转（重复 / 过期 / 伪造的一律拒绝）；下注金额由引擎校验（只接受机器的下注选项）
+          const type = cmd && typeof cmd === 'object' ? cmd.type : null;
+          const result =
+            !Number.isSafeInteger(msg.round) || (type !== 'spin' && type !== 'stop' && type !== 'rebuy')
+              ? '无效操作'
+              : c.handle(me.id, type === 'spin' ? { type, bet: (cmd as { bet: unknown }).bet as number } : { type }, { round: msg.round });
           if (actionId) {
             me.recentActions = [...(me.recentActions ?? []), [actionId, result] as [string, string | null]].slice(-30);
             tx.touch();
@@ -1241,7 +1325,7 @@ export class RoomServer {
           return;
         }
         case 'restartSolo': {
-          if (!room.solo || !isHost || room.bj || room.bac) return tx.error('当前不是单人对局');
+          if (!room.solo || !isHost || room.bj || room.bac || room.slot) return tx.error('当前不是单人对局');
           const c = tx.controller();
           if (room.status === 'playing' && !c?.isGameOver()) return tx.error('游戏仍在进行中');
           for (const m of room.members) m.chips = room.settings.startingChips;
@@ -1259,14 +1343,16 @@ export class RoomServer {
         case 'backToLobby': {
           if (!isHost) return tx.error('只有房主可以返回大厅');
           const c = tx.controller();
-          const tableGame = tx.blackjack() ?? tx.baccarat();
+          const tableGame = tx.blackjack() ?? tx.baccarat() ?? tx.slot();
           if (tableGame ? !tableGame.betweenRounds() : room.status === 'playing' && !c?.isGameOver()) return tx.error(tableGame ? '这一局结束后才能返回大厅' : '游戏仍在进行中');
           tx.ctrl = null;
           tx.bjc = null;
           tx.bacc = null;
+          tx.slotc = null;
           room.game = null;
           room.bj = null;
           room.bac = null;
+          room.slot = null;
           room.status = 'lobby';
           room.waitingSince = Date.now();
           room.finishedAt = null;
@@ -1332,7 +1418,7 @@ export class RoomServer {
         this.addHuman(t, s);
         if (solo) {
           for (const o of solo.opponents) this.pushAI(room, o.personality, o.difficulty, o.character);
-          t.system(solo.baccarat ? `欢迎来到百家乐牌桌！${bacTierById(solo.baccarat.tier).name}，闲 1:1 · 庄 1:1 抽 5% · 和 8:1` : solo.blackjack ? `欢迎来到 21 点牌桌！${tierById(solo.blackjack.tier).name}，祝你好运 🍀` : `欢迎来到动物扑克俱乐部！本局盲注 ${solo.smallBlind}/${solo.bigBlind}，祝你好运 🍀`);
+          t.system(solo.slot ? `欢迎来到${machineById(solo.slot.machine).name}（${machineById(solo.slot.machine).en}）！虚拟金币，仅供娱乐` : solo.baccarat ? `欢迎来到百家乐牌桌！${bacTierById(solo.baccarat.tier).name}，闲 1:1 · 庄 1:1 抽 5% · 和 8:1` : solo.blackjack ? `欢迎来到 21 点牌桌！${tierById(solo.blackjack.tier).name}，祝你好运 🍀` : `欢迎来到动物扑克俱乐部！本局盲注 ${solo.smallBlind}/${solo.bigBlind}，祝你好运 🍀`);
           t.to(s.sessionId, { t: 'chatHistory', messages: room.chat });
           this.startGame(t);
         } else {
@@ -1352,7 +1438,9 @@ export class RoomServer {
     const startingChips = CHIP_OPTIONS.includes(Number(s.startingChips)) ? Number(s.startingChips) : 1000;
     const blinds = BLIND_OPTIONS.find(([sb, bb]) => sb === Number(s.smallBlind) && bb === Number(s.bigBlind)) ?? BLIND_OPTIONS[0];
     const turnSeconds = [15, 20, 30, 45, 60].includes(Number(s.turnSeconds)) ? Number(s.turnSeconds) : 30;
-    return { gameMode: gameModeOf(s), maxPlayers, startingChips, smallBlind: blinds[0], bigBlind: blinds[1], turnSeconds };
+    // 老虎机只有单人模式：在线房间不接受（旧客户端 / 伪造的设置一律当作德州扑克）
+    const mode = gameModeOf(s);
+    return { gameMode: isRoomGameMode(mode) ? mode : DEFAULT_GAME_MODE, maxPlayers, startingChips, smallBlind: blinds[0], bigBlind: blinds[1], turnSeconds };
   }
 
   private cleanSolo(x: any): SoloSettings | null {
@@ -1360,7 +1448,10 @@ export class RoomServer {
     const bj = x?.blackjack && typeof x.blackjack === 'object' ? { dealer: isDealerChoice(x.blackjack.dealer) ? x.blackjack.dealer : ('auto' as const), tier: tierById(x.blackjack.tier).id } : null;
     // 百家乐同样是玩家对庄家（可以没有同桌）
     const bac = !bj && x?.baccarat && typeof x.baccarat === 'object' ? { dealer: isDealerChoice(x.baccarat.dealer) ? x.baccarat.dealer : ('auto' as const), tier: bacTierById(x.baccarat.tier).id } : null;
-    const table = bj || bac;
+    // 老虎机：只有自己和机器（不接受同桌）
+    const slot = !bj && !bac && x?.slot && typeof x.slot === 'object' && isSlotMachineId(x.slot.machine) ? { machine: x.slot.machine } : null;
+    if (slot && Array.isArray(x.opponents) && x.opponents.length > 0) return null;
+    const table = bj || bac || slot;
     if (!x || !Array.isArray(x.opponents) || x.opponents.length < (table ? 0 : 1) || x.opponents.length > (table ? 3 : 7)) return null;
     const startingChips = Number(x.startingChips);
     if (!CHIP_OPTIONS.includes(startingChips)) return null;
@@ -1372,7 +1463,7 @@ export class RoomServer {
       // 玩家保存的角色：名字与外观都在服务器端重新校验
       ...(o?.character && typeof o.character === 'object' ? { character: { name: this.profileFor(null, { name: o.character.name }).name, animal: sanitizeAnimal(o.character.animal) } } : {}),
     }));
-    return { opponents, startingChips, smallBlind: blinds[0], bigBlind: blinds[1], ...(bj ? { blackjack: bj } : {}), ...(bac ? { baccarat: bac } : {}) };
+    return { opponents, startingChips, smallBlind: blinds[0], bigBlind: blinds[1], ...(bj ? { blackjack: bj } : {}), ...(bac ? { baccarat: bac } : {}), ...(slot ? { slot } : {}) };
   }
 
   private pushAI(room: RoomRec, p: any, d: any, character?: { name: string; animal: PlayerProfile['animal'] }) {
@@ -1438,6 +1529,9 @@ export class RoomServer {
       // 百家乐一局中途离开：结果早已确定，按真实结果结算一次（之后这一局不再算他）
       const bacFacts = tx.baccarat()?.leaveFacts(id);
       if (bacFacts && m.userId) this.settleBaccarat(room, [{ playerId: id, facts: bacFacts }], `${room.instanceId}:${room.gameSeq}:bac:${bacFacts.roundId}`);
+      // 老虎机转动途中离开：结果在转动开始时已经确定，按真实结果结算一次（与正常结束用同一个结算键，不会重复）
+      const slotFacts = tx.slot()?.leaveFacts();
+      if (slotFacts && m.userId) this.settleSlot(room, id, slotFacts, `${room.instanceId}:${room.gameSeq}:slot:${slotFacts.spinId}`);
       tx.table()?.removePlayer(id);
     }
     room.members = room.members.filter((x) => x.id !== id);
@@ -1467,6 +1561,7 @@ export class RoomServer {
     room.gameSeq++;
     if (gameModeOf(room.settings) === 'blackjack-21') return this.startBlackjack(tx);
     if (gameModeOf(room.settings) === 'baccarat') return this.startBaccarat(tx);
+    if (gameModeOf(room.settings) === 'slot-machine') return this.startSlot(tx);
     const seats: SeatConfig[] = room.members.map((m) => ({
       id: m.id,
       profile: m.profile,
@@ -1493,6 +1588,8 @@ export class RoomServer {
     tx.bjc = null;
     room.bac = null;
     tx.bacc = null;
+    room.slot = null;
+    tx.slotc = null;
     tx.ctrl = c;
     this.wire(tx, c);
     if (!room.solo) tx.system('游戏开始！祝大家好运 🍀');
@@ -1530,8 +1627,10 @@ export class RoomServer {
     room.finishedAt = null;
     room.game = null;
     room.bac = null;
+    room.slot = null;
     tx.ctrl = null;
     tx.bacc = null;
+    tx.slotc = null;
     tx.bjc = c;
     this.wireBj(tx, c);
     for (const m of room.members) {
@@ -1572,8 +1671,10 @@ export class RoomServer {
     room.finishedAt = null;
     room.game = null;
     room.bj = null;
+    room.slot = null;
     tx.ctrl = null;
     tx.bjc = null;
+    tx.slotc = null;
     tx.bacc = c;
     this.wireBac(tx, c);
     for (const m of room.members) {
@@ -1583,6 +1684,55 @@ export class RoomServer {
     if (!room.solo) tx.system('百家乐开始！闲 1:1 · 庄 1:1 抽 5% · 和 8:1');
     c.start();
     tx.touch();
+  }
+
+  /** 开一台老虎机（只有登录玩家的单人模式）：随机数、停止位置、判奖、派彩全部在服务器；客户端只负责转轮动画 */
+  private startSlot(tx: Tx) {
+    const room = tx.room!;
+    const machine = room.solo ? room.soloSettings?.slot?.machine : undefined;
+    const me = room.members.find((m) => !m.isAI);
+    if (!machine || !me) {
+      tx.error('老虎机只有单人模式');
+      return;
+    }
+    const wallet = !!this.accounts && !!me.userId;
+    const c = new SlotController({
+      machineId: machine,
+      player: { id: me.id, profile: me.profile },
+      economy: wallet ? 'profile' : 'table',
+      chips: room.settings.startingChips,
+      refillTo: wallet ? REFILL_CHIPS : room.settings.startingChips,
+      host: slotHostProfile(machine),
+      pace: this.opts.pace,
+      autoRun: false,
+    });
+    me.recentActions = undefined;
+    room.status = 'playing';
+    room.waitingSince = null;
+    room.finishedAt = null;
+    room.game = null;
+    room.bj = null;
+    room.bac = null;
+    tx.ctrl = null;
+    tx.bjc = null;
+    tx.bacc = null;
+    tx.slotc = c;
+    this.wireSlot(tx, c);
+    c.start();
+    tx.touch();
+  }
+
+  /** 老虎机一转结算：每转恰好一次（key = 房间实例 + 场次 + spinId，重试 / 重放 / 中途离开都不会重复） */
+  private settleSlot(room: RoomRec, playerId: string, facts: SlotSpinFacts, key: string) {
+    if (!this.accounts) return;
+    const m = room.members.find((x) => x.id === playerId);
+    if (!m || m.isAI || !m.userId) return;
+    try {
+      const ev = this.accounts.recordSlot(m.userId, key, facts, room.solo);
+      if (ev) this.pushProgress(m.userId, ev);
+    } catch (err) {
+      console.error('[结算] 保存老虎机结果失败', err);
+    }
   }
 
   // ───────────── 结算（交给账号系统） ─────────────
@@ -1729,7 +1879,7 @@ export class RoomServer {
   // ───────────── 发送给客户端 ─────────────
 
   roomInfo(room: RoomRec): RoomInfo {
-    const chipsMap = new Map(room.game?.engine.players.map((p) => [p.id, p.chips]) ?? room.bj?.engine.players.map((p) => [p.id, p.balance]) ?? room.bac?.engine.players.map((p) => [p.id, p.balance]) ?? []);
+    const chipsMap = new Map(room.game?.engine.players.map((p) => [p.id, p.chips]) ?? room.bj?.engine.players.map((p) => [p.id, p.balance]) ?? room.bac?.engine.players.map((p) => [p.id, p.balance]) ?? (room.slot ? [[room.slot.engine.playerId, room.slot.engine.balance] as [string, number]] : []));
     return {
       code: room.code,
       hostId: room.hostId,
@@ -1756,6 +1906,13 @@ export class RoomServer {
     if (room.game) this.sendState(s, room, GameController.fromState(JSON.parse(JSON.stringify(room.game)), { autoRun: false }), s.playerId, true);
     else if (room.bj) this.sendBlackjack(s, room, BlackjackController.fromState(JSON.parse(JSON.stringify(room.bj)), { autoRun: false }), s.playerId, true);
     else if (room.bac) this.sendBaccarat(s, room, BaccaratController.fromState(JSON.parse(JSON.stringify(room.bac)), { autoRun: false }), s.playerId, true);
+    else if (room.slot) this.sendSlot(s, room, SlotController.fromState(JSON.parse(JSON.stringify(room.slot)), { autoRun: false }), s.playerId);
+  }
+
+  /** 发送老虎机视图（很小，每次都发完整的）：转动途中只有停止位置；中奖与派彩在公开之后才有 */
+  private sendSlot(s: Session, room: RoomRec, c: SlotController, id: string) {
+    if (!s.conn || c.engine.playerId !== id) return;
+    s.conn.send({ t: 'slotState', view: { ...c.getView(id), refillsLeft: this.refillsLeftFor(room, id) } });
   }
 
   /** 发送百家乐视图：只有已经公开的牌；牌靴顺序与没公开的牌永远不发出。同一局只附带新增事件 */

@@ -48,6 +48,16 @@ export function FinalCTASection() {
             </span>
             <span className="home-bj-go">PLAY BACCARAT →</span>
           </button>
+          <button type="button" className="home-bj home-slot" onClick={a.slots}>
+            <span className="home-bj-suit" aria-hidden>
+              ♣
+            </span>
+            <span className="home-bj-text">
+              <b>SLOT MACHINE</b>
+              <small>FIVE UNIQUE MACHINES · VIRTUAL COINS ONLY</small>
+            </span>
+            <span className="home-bj-go">ENTER SLOT HUB →</span>
+          </button>
           </div>
         </Reveal>
       </div>
@@ -64,6 +74,7 @@ export function HomeFooter() {
     ['AI 对战', a.aiMode],
     ['21 点', a.blackjack],
     ['百家乐', a.baccarat],
+    ['老虎机', a.slots],
     ['动物创建器', a.creator],
     ['我的收藏', a.collection],
     ['游戏规则', a.rules],

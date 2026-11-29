@@ -92,6 +92,11 @@ export function HomeScreen() {
         set({ hubMode: 'baccarat' });
         setScreen(created ? 'quick' : 'creator');
       },
+      slots: () => {
+        enterOnEntryGesture();
+        set({ hubMode: 'slot-machine' });
+        setScreen(created ? 'slots' : 'creator');
+      },
       createRoom: () => {
         enterOnEntryGesture();
         set({ onlineTab: 'create' });

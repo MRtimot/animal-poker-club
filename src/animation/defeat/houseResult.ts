@@ -6,6 +6,10 @@
 import type { BaccaratView } from '../../core/baccarat/types';
 import { BAC_DEALER_ID } from '../../core/baccarat/types';
 import type { BlackjackView } from '../../core/blackjack/types';
+import type { SlotView } from '../../core/slot/types';
+import { SLOT_HOST_ID } from '../../core/slot/types';
+import { machineById } from '../../core/slot/machines';
+import { slotLayout } from '../../three/slot/layout';
 import { DEALER_ID } from '../../core/blackjack/types';
 import { betTotal } from '../../core/baccarat/rules';
 import type { PlayerProfile } from '../../core/player/profile';
@@ -48,6 +52,33 @@ export function blackjackOutcome(v: BlackjackView): RoundOutcome | null {
   if (!me || !o) return null;
   const lost = Math.max(0, -o.profit);
   return { lost, startStack: me.balance + lost, busted: me.balance < v.rules.minBet, heavyMin: HOUSE_HEAVY_MIN_BETS * v.rules.minBet };
+}
+
+/**
+ * 老虎机：一转的净输赢 = 派彩 − 下注（中了小奖但比下注少，也是净输）。
+ * 输光（余额不够这台机器的最低下注）= 完整版；一转输掉这一转之前余额的一半以上且至少 10 个最低下注 = 简短版；普通没中奖不演。
+ */
+export function slotOutcome(v: SlotView): RoundOutcome | null {
+  const o = v.outcome;
+  const spin = v.spin;
+  if (!o || !spin || v.phase === 'spinning') return null;
+  const lost = Math.max(0, spin.bet - o.payout);
+  const minBet = machineById(v.machineId).bets[0];
+  // 公开之后：余额已经扣了下注、加上了派彩
+  return { lost, startStack: v.balance + lost, busted: v.balance < minBet, heavyMin: HOUSE_HEAVY_MIN_BETS * minBet };
+}
+
+export function slotStage(v: SlotView): DefeatStage {
+  return {
+    mode: 'slot-machine',
+    round: v.round,
+    viewerId: v.viewerId,
+    layout: slotLayout(v.viewerId),
+    cast: [
+      { id: v.viewerId, profile: v.player.profile, aiPersonality: null, busted: false, sittingOut: false },
+      { id: SLOT_HOST_ID, profile: v.host.profile, aiPersonality: null, busted: false, sittingOut: false },
+    ],
+  };
 }
 
 function houseCast(players: readonly { id: string; left: boolean; isAI: boolean; aiPersonality?: AIPersonality; profile: PlayerProfile }[], dealerId: string, dealer: PlayerProfile): CastMember[] {

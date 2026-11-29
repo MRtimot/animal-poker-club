@@ -44,7 +44,10 @@ export function DefeatOverlay({ gameOver = false }: { gameOver?: boolean }) {
   const dark = full && (phase === 'blackout' || phase === 'defeated');
   const canSkip = seen && SKIPPABLE.includes(phase) && !(skipped && full);
   const house = seq.mode !== 'texas-holdem';
-  const unit = house ? '局' : '手';
+  const slot = seq.mode === 'slot-machine';
+  // 老虎机按“转”、用虚拟金币；其他庄家游戏按“局”；德州按“手”
+  const unit = slot ? '转' : house ? '局' : '手';
+  const money = slot ? '虚拟金币' : '筹码';
 
   return (
     <div className={`dcine ${full ? 'full' : 'short'} ph-${phase}${seq.reduced ? ' reduced' : ''}`} aria-live="polite">
@@ -71,7 +74,7 @@ export function DefeatOverlay({ gameOver = false }: { gameOver?: boolean }) {
             你出局了
           </h2>
           <div className="dcine-rule" aria-hidden />
-          <p className="dcine-sub">{gameOver ? '牌桌会记住这一手。' : `这一${unit}，你输掉了全部筹码。`}</p>
+          <p className="dcine-sub">{gameOver ? '牌桌会记住这一手。' : `这一${unit}，你输掉了全部${money}。`}</p>
           <div className="dcine-actions">
             {gameOver ? (
               <>
@@ -85,7 +88,7 @@ export function DefeatOverlay({ gameOver = false }: { gameOver?: boolean }) {
             ) : (
               <>
                 <button type="button" className="dcine-btn primary" onClick={finishDefeat} autoFocus>
-                  {house ? '回到牌桌' : '继续观战'}
+                  {slot ? '回到机器' : house ? '回到牌桌' : '继续观战'}
                 </button>
                 <button type="button" className="dcine-btn" onClick={() => session.leave(mode === 'online' ? 'online' : 'home')}>
                   {mode === 'online' ? '离开房间' : '返回俱乐部'}
@@ -101,7 +104,7 @@ export function DefeatOverlay({ gameOver = false }: { gameOver?: boolean }) {
           <div className="dcine-eyebrow">DEFEATED</div>
           <div className="dcine-caption-title">这一{unit}，你输了</div>
           <div className="dcine-caption-sub">
-            输掉 {formatChips(seq.lost)} 筹码 · {Math.round(seq.ratio * 100)}%
+            输掉 {formatChips(seq.lost)} {money} · {Math.round(seq.ratio * 100)}%
           </div>
         </div>
       )}

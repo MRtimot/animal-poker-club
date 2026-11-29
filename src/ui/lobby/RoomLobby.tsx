@@ -8,7 +8,7 @@ import { ChatPanel } from '../game/ChatPanel';
 import { formatChips } from '../../utils/format';
 import { useIsPC } from '../../utils/pc';
 import { enterOnEntryGesture } from '../../display/fullscreen';
-import { GAME_MODES, MODE_SUIT, gameModeOf, isHouseGame, type GameMode } from '../../core/gameMode';
+import { GAME_MODES, MODE_SUIT, ROOM_GAME_MODES, gameModeOf, isHouseGame } from '../../core/gameMode';
 import { VirtualTag } from '../notice/GameNotice';
 
 export function RoomLobby() {
@@ -125,7 +125,7 @@ export function RoomLobby() {
         <div className="field lobby-mode">
           <label>游戏模式{isHost ? '' : '（由房主选择）'}</label>
           {isHost ? (
-            <Seg options={(Object.keys(GAME_MODES) as GameMode[]).map((m) => ({ value: m, label: `${MODE_SUIT[m]} ${GAME_MODES[m].name}` }))} value={mode} onChange={(m) => m !== mode && net.setMode(m)} />
+            <Seg options={ROOM_GAME_MODES.map((m) => ({ value: m, label: `${MODE_SUIT[m]} ${GAME_MODES[m].name}` }))} value={mode} onChange={(m) => m !== mode && net.setMode(m)} />
           ) : (
             <div className="tag">
               {MODE_SUIT[mode]} {GAME_MODES[mode].name} · {GAME_MODES[mode].en}

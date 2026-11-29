@@ -4,6 +4,7 @@ import { onIdentityChanged, onServerAccount, onServerProgress } from '../store/a
 import type { PlayerAction } from '../core/table/types';
 import type { BjCommand } from '../core/blackjack/types';
 import type { BacCommand } from '../core/baccarat/types';
+import type { SlotCommand } from '../core/slot/types';
 import type { GameMode } from '../core/gameMode';
 import type { AIDifficulty, AIPersonality } from '../core/ai/ai';
 import { useGame } from '../store/gameStore';
@@ -309,7 +310,7 @@ class NetClient {
     this.disconnect();
     const g = useGame.getState();
     if (g.mode === 'online' || g.room) {
-      g.set({ mode: null, view: null, bj: null, bac: null, room: null, chat: [], pendingAction: null });
+      g.set({ mode: null, view: null, bj: null, bac: null, slot: null, room: null, chat: [], pendingAction: null });
       if (g.screen === 'room' || g.screen === 'game') g.setScreen('online');
     }
     g.toast(message, 'error');
@@ -330,7 +331,7 @@ class NetClient {
         /* 连接已经断开：交给服务器的断线清理 */
       }
       rememberRoom(null);
-      g.set({ room: null, view: null, bj: null, bac: null, mode: null, chat: [], pendingAction: null });
+      g.set({ room: null, view: null, bj: null, bac: null, slot: null, mode: null, chat: [], pendingAction: null });
       if (g.screen === 'room' || g.screen === 'game') g.setScreen(g.room?.solo ? 'quick' : 'online');
     }
     // 旧连接上还在路上的消息属于旧身份，不能再处理
@@ -377,8 +378,8 @@ class NetClient {
         }
         return;
       }
-      // 三种牌桌的状态都要忽略（以前漏了百家乐：离开在线百家乐房间后，路上的旧状态会把玩家从首页拉回一张卡住的牌桌）
-      if (msg.t === 'state' || msg.t === 'bjState' || msg.t === 'bacState' || msg.t === 'chat' || msg.t === 'chatHistory') return;
+      // 所有牌桌 / 机器的状态都要忽略（以前漏了百家乐：离开在线百家乐房间后，路上的旧状态会把玩家从首页拉回一张卡住的牌桌）
+      if (msg.t === 'state' || msg.t === 'bjState' || msg.t === 'bacState' || msg.t === 'slotState' || msg.t === 'chat' || msg.t === 'chatHistory') return;
     }
     switch (msg.t) {
       case 'welcome': {
@@ -396,7 +397,7 @@ class NetClient {
           rememberRoom(null);
           g.toast(`房间 ${lastRoom} 已失效：服务器刚刚重启过。在线房间只在服务器运行期间存在，请重新创建房间。`, 'error');
           if (g.mode === 'online') {
-            g.set({ mode: null, view: null, bj: null, bac: null, room: null, chat: [] });
+            g.set({ mode: null, view: null, bj: null, bac: null, slot: null, room: null, chat: [] });
             if (g.screen === 'room' || g.screen === 'game') g.setScreen('online');
           }
           // 刷新后在首页等待回到房间，房间已经不存在：首页不保持多人连接
@@ -425,7 +426,7 @@ class NetClient {
         rememberRoom(msg.room ? msg.room.code : null);
         if (!msg.room) {
           if (g.mode === 'online') {
-            g.set({ mode: null, view: null, bj: null, bac: null });
+            g.set({ mode: null, view: null, bj: null, bac: null, slot: null });
             if (g.screen === 'room' || g.screen === 'game') g.setScreen(prev?.solo ? 'quick' : 'online');
           }
           // 在首页等待回到原来的房间，但已经不在房间里了（例如断线期间被移出）：首页不保持多人连接
@@ -441,7 +442,7 @@ class NetClient {
         }
         if (msg.room.status === 'lobby') {
           if (g.screen === 'game' || g.screen === 'online' || !prev || prev.code !== msg.room.code || g.screen === 'home') {
-            g.set({ view: null, bj: null, bac: null });
+            g.set({ view: null, bj: null, bac: null, slot: null });
             g.setScreen('room');
           }
         } else if (g.screen !== 'game') {
@@ -531,6 +532,13 @@ class NetClient {
         if (g.screen !== 'game') g.setScreen('game');
         break;
       }
+      case 'slotState': {
+        const prev = g.slot;
+        g.setSlot(msg.view);
+        if (g.pendingAction && prev && (prev.round !== msg.view.round || prev.phase !== msg.view.phase || prev.balance !== msg.view.balance)) g.set({ pendingAction: null });
+        if (g.screen !== 'game') g.setScreen('game');
+        break;
+      }
       case 'chat':
         g.addChat(msg.message);
         break;
@@ -584,7 +592,7 @@ class NetClient {
       }, timeoutMs);
       this.soloWaiter = waiter;
       const g = useGame.getState();
-      g.set({ chat: [], view: null, bj: null, bac: null });
+      g.set({ chat: [], view: null, bj: null, bac: null, slot: null });
       this.newIntent();
       this.send({ t: 'startSolo', settings });
     });
@@ -653,7 +661,7 @@ class NetClient {
     this.disconnectAfterLeave = !!opts.disconnect;
     rememberRoom(null);
     const g = useGame.getState();
-    g.set({ room: null, view: null, bj: null, bac: null, mode: null, chat: [], pendingAction: null });
+    g.set({ room: null, view: null, bj: null, bac: null, slot: null, mode: null, chat: [], pendingAction: null });
   }
 
   /**
@@ -713,6 +721,18 @@ class NetClient {
     const id = newActionId();
     g.set({ pendingAction: { id, type: cmd.type, at: Date.now() } });
     this.send({ t: 'bac', cmd, actionId: id, round: ref.round });
+    window.setTimeout(() => {
+      if (useGame.getState().pendingAction?.id === id) useGame.getState().set({ pendingAction: null });
+    }, 6000);
+  }
+  /** 老虎机命令：带 actionId 与第几转（重复点击 / 过期请求只执行一次或被拒绝），等待服务器确认 */
+  slot(cmd: SlotCommand, ref: { round: number }) {
+    const g = useGame.getState();
+    // 快速停止不排队：转动途中的“停”不能被“正在处理”挡住
+    if (g.pendingAction && cmd.type !== 'stop') return;
+    const id = newActionId();
+    if (cmd.type !== 'stop') g.set({ pendingAction: { id, type: cmd.type, at: Date.now() } });
+    this.send({ t: 'slot', cmd, actionId: id, round: ref.round });
     window.setTimeout(() => {
       if (useGame.getState().pendingAction?.id === id) useGame.getState().set({ pendingAction: null });
     }, 6000);

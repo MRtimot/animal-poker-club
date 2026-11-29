@@ -7,9 +7,11 @@ import { voice } from '../audio/voice';
 import { sound } from '../audio/sound';
 import type { BjCommand } from '../core/blackjack/types';
 import type { BacCommand } from '../core/baccarat/types';
+import type { SlotCommand } from '../core/slot/types';
 import { localAction, localChat, restartLocalGame } from './localHost';
 import { blackjackChat, blackjackCommand } from './localBlackjack';
 import { baccaratChat, baccaratCommand } from './localBaccarat';
+import { slotCommand } from './localSlot';
 import { stopLocalTable } from './localTable';
 import { net } from './netClient';
 
@@ -50,6 +52,16 @@ export const session = {
       if (err) g.toast(err, 'error');
     } else if (g.mode === 'online') net.baccarat(cmd, ref);
   },
+  /** 老虎机命令（转动、快速停止、补给） */
+  slot(cmd: SlotCommand) {
+    const g = useGame.getState();
+    if (!g.slot) return;
+    const ref = { round: g.slot.round };
+    if (g.mode === 'local') {
+      const err = slotCommand(cmd, ref);
+      if (err) g.toast(err, 'error');
+    } else if (g.mode === 'online') net.slot(cmd, ref);
+  },
   chat(text: string) {
     const t = text.trim().slice(0, 100);
     if (!t) return;
@@ -79,7 +91,7 @@ export const session = {
     // 游客回首页 / 大厅时断开连接（首页不保持多人连接）；回到“在线”页面要继续创建 / 加入房间，保持连接
     if (g.mode === 'online' || g.room) net.leaveRoom({ disconnect: useAccount.getState().status !== 'signedIn' && to !== 'online' });
     clearTableFx();
-    g.set({ mode: null, view: null, bj: null, bac: null, room: null, chat: [], pendingAction: null, modal: null, cameraMode: 'overview' });
+    g.set({ mode: null, view: null, bj: null, bac: null, slot: null, room: null, chat: [], pendingAction: null, modal: null, cameraMode: 'overview' });
     g.setScreen(to);
   },
 

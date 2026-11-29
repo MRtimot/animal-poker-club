@@ -56,6 +56,7 @@ export function categoryOf(t: string): WsCategory {
     case 'action':
     case 'bj':
     case 'bac':
+    case 'slot':
       return 'action';
     case 'hello':
       return 'hello';

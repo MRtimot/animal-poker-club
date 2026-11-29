@@ -71,7 +71,8 @@ describe('补给次数规则', () => {
     const db = openDatabase(':memory:');
     const acc = new AccountService(db);
     const { userId } = acc.loginWithIdentity({ provider: 'dev', subject: 'refill' });
-    expect((db.prepare('SELECT version FROM schema_meta').get() as { version: number }).version).toBe(4);
+    // 补给次数在第 4 版加入；之后的版本（第 5 版：老虎机统计）保留它
+    expect((db.prepare('SELECT version FROM schema_meta').get() as { version: number }).version).toBeGreaterThanOrEqual(4);
     const broke = () => db.prepare('UPDATE player_progress SET virtual_chips = 3 WHERE user_id = ?').run(userId);
     expect(acc.refillChips(userId, 10, 500, LATE)).toBe(acc.chipsOf(userId)); // 还够：不补、不算次数
     expect(acc.refillsLeft(userId, LATE)).toBe(3);

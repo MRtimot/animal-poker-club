@@ -5,6 +5,8 @@ import type { Species } from '../core/player/profile';
 import { ACHIEVEMENTS, MAX_LEVEL, type Stats, levelFromXp } from './progression';
 import type { BjRoundFacts } from '../core/blackjack/types';
 import type { BacRoundFacts } from '../core/baccarat/types';
+import type { SlotSpinFacts } from '../core/slot/types';
+import { cloneSlot } from './slotStats';
 
 /** 一手牌结束时服务器从牌桌状态中提取的事实（不是客户端上报的数据） */
 export interface HandFacts {
@@ -52,6 +54,12 @@ export const REWARD = {
     baccaratRound: 8,
     baccaratWin: 12,
     baccaratTieWin: 40,
+    /** 老虎机一转只要两三秒：每转经验很少；大奖额外奖励（经验只是游戏内进度，不能换成任何东西） */
+    slotSpin: 2,
+    slotWin: 2,
+    slotBig: 20,
+    slotMega: 50,
+    slotEpic: 100,
   },
   chips: {
     gameFinished: 50,
@@ -69,7 +77,7 @@ export function effectiveBet(totalBet: number, events: readonly { type: string; 
 }
 
 export function cloneStats(s: Stats): Stats {
-  return { ...s, speciesWins: { ...s.speciesWins }, blackjack: { ...s.blackjack }, baccarat: { ...s.baccarat } };
+  return { ...s, speciesWins: { ...s.speciesWins }, blackjack: { ...s.blackjack }, baccarat: { ...s.baccarat }, slot: cloneSlot(s.slot) };
 }
 
 /** 一手牌：更新统计并计算经验（不只靠赢牌：完成每一手都有经验） */
@@ -203,6 +211,41 @@ export function applyBaccaratRound(before: Stats, f: BacRoundFacts): { stats: St
     b.losses++;
     b.winStreak = 0;
   } else b.pushes++;
+  return { stats: s, xp };
+}
+
+/** 老虎机一转：统计与经验（服务器与游客共用，结算键 spinId 保证每转只调用一次） */
+export function applySlotSpin(before: Stats, f: SlotSpinFacts): { stats: Stats; xp: number } {
+  const s = cloneStats(before);
+  const t = s.slot;
+  const m = t.machines[f.machineId];
+  let xp = REWARD.xp.slotSpin;
+  const bet = Math.max(0, Math.floor(f.bet));
+  const payout = Math.max(0, Math.floor(f.payout));
+  t.spins++;
+  t.totalBet += bet;
+  t.totalPayout += payout;
+  if (m) {
+    m.spins++;
+    m.totalBet += bet;
+    m.totalPayout += payout;
+  }
+  if (payout > 0) {
+    t.wins++;
+    if (m) {
+      m.wins++;
+      m.biggestWin = Math.max(m.biggestWin, payout);
+    }
+    t.biggestWin = Math.max(t.biggestWin, payout);
+    t.biggestMultiple = Math.max(t.biggestMultiple, Math.floor(bet > 0 ? payout / bet : 0));
+    xp += REWARD.xp.slotWin;
+  } else t.losses++;
+  // 等级是累计的：巨奖同时也算一次大奖，史诗大奖同时也算巨奖与大奖
+  if (f.tier === 'big' || f.tier === 'mega' || f.tier === 'epic') t.bigWins++;
+  if (f.tier === 'mega' || f.tier === 'epic') t.megaWins++;
+  if (f.tier === 'epic') t.epicWins++;
+  if (f.scatters >= 3) t.scatterHits++;
+  xp += f.tier === 'epic' ? REWARD.xp.slotEpic : f.tier === 'mega' ? REWARD.xp.slotMega : f.tier === 'big' ? REWARD.xp.slotBig : 0;
   return { stats: s, xp };
 }
 

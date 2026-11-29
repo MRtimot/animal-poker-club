@@ -7,12 +7,14 @@ import { useEffect, useRef } from 'react';
 import type { TableView } from '../../core/game/view';
 import type { BlackjackView } from '../../core/blackjack/types';
 import type { BaccaratView } from '../../core/baccarat/types';
+import type { SlotView } from '../../core/slot/types';
 import { resolveVoiceProfile } from '../../core/character/voice';
 import { TimerBag } from '../timerBag';
 import { useFx, type AnimName } from '../../store/fxStore';
 import { useGame } from '../../store/gameStore';
 import { useBjCine } from '../blackjack/cineStore';
 import { useBacCine } from '../baccarat/cineStore';
+import { useSlotCine } from '../slot/cineStore';
 import { useSettings } from '../../store/settingsStore';
 import { sound } from '../../audio/sound';
 import { voice } from '../../audio/voice';
@@ -41,7 +43,7 @@ import {
   winnerStyle,
   type DefeatPhase,
 } from './defeatRules';
-import { HOUSE_WINNER_ID, baccaratOutcome, baccaratStage, blackjackOutcome, blackjackStage, type CastMember, type DefeatStage } from './houseResult';
+import { HOUSE_WINNER_ID, baccaratOutcome, baccaratStage, blackjackOutcome, blackjackStage, slotOutcome, slotStage, type CastMember, type DefeatStage } from './houseResult';
 import { CHAIR_LAND_S, beginDefeat, endDefeat, setDefeatPhase, useDefeat, type DefeatSequence } from './defeatStore';
 
 /** 椅子反应更大的“重”动物（与入场动画的分类一致） */
@@ -101,13 +103,15 @@ function topWinner(winners: { playerId: string; amount: number }[]): string | nu
  * 全局失败演出导演：德州、21 点、百家乐（以及以后的模式）共用同一套演出。
  * 每个模式只提供“这一局的真实结果”（全局结果 RoundOutcome）与“舞台”；判断标准、时间表、镜头、灯光、声音、角色反应全部共用。
  */
-export function useDefeatDirector(view: TableView | null, bj: BlackjackView | null = null, bac: BaccaratView | null = null) {
+export function useDefeatDirector(view: TableView | null, bj: BlackjackView | null = null, bac: BaccaratView | null = null, slot: SlotView | null = null) {
   const viewRef = useRef(view);
   viewRef.current = view;
   const bjRef = useRef(bj);
   bjRef.current = bj;
   const bacRef = useRef(bac);
   bacRef.current = bac;
+  const slotRef = useRef(slot);
+  slotRef.current = slot;
   // 德州：第几场牌局（新的一场手数从头开始；去重的键带上它，新一场的出局不会被当成“已经演过”）
   const tableGen = useRef(NO_TABLE_GEN);
   tableGen.current = trackTableGen(tableGen.current, view);
@@ -161,14 +165,14 @@ export function useDefeatDirector(view: TableView | null, bj: BlackjackView | nu
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 离开牌桌（任何模式）：立刻结束
-  const atTable = !!(view || bj || bac);
+  const atTable = !!(view || bj || bac || slot);
   useEffect(() => {
     if (!atTable) cleanup();
   }, [atTable]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 简短版：下一手 / 下一局已经开始（或换了游戏模式）→ 立刻结束（演出不能拖住牌局）
-  const curMode = view ? 'texas-holdem' : bj ? 'blackjack-21' : bac ? 'baccarat' : null;
-  const hand = view ? view.handNumber : bj ? bj.round : bac ? bac.round : undefined;
+  const curMode = view ? 'texas-holdem' : bj ? 'blackjack-21' : bac ? 'baccarat' : slot ? 'slot-machine' : null;
+  const hand = view ? view.handNumber : bj ? bj.round : bac ? bac.round : slot ? slot.round : undefined;
   useEffect(() => {
     const s = useDefeat.getState().seq;
     if (s && s.cut === 'short' && hand !== undefined && (hand !== s.hand || curMode !== s.mode)) cleanup();
@@ -260,6 +264,18 @@ export function useDefeatDirector(view: TableView | null, bj: BlackjackView | nu
         if (!v || v.roundId !== c.roundId) return;
         const o = baccaratOutcome(v);
         houseVerdict(baccaratStage(v), `bac:${v.roundId}`, o && verdictOf(o), v.nextRoundAt);
+      }),
+    [], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  // 老虎机：转轮全部停下、结果揭晓的那一刻（净输的一转：没中奖，或中的比下注少）。输家是自己，赢家是机器旁边的动物
+  useEffect(
+    () =>
+      useSlotCine.subscribe((s, prev) => {
+        if ((s.phase !== 'revealed' && s.phase !== 'presenting') || prev.phase === s.phase || !s.spinId) return;
+        const v = slotRef.current;
+        if (!v || v.spin?.spinId !== s.spinId) return;
+        const o = slotOutcome(v);
+        houseVerdict(slotStage(v), `slot:${s.spinId}`, o && verdictOf(o), null);
       }),
     [], // eslint-disable-line react-hooks/exhaustive-deps
   );

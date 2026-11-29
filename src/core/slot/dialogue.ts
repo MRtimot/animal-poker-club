@@ -1,0 +1,77 @@
+// 老虎机台词：每台机器的动物有自己的一套（同一套挑选、冷却、优先级、去重：DialogueDirector）。
+// 台词只评论已经停下、看得见的转轮，绝不暗示“快要中了 / 输了几次就该赢了”，也不催促玩家继续转。
+import type { DialogueLine } from '../character/dialogue';
+import type { AnimalEmotion, SpeechStyle } from '../character/voice';
+import type { SlotHostTag } from './hosts';
+
+export type SlotMoment = 'greet' | 'spin' | 'suspense' | 'win' | 'big' | 'epic' | 'lose';
+export type SlotDialogueEvent = `slot_${SlotHostTag}_${SlotMoment}`;
+
+const TAGS: SlotHostTag[] = ['lion', 'fox', 'panda', 'tiger', 'moon'];
+const MOMENTS: SlotMoment[] = ['greet', 'spin', 'suspense', 'win', 'big', 'epic', 'lose'];
+const MOMENT_NAME: Record<SlotMoment, string> = { greet: '开场', spin: '开始转动', suspense: '最后一列的悬念', win: '中奖', big: '大奖', epic: '巨奖 / 史诗大奖', lose: '没有中奖' };
+const HOST_NAME: Record<SlotHostTag, string> = { lion: '狮王御宝', fox: '狐运午夜', panda: '竹影熊猫', tiger: '猛虎疾风', moon: '暗月' };
+const PRIORITY: Record<SlotMoment, 0 | 1 | 2 | 3> = { greet: 1, spin: 0, suspense: 1, win: 1, big: 2, epic: 3, lose: 0 };
+
+export const slotEvent = (tag: SlotHostTag, m: SlotMoment): SlotDialogueEvent => `slot_${tag}_${m}`;
+
+const L = (text: string, emotion: AnimalEmotion): DialogueLine => ({ text, emotion });
+
+const LINES: Record<SlotHostTag, Record<SlotMoment, DialogueLine[]>> = {
+  lion: {
+    greet: [L('欢迎来到狮王的宝库。', 'confident'), L('坐吧。今晚由我看守这台机器。', 'confident')],
+    spin: [L('转吧。', 'neutral'), L('让转轮说话。', 'confident')],
+    suspense: [L('……最后一列。', 'neutral'), L('别眨眼。', 'confident')],
+    win: [L('不错，收下吧。', 'happy'), L('王者的赏赐。', 'confident')],
+    big: [L('好！这才配得上这台机器。', 'excited'), L('金光满堂！', 'excited')],
+    epic: [L('王冠为你而亮！', 'excited'), L('整座宝库都在发光！', 'excited')],
+    lose: [L('宝库今天很安静。', 'neutral'), L('转轮没有回应。', 'neutral')],
+  },
+  fox: {
+    greet: [L('午夜好……想看看月亮会给你什么吗？', 'confident'), L('月亮已经升起来了。', 'neutral')],
+    spin: [L('嘘……看好了。', 'happy'), L('转吧，小心别被我骗了～', 'sarcastic')],
+    suspense: [L('月亮在看着你呢……', 'confident'), L('嗯？有意思……', 'surprised')],
+    win: [L('呵，你抓到我的尾巴了。', 'happy'), L('小小的奖励～', 'happy')],
+    big: [L('哎呀，被你识破了！', 'surprised'), L('狐火烧起来了！', 'excited')],
+    epic: [L('这一夜……归你了。', 'excited'), L('连我都没想到！', 'surprised')],
+    lose: [L('呵，什么也没有～', 'sarcastic'), L('月亮躲起来了。', 'neutral')],
+  },
+  panda: {
+    greet: [L('嗯……欢迎，慢慢玩。', 'happy'), L('竹林很安静，坐吧……', 'neutral')],
+    spin: [L('转……慢慢来。', 'neutral'), L('嗯……看看。', 'neutral')],
+    suspense: [L('唔……再等等……', 'confused'), L('嗯？好像……', 'surprised')],
+    win: [L('嘿嘿……有了。', 'happy'), L('一点点，也很好。', 'happy')],
+    big: [L('哇……好多竹叶……', 'excited'), L('嘿嘿，开心。', 'happy')],
+    epic: [L('……整片竹林都亮了！', 'excited'), L('哇……太好了……', 'excited')],
+    lose: [L('没关系……喝口茶。', 'neutral'), L('嗯……这一转是空的。', 'disappointed')],
+  },
+  tiger: {
+    greet: [L('这台机器很快，跟上！', 'confident'), L('准备好了就按！', 'confident')],
+    spin: [L('冲！', 'excited'), L('快！', 'excited')],
+    suspense: [L('最后一下！', 'excited'), L('看好了！', 'confident')],
+    win: [L('这才对！', 'happy'), L('拿去！', 'confident')],
+    big: [L('吼——！好！', 'excited'), L('这就是力量！', 'excited')],
+    epic: [L('整片丛林都在吼！', 'excited'), L('猛虎出笼！', 'excited')],
+    lose: [L('哼，不够劲。', 'angry'), L('空的！', 'angry')],
+  },
+  moon: {
+    greet: [L('……月亮出来了。', 'neutral'), L('坐下。别出声。', 'confident')],
+    spin: [L('听。', 'neutral'), L('转轮在低语。', 'neutral')],
+    suspense: [L('心跳声，听见了吗？', 'confident'), L('安静……', 'neutral')],
+    win: [L('……还算走运。', 'neutral'), L('嗯。', 'neutral')],
+    big: [L('血月……亮了。', 'surprised'), L('有意思。', 'confident')],
+    epic: [L('黑夜……选中了你。', 'excited'), L('连月亮都在看你。', 'surprised')],
+    lose: [L('黑夜吞掉了它。', 'neutral'), L('什么也没有。', 'neutral')],
+  },
+};
+
+type Table = Partial<Record<SlotDialogueEvent, DialogueLine[]>>;
+const TABLE: Table = Object.fromEntries(TAGS.flatMap((t) => MOMENTS.map((m) => [slotEvent(t, m), LINES[t][m]]))) as Table;
+
+/** 每种说话风格都用同一份（台词属于机器的角色，而不是风格） */
+export const SLOT_DIALOGUE: Record<SpeechStyle, Table> = Object.fromEntries(
+  (['cool', 'regal', 'smug', 'mysterious', 'friendly', 'nervous', 'heavy', 'playful'] as SpeechStyle[]).map((s) => [s, TABLE]),
+) as Record<SpeechStyle, Table>;
+
+export const SLOT_DIALOGUE_NAME = Object.fromEntries(TAGS.flatMap((t) => MOMENTS.map((m) => [slotEvent(t, m), `老虎机 ${HOST_NAME[t]}：${MOMENT_NAME[m]}`]))) as Record<SlotDialogueEvent, string>;
+export const SLOT_DIALOGUE_PRIORITY = Object.fromEntries(TAGS.flatMap((t) => MOMENTS.map((m) => [slotEvent(t, m), PRIORITY[m]]))) as Record<SlotDialogueEvent, 0 | 1 | 2 | 3>;

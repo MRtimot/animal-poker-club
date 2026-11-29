@@ -3,9 +3,10 @@ import type { TableView } from '../core/game/view';
 import type { ChatMessage, RoomInfo } from '../core/protocol';
 import type { BlackjackView } from '../core/blackjack/types';
 import type { BaccaratView } from '../core/baccarat/types';
+import type { SlotMachineId, SlotView } from '../core/slot/types';
 import { DEFAULT_GAME_MODE, type GameMode } from '../core/gameMode';
 
-export type Screen = 'home' | 'login' | 'onboarding' | 'profile' | 'creator' | 'quick' | 'online' | 'room' | 'game' | 'collection' | 'settings';
+export type Screen = 'home' | 'login' | 'onboarding' | 'profile' | 'creator' | 'quick' | 'slots' | 'online' | 'room' | 'game' | 'collection' | 'settings';
 export type CameraMode = 'overview' | 'player' | 'free';
 export type ConnStatus = 'idle' | 'connecting' | 'connected' | 'disconnected';
 
@@ -24,8 +25,12 @@ export interface GameState {
   bj: BlackjackView | null;
   /** 百家乐牌桌（与 view / bj 同一时间只会有一个） */
   bac: BaccaratView | null;
+  /** 老虎机（与其他牌桌同一时间只会有一个） */
+  slot: SlotView | null;
   /** 扑克大厅里选中的游戏模式 */
   hubMode: GameMode;
+  /** 老虎机大厅里选中的机器 */
+  slotPick: SlotMachineId;
   room: RoomInfo | null;
   chat: ChatMessage[];
   conn: ConnStatus;
@@ -48,6 +53,7 @@ export interface GameState {
   setView: (v: TableView | null) => void;
   setBj: (v: BlackjackView | null) => void;
   setBac: (v: BaccaratView | null) => void;
+  setSlot: (v: SlotView | null) => void;
   setRoom: (r: RoomInfo | null) => void;
   addChat: (m: ChatMessage) => void;
   setChat: (m: ChatMessage[]) => void;
@@ -64,7 +70,9 @@ export const useGame = create<GameState>()((set, get) => ({
   view: null,
   bj: null,
   bac: null,
+  slot: null,
   hubMode: DEFAULT_GAME_MODE,
+  slotPick: 'royal-lion',
   room: null,
   chat: [],
   conn: 'idle',
@@ -81,16 +89,20 @@ export const useGame = create<GameState>()((set, get) => ({
 
   setScreen: (screen) => set({ screen }),
   setView: (view) => {
-    if (view) set({ view, bj: null, bac: null, clockOffset: view.serverTime - Date.now() });
+    if (view) set({ view, bj: null, bac: null, slot: null, clockOffset: view.serverTime - Date.now() });
     else set({ view: null });
   },
   setBj: (bj) => {
-    if (bj) set({ bj, view: null, bac: null, clockOffset: bj.serverTime - Date.now() });
+    if (bj) set({ bj, view: null, bac: null, slot: null, clockOffset: bj.serverTime - Date.now() });
     else set({ bj: null });
   },
   setBac: (bac) => {
-    if (bac) set({ bac, view: null, bj: null, clockOffset: bac.serverTime - Date.now() });
+    if (bac) set({ bac, view: null, bj: null, slot: null, clockOffset: bac.serverTime - Date.now() });
     else set({ bac: null });
+  },
+  setSlot: (slot) => {
+    if (slot) set({ slot, view: null, bj: null, bac: null, clockOffset: slot.serverTime - Date.now() });
+    else set({ slot: null });
   },
   setRoom: (room) => set({ room }),
   addChat: (m) => set({ chat: [...get().chat, m].slice(-80) }),

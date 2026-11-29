@@ -339,8 +339,10 @@ describe('全面审计回归（2026-11，真实客户端 + 真实服务器）', 
     // 以前只忽略德州（state）与 21 点（bjState），漏了百家乐（bacState）
     handle({ t: 'bacState', view: { kind: 'baccarat', viewerId: 'x', round: 1, roundId: 'r', phase: 'betting', serverTime: Date.now(), players: [], events: [] } });
     handle({ t: 'bjState', view: { kind: 'blackjack', viewerId: 'x', round: 1, roundId: 'r', phase: 'betting', token: 1, serverTime: Date.now(), players: [], events: [] } });
+    // 老虎机（登录玩家的单人机器）也一样
+    handle({ t: 'slotState', view: { kind: 'slot', viewerId: 'x', machineId: 'royal-lion', round: 1, phase: 'spinning', balance: 0, inPlay: 5, serverTime: Date.now(), host: {}, player: {}, spin: null, outcome: null, history: [], events: [] } });
     const s = useGame.getState();
-    expect([s.screen, s.view, s.bj, s.bac, s.room]).toEqual(['home', null, null, null, null]);
+    expect([s.screen, s.view, s.bj, s.bac, s.slot, s.room]).toEqual(['home', null, null, null, null, null]);
     await until(() => !timers().ws);
   }, 30000);
 

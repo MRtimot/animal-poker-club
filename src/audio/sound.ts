@@ -8,6 +8,8 @@
 // 用户手势的监听在 audioLifecycle.ts（只注册一次）。
 import { useSettings } from '../store/settingsStore';
 import type { Species } from '../core/player/profile';
+import type { AudioProfile } from '../animation/slot/profiles';
+import type { WinTier } from '../core/slot/types';
 
 type SfxName =
   | 'card' | 'flip' | 'chip' | 'chips' | 'button' | 'hover' | 'win' | 'lose' | 'turn' | 'allin'
@@ -980,6 +982,192 @@ export class SoundEngine {
       default:
         voice(250, 330, 200, 0.35, 'sawtooth', 0.07);
     }
+  }
+
+  // ───────────── 老虎机（每台机器一套音色：AudioProfile；全部实时合成） ─────────────
+
+  /** 机器的环境铺底（音量跟着“环境声”滑块）：大厅低语 / 午夜风声 / 竹林 / 远处战鼓 / 虚空低鸣。离开机器时一定要 stop */
+  slotAmbience(p: AudioProfile): { stop: (fade?: number) => void } {
+    if (!this.ctx || this.ctx.state !== 'running') return { stop: () => undefined };
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(p.ambience === 'void' ? 0.16 : 0.1, t + 2);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = p.ambience === 'night' ? 900 : p.ambience === 'bamboo' ? 1500 : p.ambience === 'void' ? 220 : 420;
+    const freqs: Record<AudioProfile['ambience'], number[]> = { hall: [110, 165, 220.5], night: [196, 293.7, 392.4], bamboo: [261.6, 392, 523.6], drums: [55, 82.4, 110.3], void: [41.2, 61.7, 43.1] };
+    const oscs = freqs[p.ambience].map((f, i) => {
+      const o = ctx.createOscillator();
+      o.type = p.ambience === 'drums' || p.ambience === 'void' ? 'sawtooth' : 'sine';
+      o.frequency.value = f;
+      o.detune.value = (i - 1) * 6;
+      const og = ctx.createGain();
+      og.gain.value = i === 0 ? 1 : 0.45;
+      o.connect(og).connect(lp);
+      o.start(t);
+      return o;
+    });
+    lp.connect(g).connect(this.ambientIn);
+    // 远处的点缀：竹林的风铃、夜里的猫头鹰、战鼓
+    const timer = window.setInterval(() => {
+      if (!this.ctx || this.ctx.state !== 'running') return;
+      const n = this.ctx.currentTime;
+      if (p.ambience === 'bamboo' && Math.random() < 0.5) [1046.5, 1318.5, 1568].forEach((f, i) => this.tone(f, n + i * 0.12, 0.9, { type: 'sine', vol: 0.006, dest: this.ambientIn }));
+      else if (p.ambience === 'drums' && Math.random() < 0.6) for (let i = 0; i < 2; i++) this.tone(62, n + i * 0.32, 0.25, { type: 'sine', vol: 0.03, glide: 44, dest: this.ambientIn });
+      else if (p.ambience === 'night' && Math.random() < 0.35) this.tone(587.3, n, 1.6, { type: 'sine', vol: 0.004, attack: 0.6, dest: this.ambientIn });
+      else if (p.ambience === 'void' && Math.random() < 0.3) this.noise(n, 2.4, { freq: 300, q: 0.4, vol: 0.02, attack: 1.2, type: 'lowpass', dest: this.ambientIn });
+    }, 2600);
+    let stopped = false;
+    return {
+      stop: (fade = 0.5) => {
+        if (stopped) return;
+        stopped = true;
+        window.clearInterval(timer);
+        if (!this.ctx) return;
+        const n = this.ctx.currentTime;
+        g.gain.cancelScheduledValues(n);
+        g.gain.setTargetAtTime(0.0001, n, fade);
+        for (const o of oscs) o.stop(n + fade * 6 + 0.05);
+        window.setTimeout(() => {
+          try {
+            g.disconnect();
+            lp.disconnect();
+          } catch {
+            /* 已断开 */
+          }
+        }, (fade * 6 + 0.3) * 1000);
+      },
+    };
+  }
+
+  /** 开始转动：拉杆的闷响 / 魔法的风声 / 木鱼 / 重击 / 低鸣 */
+  slotSpinStart(p: AudioProfile) {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    const t = this.ctx.currentTime;
+    switch (p.spin) {
+      case 'lever':
+        this.noise(t, 0.12, { freq: 900, q: 0.8, vol: 0.18, type: 'lowpass' });
+        this.tone(p.base * 0.5, t + 0.05, 0.25, { type: 'triangle', vol: 0.12, glide: p.base * 0.35 });
+        this.noise(t + 0.18, 0.06, { freq: 3200, q: 1.5, vol: 0.12 });
+        break;
+      case 'whoosh':
+        this.noise(t, 0.5, { freq: 1800, q: 0.5, vol: 0.08, attack: 0.18 });
+        [p.base * 2, p.base * 3].forEach((f, i) => this.tone(f, t + i * 0.08, 0.6, { type: 'sine', vol: 0.03, attack: 0.1 }));
+        break;
+      case 'wood':
+        this.tone(p.base * 2, t, 0.08, { type: 'triangle', vol: 0.09 });
+        this.tone(p.base * 1.5, t + 0.1, 0.1, { type: 'triangle', vol: 0.07 });
+        break;
+      case 'impact':
+        this.tone(58, t, 0.5, { type: 'sine', vol: 0.3, attack: 0.004, glide: 34 });
+        this.noise(t, 0.16, { freq: 240, q: 0.7, vol: 0.3, type: 'lowpass' });
+        this.noise(t + 0.02, 0.08, { freq: 4200, q: 1, vol: 0.1 });
+        break;
+      case 'drone':
+        this.tone(p.base * 0.5, t, 1.4, { type: 'sawtooth', vol: 0.05, attack: 0.5 });
+        this.noise(t, 1.2, { freq: 260, q: 0.5, vol: 0.06, attack: 0.6, type: 'lowpass' });
+        break;
+    }
+  }
+
+  /** 转轮转动的声音（一直响到最后一列停下）：机械咔哒 / 风铃般的沙沙 / 竹子轻敲 / 低沉的轰鸣 / 耳语 */
+  slotSpinLoop(p: AudioProfile): { stop: () => void } {
+    if (!this.ctx || this.ctx.state !== 'running') return { stop: () => undefined };
+    const rate = p.tick === 'thump' ? 55 : p.tick === 'clack' ? 70 : p.tick === 'bamboo' ? 120 : 95;
+    let i = 0;
+    const begin = performance.now();
+    const timer = window.setInterval(() => {
+      // 保险：最长 12 秒（任何意外都不会让转轮声一直响下去）
+      if (performance.now() - begin > 12_000) return window.clearInterval(timer);
+      if (!this.ctx || this.ctx.state !== 'running') return;
+      const t = this.ctx.currentTime;
+      i++;
+      switch (p.tick) {
+        case 'clack':
+          this.noise(t, 0.018, { freq: 2600 + (i % 3) * 300, q: 2.2, vol: 0.05 });
+          if (i % 2 === 0) this.noise(t, 0.04, { freq: 260, q: 0.7, vol: 0.05, type: 'lowpass' });
+          break;
+        case 'chime':
+          this.noise(t, 0.08, { freq: 5200, q: 3, vol: 0.012 });
+          if (i % 4 === 0) this.tone(p.base * (3 + (i % 8 === 0 ? 1.5 : 0)), t, 0.3, { type: 'sine', vol: 0.008 });
+          break;
+        case 'bamboo':
+          this.tone(p.base * 3 + (i % 2) * 60, t, 0.05, { type: 'triangle', vol: 0.02 });
+          break;
+        case 'thump':
+          this.tone(70, t, 0.06, { type: 'sine', vol: 0.06, glide: 52 });
+          this.noise(t, 0.02, { freq: 1800, q: 1.5, vol: 0.025 });
+          break;
+        case 'whisper':
+          this.noise(t, 0.12, { freq: 900 + Math.random() * 400, q: 2.5, vol: 0.012, attack: 0.04 });
+          break;
+      }
+    }, rate);
+    return { stop: () => window.clearInterval(timer) };
+  }
+
+  /** 一列停下：机械的“咔”+ 回弹 / 柔和的铃 / 竹子 / 重重的一下 / 闷响；最后一列更重 */
+  slotReelStop(p: AudioProfile, index: number, last: boolean) {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    const t = this.ctx.currentTime;
+    const w = p.stopWeight * (last ? 1.25 : 1);
+    this.noise(t, 0.05, { freq: 420 + index * 30, q: 0.8, vol: 0.18 * w, type: 'lowpass' });
+    this.tone(p.base * (p.tick === 'chime' ? 2.4 + index * 0.24 : 0.9), t, 0.12 + w * 0.12, { type: p.tick === 'chime' ? 'sine' : 'triangle', vol: 0.06 + 0.06 * w, glide: p.tick === 'chime' ? undefined : p.base * 0.6 });
+    if (p.tick === 'clack') this.noise(t + 0.06, 0.03, { freq: 3000, q: 2, vol: 0.06 });
+    if (p.tick === 'thump') this.tone(48, t, 0.35, { type: 'sine', vol: 0.18 * w, glide: 32 });
+  }
+
+  /** 悬念：最后几列多转的那段时间里慢慢升起的声音 */
+  slotTease(p: AudioProfile, seconds: number) {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    const t = this.ctx.currentTime;
+    const d = Math.max(0.4, seconds);
+    this.tone(p.base, t, d, { type: 'sawtooth', vol: 0.025, attack: d * 0.8, glide: p.base * 1.5 });
+    this.tone(p.base * 1.5, t, d, { type: 'sine', vol: 0.03, attack: d * 0.8, glide: p.base * 2.25 });
+    this.noise(t, d, { freq: 2400, q: 0.6, vol: 0.02, attack: d * 0.9 });
+  }
+
+  /** 揭晓：普通中奖 / 大奖 / 巨奖 / 史诗大奖（音色按机器的明暗） */
+  slotWin(p: AudioProfile, tier: WinTier) {
+    if (!this.ctx || this.ctx.state !== 'running' || tier === 'none') return;
+    const t = this.ctx.currentTime;
+    const b = p.base * (0.8 + p.winBright * 0.6);
+    const chord = p.winBright < 0.45 ? [1, 1.2, 1.5, 1.8] : [1, 1.26, 1.5, 2];
+    if (tier === 'win') {
+      chord.slice(0, 3).forEach((k, i) => this.tone(b * k * 2, t + i * 0.07, 0.7, { type: 'sine', vol: 0.05, attack: 0.02 }));
+      return;
+    }
+    const big = tier === 'big' ? 1 : tier === 'mega' ? 1.3 : 1.6;
+    this.tone(b * 0.5, t, 2.4 * big, { type: 'triangle', vol: 0.09, attack: 0.08 });
+    chord.forEach((k, i) => this.tone(b * k * 2, t + 0.1 + i * 0.12, 1.8 * big - i * 0.1, { type: 'sine', vol: 0.06, attack: 0.04 }));
+    chord.forEach((k, i) => this.tone(b * k * 4, t + 0.55 + i * 0.1, 1.2, { type: 'sine', vol: 0.025 * big, attack: 0.03 }));
+    this.noise(t + 0.3, 1.6 * big, { freq: 8600, q: 0.5, vol: 0.02 * big, attack: 0.5, type: 'highpass' });
+  }
+
+  /** 中奖数字往上数的声音（数到真实派彩时停） */
+  slotCount(p: AudioProfile, ms: number): { stop: () => void } {
+    if (!this.ctx || this.ctx.state !== 'running' || ms <= 0) return { stop: () => undefined };
+    const start = performance.now();
+    let i = 0;
+    const timer = window.setInterval(() => {
+      if (!this.ctx || this.ctx.state !== 'running') return;
+      const x = (performance.now() - start) / ms;
+      if (x >= 1) return window.clearInterval(timer);
+      i++;
+      const t = this.ctx.currentTime;
+      this.tone(p.base * 4 + (i % 4) * 40 + x * 300, t, 0.04, { type: 'sine', vol: 0.03 });
+      if (i % 3 === 0) this.noise(t, 0.02, { freq: 6000, q: 2, vol: 0.02 });
+    }, 75);
+    return { stop: () => window.clearInterval(timer) };
+  }
+
+  /** 没有中奖：很轻的一下（不刺耳，不制造挫败感） */
+  slotLose(p: AudioProfile) {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    const t = this.ctx.currentTime;
+    this.tone(p.base * 1.2, t, 0.3, { type: 'sine', vol: 0.025, glide: p.base * 1.1 });
   }
 
   // ───────────── 背景音乐：生成式慵懒爵士 ─────────────

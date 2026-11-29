@@ -37,12 +37,14 @@ export function useBrowserBack() {
         push();
         return;
       }
-      if (g.screen === 'onboarding' || (g.screen === 'game' && ((g.view && !g.view.gameOver) || g.bj || g.bac))) {
+      if (g.screen === 'onboarding' || (g.screen === 'game' && ((g.view && !g.view.gameOver) || g.bj || g.bac || g.slot))) {
         push();
         if (g.screen === 'game') g.set({ modal: 'leave' });
         return;
       }
       if (g.screen === 'game' || g.screen === 'room' || g.mode || g.room) session.leave('home');
+      // 老虎机大厅：回到模式选择（扑克大厅的老虎机）
+      else if (g.screen === 'slots') g.setScreen('quick');
       else g.setScreen('home');
     };
     window.addEventListener('popstate', onPop);

@@ -8,6 +8,7 @@ import { Avatar, BackButton, Btn, LevelBar, Seg } from '../common/ui';
 import { formatChips, timeAgo } from '../../utils/format';
 import { BlackjackStatsGrid } from '../blackjack/BlackjackStats';
 import { BaccaratStatsGrid } from '../baccarat/BaccaratStats';
+import { SlotStatsGrid } from '../slot/SlotStats';
 
 type Tab = 'dex' | 'chars' | 'ach' | 'stats';
 
@@ -145,6 +146,7 @@ export function CollectionScreen() {
               </div>
               <BlackjackStatsGrid s={p.stats.blackjack} />
               <BaccaratStatsGrid s={p.stats.baccarat} />
+              <SlotStatsGrid s={p.stats.slot} />
               <h3 style={{ marginBottom: 10 }}>最近游戏</h3>
               {p.recent.length === 0 && <p className="muted">暂无记录</p>}
               {p.recent.map((r, i) => (

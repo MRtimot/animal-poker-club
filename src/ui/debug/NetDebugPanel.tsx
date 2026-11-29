@@ -13,6 +13,8 @@ import { fairnessRows } from './bjFairness';
 import { bacFairnessRows, bacRows } from './bacDebug';
 import { useBacCine } from '../../animation/baccarat/cineStore';
 import { debugForceBac } from '../../net/localBaccarat';
+import { debugForceSlot } from '../../net/localSlot';
+import { useSlotCine } from '../../animation/slot/cineStore';
 
 /** 强制结果（只在开发模式、本地 21 点的下注阶段）：正式构建里整段会被移除 */
 const FORCE: readonly (readonly [ForcedOutcome, string])[] = import.meta.env.DEV
@@ -44,6 +46,7 @@ export function NetDebugPanel() {
   const bjStats = useProfile((s) => s.stats.blackjack);
   const bac = useGame((s) => s.bac);
   const bacStats = useProfile((s) => s.stats.baccarat);
+  const slot = useGame((s) => s.slot);
   const mode = useGame((s) => s.mode);
   const st = useSettings();
   // 音频状态不在 React 状态里：调试面板打开时每秒刷新一次
@@ -100,6 +103,16 @@ export function NetDebugPanel() {
     rows.push(...bacRows(bac, mode === 'online', c.cine ? `${c.cine.winner} · ${c.cine.phase}` : c.paidRound === bac.roundId ? 'paid' : 'idle'));
     if (import.meta.env.DEV) rows.push(...bacFairnessRows(bac, bacStats));
   }
+  if (slot) {
+    const c = useSlotCine.getState();
+    rows.push(
+      ['Slot', `${slot.machineId} · spin #${slot.round} · ${slot.phase}${mode === 'online' ? ' (server)' : ' (local)'}`],
+      ['Stops', slot.spin ? `${slot.spin.stops.join(' ')}${slot.spin.quick ? ' · quick' : ''}` : '—'],
+      ['Result', slot.outcome ? `pay ${slot.outcome.payout} · ${slot.outcome.multiple.toFixed(2)}× · ${slot.outcome.tier} · wins ${slot.outcome.wins.length}` : '—'],
+      ['Balance', `${slot.balance}${slot.inPlay ? ` (+${slot.inPlay} in play)` : ''}`],
+      ['Presentation', `${c.phase}${c.tier !== 'none' ? ` · ${c.tier}` : ''}`],
+    );
+  }
   return (
     <div className="net-debug" aria-hidden>
       {rows.map(([k, v]) => (
@@ -111,6 +124,15 @@ export function NetDebugPanel() {
         <div className="net-debug-force">
           {(['player', 'banker', 'tie', 'natural', 'third'] as const).map((kind) => (
             <button key={kind} type="button" tabIndex={-1} onClick={() => void debugForceBac(kind).then((m) => useGame.getState().toast(m, 'info'))}>
+              Force {kind}
+            </button>
+          ))}
+        </div>
+      )}
+      {import.meta.env.DEV && slot?.phase === 'ready' && !room && (
+        <div className="net-debug-force">
+          {(['lose', 'win', 'big', 'mega', 'epic', 'scatter', 'tease'] as const).map((kind) => (
+            <button key={kind} type="button" tabIndex={-1} onClick={() => void debugForceSlot(kind).then((m) => useGame.getState().toast(m, 'info'))}>
               Force {kind}
             </button>
           ))}

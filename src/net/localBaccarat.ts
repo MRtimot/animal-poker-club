@@ -67,7 +67,7 @@ export function startLocalBaccarat(settings: LocalBaccaratSettings) {
     },
   };
   const g = useGame.getState();
-  g.set({ mode: 'local', room: null, chat: [], playerId: LOCAL_PLAYER_ID, view: null, bj: null, bac: null });
+  g.set({ mode: 'local', room: null, chat: [], playerId: LOCAL_PLAYER_ID, view: null, bj: null, bac: null, slot: null });
   chat('system', '系统', `欢迎来到百家乐牌桌！${tier.name} ${tier.minBet}–${tier.maxBet}，庄家 ${c.dealer.profile.name}。闲 1:1 · 庄 1:1 抽 5% · 和 8:1${economy === 'table' ? '（练习桌：不影响账号筹码）' : ''}`, 'system');
   unsub = c.subscribe(() => {
     if (controller === c) useGame.getState().setBac(c.getView(LOCAL_PLAYER_ID));

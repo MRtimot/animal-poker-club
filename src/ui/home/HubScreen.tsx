@@ -12,6 +12,7 @@ import { SPECIES_MAP } from '../../core/player/profile';
 import { GAME_MODES, type GameMode } from '../../core/gameMode';
 import { BlackjackSetup } from '../blackjack/BlackjackSetup';
 import { BaccaratSetup } from '../baccarat/BaccaratSetup';
+import { SlotSetup } from '../slot/SlotSetup';
 import { enterOnEntryGesture } from '../../display/fullscreen';
 import { VirtualTag } from '../notice/GameNotice';
 
@@ -22,6 +23,7 @@ const MODE_CARDS: { id: GameMode; suit: string; lines: string[] }[] = [
   { id: 'texas-holdem', suit: '♥', lines: ['读懂对手。', '赢下底池。'] },
   { id: 'blackjack-21', suit: '♠', lines: ['READ THE DEALER.', 'PLAY YOUR HAND.', 'BEAT 21.'] },
   { id: 'baccarat', suit: '♦', lines: ['CLASSIC PUNTO BANCO.', 'PLAYER OR BANKER.', 'CLOSEST TO 9.'] },
+  { id: 'slot-machine', suit: '♣', lines: ['FIVE UNIQUE MACHINES.', 'ONE FAIR ENGINE.', 'VIRTUAL COINS ONLY.'] },
 ];
 
 /** 游戏模式选择 */
@@ -135,6 +137,8 @@ export function HubScreen() {
             <BlackjackSetup />
           ) : hubMode === 'baccarat' ? (
             <BaccaratSetup />
+          ) : hubMode === 'slot-machine' ? (
+            <SlotSetup />
           ) : (
           <div className="mode-card">
             <h3>🤖 与 AI 对战</h3>

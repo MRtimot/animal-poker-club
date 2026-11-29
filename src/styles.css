@@ -4579,7 +4579,7 @@ html::backdrop {
 /* ═════════ 游戏模式选择（扑克大厅）与 21 点设置 ═════════ */
 .mode-select {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 12px;
   margin-top: 16px;
 }
@@ -4606,6 +4606,23 @@ html::backdrop {
 }
 .mode-pick.baccarat {
   background: linear-gradient(160deg, rgba(20, 30, 70, 0.92), rgba(12, 10, 18, 0.95));
+}
+.mode-pick.slot-machine {
+  background: linear-gradient(160deg, rgba(74, 18, 26, 0.92), rgba(14, 10, 12, 0.95));
+}
+/* 老虎机：扑克大厅里的入口卡片（进入老虎机大厅） */
+.slot-setup-list {
+  list-style: none;
+  margin: 6px 0 12px;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+.slot-setup-list b {
+  color: var(--c-gold);
+  font-family: var(--font-num);
+  margin-right: 4px;
 }
 /* 百家乐设置：赔率与外观 */
 .bac-suit {
@@ -4672,6 +4689,9 @@ html::backdrop {
 }
 .home-bac {
   background: linear-gradient(160deg, rgba(20, 30, 70, 0.85), rgba(10, 12, 18, 0.9));
+}
+.home-slot {
+  background: linear-gradient(160deg, rgba(80, 18, 22, 0.85), rgba(14, 10, 10, 0.9));
 }
 .mode-pick.on {
   border-color: var(--c-gold);
@@ -4863,6 +4883,8 @@ html::backdrop {
 @media (max-width: 560px) {
   .mode-select {
     gap: 8px;
+    /* 四种模式：手机上排成 2 × 2 */
+    grid-template-columns: repeat(2, 1fr);
   }
   .mode-pick {
     min-height: 76px;

@@ -10,6 +10,12 @@ import { useDefeat } from '../../animation/defeat/defeatStore';
 import type { DefeatPhase } from '../../animation/defeat/defeatRules';
 import { DEFEAT_RED, defeatAccent, defeatFlash } from '../effects/DefeatFX';
 
+/**
+ * 额外的房间变暗（0 = 不变暗）：只有老虎机使用（暗月：越转越暗），其他模式一直是 0。
+ * 离开老虎机时由老虎机场景恢复为 0。
+ */
+export const sceneDim = { value: 0 };
+
 /** 不同牌局状态下的灯光：[环境亮度, 桌面主光] —— 变化自然、克制，不做 RGB 灯光秀 */
 const STATE_LIGHT: Record<string, [number, number]> = {
   none: [1, 1],
@@ -115,7 +121,7 @@ export function SceneLights({ quality }: { quality: Quality }) {
     const l = fx.light;
     const lt = (now - l.start) / l.duration;
     const pulse = l.duration > 0 && lt >= 0 && lt < 1 ? l.level * Math.min(1, lt * 5) * (1 - ease.inQuad(lt)) : 0;
-    lv.current.env = damp(lv.current.env, envW * (1 - t * 0.18), 1.6, dt);
+    lv.current.env = damp(lv.current.env, envW * (1 - t * 0.18) * (1 - Math.min(0.85, sceneDim.value)), 1.6, dt);
     lv.current.key = damp(lv.current.key, keyW * (1 + t * 0.08) * (1 + pulse * 0.12), 1.8, dt);
     const env = lv.current.env * intro;
     // 失败演出：轮廓光慢慢变成克制的暗红（危险信号），冲击瞬间所有灯光短暂增亮（闪光）

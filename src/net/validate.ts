@@ -79,6 +79,28 @@ function validBaccarat(v: unknown): boolean {
   );
 }
 
+function validSlot(v: unknown): boolean {
+  if (!isObj(v) || v.kind !== 'slot') return false;
+  const sp = v.spin;
+  const o = v.outcome;
+  return (
+    isStr(v.viewerId) &&
+    isStr(v.machineId) &&
+    isNum(v.round) &&
+    isStr(v.phase) &&
+    isNum(v.balance) &&
+    isNum(v.inPlay) &&
+    isNum(v.serverTime) &&
+    isObj(v.host) &&
+    isObj(v.player) &&
+    (sp === null || (isObj(sp) && isStr(sp.spinId) && isArr(sp.stops) && sp.stops.every(isNum) && isNum(sp.startedAt) && isNum(sp.revealAt))) &&
+    (o === null || (isObj(o) && isArr(o.grid) && isArr(o.wins) && isNum(o.payout))) &&
+    isArr(v.history) &&
+    isArr(v.events) &&
+    v.events.every((e) => isObj(e) && isStr(e.type) && isNum(e.seq))
+  );
+}
+
 /** 解析并检查一条服务器消息；结构不对或未知类型返回 null */
 export function parseServerMessage(raw: unknown): ServerMessage | null {
   let msg: unknown;
@@ -106,6 +128,8 @@ export function parseServerMessage(raw: unknown): ServerMessage | null {
       return validBlackjack(m.view) ? (m as unknown as ServerMessage) : null;
     case 'bacState':
       return validBaccarat(m.view) ? (m as unknown as ServerMessage) : null;
+    case 'slotState':
+      return validSlot(m.view) ? (m as unknown as ServerMessage) : null;
     case 'chat':
       return validChat(m.message) ? (m as unknown as ServerMessage) : null;
     case 'chatHistory':

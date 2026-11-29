@@ -3,6 +3,7 @@ import { HandCategory } from '../core/poker/handEvaluator';
 import { SPECIES, Species } from '../core/player/profile';
 import { EMPTY_BLACKJACK, normalizeBlackjack, type BlackjackStats } from './blackjackStats';
 import { EMPTY_BACCARAT, normalizeBaccarat, type BaccaratStats } from './baccaratStats';
+import { EMPTY_SLOT, MASTER_SPINS, machineMaster, machinesPlayed, machinesWon, normalizeSlot, type SlotStats } from './slotStats';
 
 export const XP_RULES = {
   handPlayed: 30,
@@ -57,6 +58,8 @@ export interface Stats {
   blackjack: BlackjackStats;
   /** 百家乐 */
   baccarat: BaccaratStats;
+  /** 老虎机 */
+  slot: SlotStats;
 }
 
 export const EMPTY_STATS: Stats = {
@@ -79,14 +82,15 @@ export const EMPTY_STATS: Stats = {
   speciesWins: {},
   blackjack: EMPTY_BLACKJACK,
   baccarat: EMPTY_BACCARAT,
+  slot: EMPTY_SLOT,
 };
 
 /** 旧存档缺少的统计字段补 0（数据版本升级时不丢失存档） */
 export function normalizeStats(s: any): Stats {
-  const out: any = { ...EMPTY_STATS, speciesWins: {}, blackjack: normalizeBlackjack(s?.blackjack), baccarat: normalizeBaccarat(s?.baccarat) };
+  const out: any = { ...EMPTY_STATS, speciesWins: {}, blackjack: normalizeBlackjack(s?.blackjack), baccarat: normalizeBaccarat(s?.baccarat), slot: normalizeSlot(s?.slot) };
   if (s && typeof s === 'object') {
     for (const k of Object.keys(EMPTY_STATS) as (keyof Stats)[]) {
-      if (k === 'speciesWins' || k === 'blackjack' || k === 'baccarat') continue;
+      if (k === 'speciesWins' || k === 'blackjack' || k === 'baccarat' || k === 'slot') continue;
       const v = Number(s[k]);
       if (Number.isFinite(v)) out[k] = Math.floor(v);
     }
@@ -138,6 +142,14 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'bac_1000', name: '百家乐大师', desc: '百家乐：完成 1000 局', icon: '👑', check: (s) => s.baccarat.rounds >= 1000 },
   { id: 'bac_bigwin', name: '一局大赢', desc: '百家乐：一局净赢 1,000 以上', icon: '💰', check: (s) => s.baccarat.largestWin >= 1000 },
   { id: 'bac_streak5', name: '五连胜', desc: '百家乐：连续 5 局净赢', icon: '🔥', check: (s) => s.baccarat.bestWinStreak >= 5 },
+  { id: 'slot_first', name: '第一转', desc: '老虎机：转动第一次', icon: '🎰', check: (s) => s.slot.spins >= 1 },
+  { id: 'slot_100', name: '转轮常客', desc: '老虎机：累计转动 100 次', icon: '🎡', check: (s) => s.slot.spins >= 100 },
+  { id: 'slot_1000', name: '转轮老手', desc: '老虎机：累计转动 1000 次', icon: '🌀', check: (s) => s.slot.spins >= 1000 },
+  { id: 'slot_big', name: '第一次大奖', desc: '老虎机：一转赢得总注 10 倍以上（BIG WIN）', icon: '💥', check: (s) => s.slot.bigWins >= 1 },
+  { id: 'slot_mega', name: '第一次巨奖', desc: '老虎机：一转赢得总注 25 倍以上（MEGA WIN）', icon: '🌟', check: (s) => s.slot.megaWins >= 1 },
+  { id: 'slot_all5', name: '五台都玩过', desc: '老虎机：五台机器都转过', icon: '🗝️', check: (s) => machinesPlayed(s.slot) >= 5 },
+  { id: 'slot_winall', name: '台台有奖', desc: '老虎机：在每一台机器上都中过奖', icon: '🏅', check: (s) => machinesWon(s.slot) >= 5 },
+  { id: 'slot_master', name: '机器大师', desc: `老虎机：每台机器都转满 ${MASTER_SPINS} 次`, icon: '👑', check: (s) => machineMaster(s.slot) },
 ];
 
 export function isSpeciesUnlocked(id: Species, level: number, achievements: Record<string, number>): boolean {

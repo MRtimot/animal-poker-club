@@ -12,6 +12,8 @@ export interface HomeActions {
   blackjack: () => void;
   /** 百家乐：直接打开扑克大厅的百家乐 */
   baccarat: () => void;
+  /** 老虎机：打开老虎机大厅（五台机器） */
+  slots: () => void;
   creator: () => void;
   collection: () => void;
   settings: () => void;

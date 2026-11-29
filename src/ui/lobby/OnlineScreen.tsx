@@ -8,7 +8,7 @@ import { BUILT_IN_SERVER } from '../../net/serverAddress';
 import { BackButton, Btn, Seg, useBusy } from '../common/ui';
 import { formatChips } from '../../utils/format';
 import { enterOnEntryGesture } from '../../display/fullscreen';
-import { GAME_MODES, MODE_SUIT, isHouseGame, type GameMode } from '../../core/gameMode';
+import { DEFAULT_GAME_MODE, GAME_MODES, MODE_SUIT, ROOM_GAME_MODES, isHouseGame, isRoomGameMode, type GameMode } from '../../core/gameMode';
 import { OnlineVirtualNote } from '../notice/GameNotice';
 
 function ConnStatus() {
@@ -50,7 +50,11 @@ export function OnlineScreen() {
   const serverUrl = useSettings((s) => s.serverUrl);
 
   // 从扑克大厅的 21 点过来时默认 21 点
-  const [gameMode, setGameMode] = useState<GameMode>(useGame.getState().hubMode);
+  // 老虎机没有在线房间：从老虎机进来时默认德州扑克
+  const [gameMode, setGameMode] = useState<GameMode>(() => {
+    const m = useGame.getState().hubMode;
+    return isRoomGameMode(m) ? m : DEFAULT_GAME_MODE;
+  });
   const bj = isHouseGame(gameMode);
   const [players, setPlayers] = useState(6);
   const [chips, setChips] = useState(1000);
@@ -109,7 +113,7 @@ export function OnlineScreen() {
           <>
             <div className="field">
               <label>游戏模式</label>
-              <Seg options={(Object.keys(GAME_MODES) as GameMode[]).map((m) => ({ value: m, label: `${MODE_SUIT[m]} ${GAME_MODES[m].name}` }))} value={gameMode} onChange={setGameMode} />
+              <Seg options={ROOM_GAME_MODES.map((m) => ({ value: m, label: `${MODE_SUIT[m]} ${GAME_MODES[m].name}` }))} value={gameMode} onChange={setGameMode} />
             </div>
             <div className="field">
               <label>玩家人数</label>

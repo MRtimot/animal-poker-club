@@ -15,10 +15,12 @@ import {
 } from '../../src/core/account/types';
 import { DEFAULT_ANIMAL, NAME_IDEAS, SPECIES, sanitizeAnimal, sanitizeName, type AnimalConfig, type PlayerProfile, type Species } from '../../src/core/player/profile';
 import { EMPTY_STATS, isSpeciesUnlocked, normalizeStats, xpForLevel, type RecentGame, type Stats } from '../../src/progress/progression';
-import { REWARD, applyBaccaratRound, applyBlackjackRound, applyGame, applyHand, clampLevel, newAchievements, type GameFacts, type HandFacts } from '../../src/progress/rewards';
+import { REWARD, applyBaccaratRound, applyBlackjackRound, applyGame, applyHand, applySlotSpin, clampLevel, newAchievements, type GameFacts, type HandFacts } from '../../src/progress/rewards';
 import { mergeGuestBlackjack } from '../../src/progress/blackjackStats';
 import { mergeGuestBaccarat } from '../../src/progress/baccaratStats';
+import { mergeGuestSlot } from '../../src/progress/slotStats';
 import type { BacRoundFacts } from '../../src/core/baccarat/types';
+import type { SlotSpinFacts } from '../../src/core/slot/types';
 import type { BjRoundFacts } from '../../src/core/blackjack/types';
 
 export class AccountError extends Error {
@@ -184,14 +186,15 @@ export class AccountService {
     s.speciesWins = safeJson(r.species_wins, {});
     s.blackjack = safeJson(r.blackjack, {});
     s.baccarat = safeJson(r.baccarat, {});
+    s.slot = safeJson(r.slot, {});
     return normalizeStats(s);
   }
 
   private writeStats(userId: string, s: Stats) {
     const sets = STAT_COLS.map(([, c]) => `${c} = ?`).join(', ');
     this.db
-      .prepare(`UPDATE player_statistics SET ${sets}, species_wins = ?, blackjack = ?, baccarat = ?, updated_at = ? WHERE user_id = ?`)
-      .run(...STAT_COLS.map(([k]) => Math.floor(Number(s[k]) || 0)), JSON.stringify(s.speciesWins), JSON.stringify(s.blackjack), JSON.stringify(s.baccarat), Date.now(), userId);
+      .prepare(`UPDATE player_statistics SET ${sets}, species_wins = ?, blackjack = ?, baccarat = ?, slot = ?, updated_at = ? WHERE user_id = ?`)
+      .run(...STAT_COLS.map(([k]) => Math.floor(Number(s[k]) || 0)), JSON.stringify(s.speciesWins), JSON.stringify(s.blackjack), JSON.stringify(s.baccarat), JSON.stringify(s.slot), Date.now(), userId);
   }
 
   private readAchievements(userId: string): Record<string, number> {
@@ -394,6 +397,7 @@ export class AccountService {
       for (const [sp, v] of Object.entries(gs.speciesWins)) merged.speciesWins[sp as Species] = (merged.speciesWins[sp as Species] ?? 0) + (v ?? 0);
       merged.blackjack = mergeGuestBlackjack(cur.blackjack, gs.blackjack, { rounds: GUEST_LIMITS.maxHands, chips: GUEST_LIMITS.maxPot });
       merged.baccarat = mergeGuestBaccarat(cur.baccarat, gs.baccarat, { rounds: GUEST_LIMITS.maxHands, chips: GUEST_LIMITS.maxPot });
+      merged.slot = mergeGuestSlot(cur.slot, gs.slot, { rounds: GUEST_LIMITS.maxHands, chips: GUEST_LIMITS.maxPot });
       this.writeStats(userId, merged);
       this.applyRewards(userId, guestXp, 0, merged);
 
@@ -499,6 +503,17 @@ export class AccountService {
       const ins = this.db.prepare('INSERT OR IGNORE INTO processed_events (user_id, event_key, created_at) VALUES (?, ?, ?)').run(userId, eventKey, Date.now());
       if (Number(ins.changes) === 0) return null;
       const { stats, xp } = applyBaccaratRound(this.readStats(userId), f);
+      return this.applyRewards(userId, xp, 0, stats, useWallet ? f.profit : 0);
+    });
+  }
+
+  /** 老虎机一转。eventKey 唯一（spinId），重复调用不会重复发奖、也不会重复增减筹码；useWallet：单人机器的输赢计入账号筹码 */
+  recordSlot(userId: string, eventKey: string, f: SlotSpinFacts, useWallet: boolean): ProgressEvent | null {
+    return tx(this.db, () => {
+      if (!this.exists(userId)) return null;
+      const ins = this.db.prepare('INSERT OR IGNORE INTO processed_events (user_id, event_key, created_at) VALUES (?, ?, ?)').run(userId, eventKey, Date.now());
+      if (Number(ins.changes) === 0) return null;
+      const { stats, xp } = applySlotSpin(this.readStats(userId), f);
       return this.applyRewards(userId, xp, 0, stats, useWallet ? f.profit : 0);
     });
   }
