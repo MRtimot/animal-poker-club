@@ -82,7 +82,7 @@ export function MobileLoader({ onReady }: { onReady: () => void }) {
       </div>
       <div className="apm-credits" aria-hidden>
         <span>
-          <b>创始人</b>Timothy Ong · Founder of APEX
+          <b>创始人</b>T · Founder of APEX
         </span>
         <span>
           <b>游戏测试员</b>熊
