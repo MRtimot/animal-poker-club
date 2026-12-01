@@ -32,21 +32,24 @@ function ModeSelect() {
   const mode = useGame((s) => s.hubMode);
   const set = useGame((s) => s.set);
   return (
-    <div className="mode-select" role="radiogroup" aria-label="游戏模式">
-      {MODE_CARDS.map((m) => (
-        <button key={m.id} type="button" role="radio" aria-checked={mode === m.id} className={`mode-pick ${m.id}${mode === m.id ? ' on' : ''}`} onClick={() => set({ hubMode: m.id })}>
-          <span className="mp-suit" aria-hidden>
-            {m.suit}
-          </span>
-          <span className="mp-en">{GAME_MODES[m.id].en}</span>
-          <span className="mp-zh">{GAME_MODES[m.id].name}</span>
-          <span className="mp-lines">
-            {m.lines.map((l) => (
-              <i key={l}>{l}</i>
-            ))}
-          </span>
-        </button>
-      ))}
+    // 外层只是“尺寸容器”：卡片按面板宽度排列（手机横屏的窄面板里也是 2 × 2）
+    <div className="mode-select-wrap">
+      <div className="mode-select" role="radiogroup" aria-label="游戏模式">
+        {MODE_CARDS.map((m) => (
+          <button key={m.id} type="button" role="radio" aria-checked={mode === m.id} className={`mode-pick ${m.id}${mode === m.id ? ' on' : ''}`} onClick={() => set({ hubMode: m.id })}>
+            <span className="mp-suit" aria-hidden>
+              {m.suit}
+            </span>
+            <span className="mp-en">{GAME_MODES[m.id].en}</span>
+            <span className="mp-zh">{GAME_MODES[m.id].name}</span>
+            <span className="mp-lines">
+              {m.lines.map((l) => (
+                <i key={l}>{l}</i>
+              ))}
+            </span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

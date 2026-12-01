@@ -4943,6 +4943,29 @@ html::backdrop {
     letter-spacing: 0;
   }
 }
+/* 模式卡片按“放卡片的面板”有多宽来排，而不是按屏幕：
+   手机横屏时屏幕很宽，但模式选择在一个窄的侧边面板里，四列放不下（标题会被截断）→ 同样排成 2 × 2 */
+.mode-select-wrap {
+  container-type: inline-size;
+  container-name: modes;
+}
+@container modes (max-width: 520px) {
+  .mode-select {
+    gap: 8px;
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .mode-pick {
+    min-height: 76px;
+    padding: 10px;
+  }
+  .mp-lines {
+    display: none;
+  }
+  .mp-en {
+    font-size: 14px;
+    letter-spacing: 0.5px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .home-bj,
   .mode-pick {
