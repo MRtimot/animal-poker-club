@@ -376,9 +376,10 @@ describe('情境台词与不重复', () => {
     expect(new Set(said).size).toBe(4);
     // 状态可以保存 / 恢复（在线房间存 Redis）
     const again = new DialogueDirector(() => 0, { minIntervalMs: 0, perSpeakerMs: 0, maxPerHand: 99 }, JSON.parse(JSON.stringify(d.toState())));
-    // 4 句普通台词都说过了：第 5 次选最久以前说的那句，绝不连着重复
+    // 第 5 次：还有没说过的就说没说过的（台词升级后这个事件多了一句带劲的），绝不连着重复；
+    // 全部说过时选最久以前那句，见 tests/profanity.test.ts PROF-06
     const fifth = again.consider({ id: 'w', species: 'wolf', isAI: true }, 'react_allin', 9, 1e7)!.text;
-    expect(fifth).toBe(said[0]);
+    expect(said).not.toContain(fifth);
     expect(fifth).not.toBe(said.at(-1));
   });
 

@@ -29,6 +29,7 @@ import {
   EXECUTION_REACTION,
   HEADLESS_COLLAPSE,
   LAST_WORDS,
+  lastWordsText,
   NO_TABLE_GEN,
   PHASE_ORDER,
   REALIZE_BY_TEMPERAMENT,
@@ -56,11 +57,12 @@ const HEAVY_SPECIES = new Set(['panda', 'bear', 'koala', 'lion']);
 function lastWords(me: CastMember) {
   const line = LAST_WORDS[me.profile.animal.species];
   const s = useSettings.getState();
-  if (!line || /^[…\s.]*$/.test(line.text) || !s.voiceEnabled || s.voiceVolume <= 0) return;
+  const text = lastWordsText(me.profile.animal.species, s.profanity);
+  if (!line || /^[…\s.]*$/.test(text) || !s.voiceEnabled || s.voiceVolume <= 0) return;
   const fx = useFx.getState();
   fx.speakStart(me.id, { emotion: line.emotion, until: performance.now() + 1400, voiced: false, rate: s.voiceRate });
   void voice
-    .speak(line.text, resolveVoiceProfile(me.profile.animal), {
+    .speak(text, resolveVoiceProfile(me.profile.animal), {
       emotion: line.emotion,
       priority: 3,
       volume: s.voiceVolume,
@@ -328,7 +330,7 @@ export function useDefeatDirector(view: TableView | null, bj: BlackjackView | nu
       profile,
       reduced,
       // 完整版（出局）：处决——头部飞向哪一侧（镜头也在那一侧）与最后一句话
-      ...(verdict.cut === 'full' ? { decap: { side: Math.random() < 0.5 ? (1 as const) : (-1 as const), lastWords: loserSpecies ? LAST_WORDS[loserSpecies].text : '……' } } : {}),
+      ...(verdict.cut === 'full' ? { decap: { side: Math.random() < 0.5 ? (1 as const) : (-1 as const), lastWords: loserSpecies ? lastWordsText(loserSpecies, useSettings.getState().profanity) : '……' } } : {}),
     };
     if (!beginDefeat(seq)) return;
 

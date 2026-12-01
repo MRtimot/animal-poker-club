@@ -87,6 +87,8 @@ export function localChat(text: string, kind: 'chat' | 'emote') {
   // AI 偶尔回应玩家的聊天
   const c = controller;
   if (!c) return;
+  // 嘲讽：动物按性格回嘴（由台词导演决定会不会开口）；回了就不再另外回表情
+  if (c.reactToChat(LOCAL_PLAYER_ID, text)) return;
   const ais = c.engine.players.filter((p) => c.getMeta(p.id)?.isAI && !p.sittingOut && p.chips > 0);
   if (!ais.length || Math.random() > 0.45) return;
   const who = pick(Math.random, ais);

@@ -15,9 +15,18 @@ export type AnimalEmotion =
   | 'surprised'
   | 'sarcastic'
   | 'confused'
-  | 'disappointed';
+  | 'disappointed'
+  // 更细的情绪（台词升级加入）：每种都有自己的语调、表情与动作
+  | 'amused'
+  | 'annoyed'
+  | 'frustrated'
+  | 'furious'
+  | 'shocked'
+  | 'afraid'
+  | 'defeated'
+  | 'triumphant';
 
-export const EMOTIONS: AnimalEmotion[] = ['neutral', 'happy', 'angry', 'sad', 'nervous', 'excited', 'confident', 'surprised', 'sarcastic', 'confused', 'disappointed'];
+export const EMOTIONS: AnimalEmotion[] = ['neutral', 'happy', 'angry', 'sad', 'nervous', 'excited', 'confident', 'surprised', 'sarcastic', 'confused', 'disappointed', 'amused', 'annoyed', 'frustrated', 'furious', 'shocked', 'afraid', 'defeated', 'triumphant'];
 
 export const EMOTION_NAME: Record<AnimalEmotion, string> = {
   neutral: '平静',
@@ -31,6 +40,14 @@ export const EMOTION_NAME: Record<AnimalEmotion, string> = {
   sarcastic: '嘲讽',
   confused: '疑惑',
   disappointed: '失望',
+  amused: '觉得好笑',
+  annoyed: '不耐烦',
+  frustrated: '憋屈',
+  furious: '暴怒',
+  shocked: '震惊',
+  afraid: '害怕',
+  defeated: '认输',
+  triumphant: '得意',
 };
 
 /** 台词风格：决定动物“怎么说话”（每种动物属于一种风格） */
@@ -144,6 +161,22 @@ export const EMOTION_VOICE: Record<AnimalEmotion, EmotionVoiceModifier> = {
   sarcastic: EM(0.98, 0.93, 1, 1.3, 1.15, 0.8),
   confused: EM(1.04, 0.92, 0.95, 1.3, 1.25, 0.3),
   disappointed: EM(0.93, 0.9, 0.92, 0.6, 1.2, 0.3),
+  // 觉得好笑：轻快、有起伏
+  amused: EM(1.04, 1, 1.02, 1.3, 1, 0.6),
+  // 不耐烦：略快、短促、重音
+  annoyed: EM(0.97, 1.06, 1.04, 0.8, 0.85, 0.85),
+  // 憋屈：低沉、慢、停顿长（像在压着火、喘口气）
+  frustrated: EM(0.92, 0.92, 0.98, 0.7, 1.3, 0.8),
+  // 暴怒：短句、快、大声、重音最强
+  furious: EM(0.9, 1.16, 1.18, 0.9, 0.7, 1),
+  // 震惊：突然拔高、变大声
+  shocked: EM(1.16, 1.06, 1.14, 1.5, 0.8, 0.95),
+  // 害怕：高、抖、小声
+  afraid: EM(1.1, 1.1, 0.92, 1.7, 1.15, 0.4),
+  // 认输：低、慢、小声、没力气
+  defeated: EM(0.88, 0.84, 0.86, 0.5, 1.35, 0.15),
+  // 得意：自信、大声、慢一点（享受这一刻）
+  triumphant: EM(1, 0.97, 1.12, 1, 1, 1),
 };
 
 /** 角色情绪强度会放大 / 减弱情绪修正（冷静的狼情绪变化小，傲娇的猫变化大） */

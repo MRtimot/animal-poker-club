@@ -3,6 +3,7 @@
 // · 演多久：每个阶段的时间表（完整版：出局；简短版：大额失利但还有筹码，必须在下一手开始前演完，不拖延牌局）
 // · 谁怎么反应：按动物种类与 AI 性格选择不同的动作
 import type { TableView, SeatView } from '../../core/game/view';
+import { PROFANITY_RANK, SWEAR_PROFILES, effectiveLevel, renderSpicy, type ProfanityLevel, type SpicyText } from '../../core/character/profanity';
 import type { Species } from '../../core/player/profile';
 import type { AIPersonality } from '../../core/ai/ai';
 import { PERSONALITIES_BY_SPECIES } from '../../core/character/voice';
@@ -368,23 +369,30 @@ export const BYSTANDER_REACTION: Record<Species, { anim: AnimName; face: MoodFac
  * 输家最后一句很短的话（按动物的性格）：知道自己马上就要死了。
  * 只在本机显示字幕、播放这只动物的声音，不发送任何消息。
  */
-export const LAST_WORDS: Record<Species, { text: string; emotion: AnimalEmotion }> = {
-  wolf: { text: '……原来是这样结束的。', emotion: 'sad' },
-  cat: { text: '……真的假的？', emotion: 'surprised' },
-  rabbit: { text: '等、等一下……', emotion: 'nervous' },
-  fox: { text: '……不。', emotion: 'sad' },
-  tiger: { text: '我早就知道会这样。', emotion: 'neutral' },
-  lion: { text: '……来吧。', emotion: 'confident' },
+export const LAST_WORDS: Record<Species, { text: string; emotion: AnimalEmotion; x?: SpicyText }> = {
+  wolf: { text: '……原来是这样结束的。', emotion: 'sad', x: { medium: '……妈的。原来是这样结束的。', strong: '……操。原来是这样结束的。' } },
+  cat: { text: '……真的假的？', emotion: 'surprised', x: { mild: '……真的假的？见鬼。', strong: '……真他妈的。' } },
+  rabbit: { text: '等、等一下……', emotion: 'nervous', x: { medium: '等、等一下——卧槽……', strong: '等、等一下——操……' } },
+  fox: { text: '……不。', emotion: 'sad', x: { strong: '……Well, shit。' } },
+  tiger: { text: '我早就知道会这样。', emotion: 'neutral', x: { medium: '妈的……我早就知道会这样。', strong: '操……我早就知道会这样。' } },
+  lion: { text: '……来吧。', emotion: 'confident', x: { strong: '……操。来吧。' } },
   bear: { text: '……', emotion: 'sad' },
-  panda: { text: '……唉。', emotion: 'sad' },
-  monkey: { text: '……一点都不好玩了。', emotion: 'sad' },
-  frog: { text: '呱……？', emotion: 'surprised' },
+  panda: { text: '……唉。', emotion: 'sad', x: { medium: '……唉，妈的。', strong: '……Ah... shit。' } },
+  monkey: { text: '……一点都不好玩了。', emotion: 'sad', x: { medium: '……卧槽，一点都不好玩了。', strong: '……操，一点都不好玩了。' } },
+  frog: { text: '呱……？', emotion: 'surprised', x: { strong: '呱……操？' } },
   dog: { text: '……对不起。', emotion: 'sad' },
-  penguin: { text: '……好冷。', emotion: 'nervous' },
+  penguin: { text: '……好冷。', emotion: 'nervous', x: { mild: '……见鬼，好冷。' } },
   koala: { text: '……让我再睡一会儿。', emotion: 'sad' },
-  raccoon: { text: '……别这样。', emotion: 'nervous' },
-  dragon: { text: '……哼。', emotion: 'angry' },
+  raccoon: { text: '……别这样。', emotion: 'nervous', x: { medium: '……妈的，别这样。' } },
+  dragon: { text: '……哼。', emotion: 'angry', x: { medium: '……该死的凡人。' } },
 };
+
+/** 输家最后一句：按玩家的脏话设置与这只动物的上限选版本（关闭时就是原来的那句） */
+export function lastWordsText(species: Species, setting: ProfanityLevel): string {
+  const w = LAST_WORDS[species];
+  if (!w) return '……';
+  return renderSpicy(w.text, w.x, effectiveLevel(setting, PROFANITY_RANK[SWEAR_PROFILES[species]?.cap ?? 'mild']));
+}
 
 /** 失去头部的身体怎么倒下：重的动物向前倒在桌上，其他动物歪倒在椅子扶手上 */
 export const HEADLESS_COLLAPSE: Record<Species, AnimName> = {

@@ -6,6 +6,8 @@ import { PERSONALITIES_BY_SPECIES, VOICE_PROFILES, type AnimalEmotion, type Spee
 import { BJ_DIALOGUE, BJ_DIALOGUE_NAME, BJ_DIALOGUE_PRIORITY, type BjDialogueEvent } from '../blackjack/dialogue';
 import { BAC_DIALOGUE, BAC_DIALOGUE_NAME, BAC_DIALOGUE_PRIORITY, type BacDialogueEvent } from '../baccarat/dialogue';
 import { SLOT_DIALOGUE, SLOT_DIALOGUE_NAME, SLOT_DIALOGUE_PRIORITY, type SlotDialogueEvent } from '../slot/dialogue';
+import { GOOD_EVENTS, PROFANITY_RANK, SETBACK_EVENTS, SILENCE_CHANCE, SILENCE_STREAK, SWEAR_PROFILES, effectiveLevel, renderSpicy, spicyChance, type ProfanityLevel, type SpicyText } from './profanity';
+import { SPICY_LINES } from './spicyLines';
 
 export type DialogueEvent =
   | 'greet'
@@ -23,6 +25,7 @@ export type DialogueEvent =
   | 'lose'
   | 'big_hand'
   | 'catchphrase'
+  | 'react_taunt'
   | BjDialogueEvent
   | BacDialogueEvent
   | SlotDialogueEvent;
@@ -43,6 +46,7 @@ export const DIALOGUE_EVENT_NAME: Record<DialogueEvent, string> = {
   lose: '输掉底池',
   big_hand: '同花顺 / 皇家同花顺',
   catchphrase: '口头禅',
+  react_taunt: '回应玩家的嘲讽（EZ / 就这？）',
   ...BJ_DIALOGUE_NAME,
   ...BAC_DIALOGUE_NAME,
   ...SLOT_DIALOGUE_NAME,
@@ -65,6 +69,7 @@ export const DIALOGUE_PRIORITY: Record<DialogueEvent, 0 | 1 | 2 | 3> = {
   greet: 0,
   think: 0,
   catchphrase: 0,
+  react_taunt: 1,
   ...BJ_DIALOGUE_PRIORITY,
   ...BAC_DIALOGUE_PRIORITY,
   ...SLOT_DIALOGUE_PRIORITY,
@@ -80,6 +85,8 @@ export interface DialogueContext {
   bluff?: boolean;
   /** 底池很大 */
   bigPot?: boolean;
+  /** 想不想说一句带劲的（有脏话版本的）台词：true = 优先，false = 不要，不填 = 不挑 */
+  spicy?: boolean;
 }
 
 export interface DialogueLine {
@@ -89,6 +96,10 @@ export interface DialogueLine {
   taunt?: boolean;
   /** 只在这种情境下说 */
   when?: DialogueWhen;
+  /** 带劲的版本（轻度 / 中度 / 重度 / 极端）；text 是干净版。每个玩家按自己的设置显示，见 profanity.ts */
+  x?: SpicyText;
+  /** 只有这些动物会说（同一种说话风格里区分性格，例如狮子与老虎） */
+  only?: Species[];
 }
 
 type Table = Partial<Record<DialogueEvent, DialogueLine[]>>;
@@ -242,8 +253,29 @@ const HOLDEM_DIALOGUE: Record<SpeechStyle, Table> = {
 
 /** 所有台词：德州扑克 + 21 点（同一套挑选、冷却与优先级） */
 export const DIALOGUE: Record<SpeechStyle, Table> = Object.fromEntries(
-  (Object.keys(HOLDEM_DIALOGUE) as SpeechStyle[]).map((style) => [style, { ...HOLDEM_DIALOGUE[style], ...BJ_DIALOGUE[style], ...BAC_DIALOGUE[style], ...SLOT_DIALOGUE[style] }]),
+  (Object.keys(HOLDEM_DIALOGUE) as SpeechStyle[]).map((style) => {
+    const t: Table = { ...HOLDEM_DIALOGUE[style], ...BJ_DIALOGUE[style], ...BAC_DIALOGUE[style], ...SLOT_DIALOGUE[style] };
+    // 带劲的台词接在每个事件原有台词的后面（原有台词的编号不变）
+    for (const [event, lines] of Object.entries(SPICY_LINES[style] ?? {}) as [DialogueEvent, DialogueLine[]][]) t[event] = [...(t[event] ?? []), ...lines];
+    return [style, t];
+  }),
 ) as Record<SpeechStyle, Table>;
+
+/**
+ * 按玩家的脏话设置得到要显示 / 朗读的文字。服务器只发台词 ID 与干净版文字；
+ * 带劲的版本在每个玩家自己的设备上按设置与角色上限生成（找不到这句台词时原样使用收到的文字）。
+ */
+export function renderDialogue(ref: Pick<DialogueRef, 'id' | 'heat'>, text: string, setting: ProfanityLevel): string {
+  const line = typeof ref.id === 'string' ? dialogueById(ref.id) : null;
+  if (!line?.x) return text;
+  return renderSpicy(line.text, line.x, effectiveLevel(setting, ref.heat));
+}
+
+/** 玩家在嘲讽（“EZ”“就这？”“太简单了”、笑哭表情）：动物可以按性格回嘴 */
+export function isPlayerTaunt(text: string): boolean {
+  const t = text.trim().toLowerCase();
+  return /^(gg\s*)?ez+[!！.。]*$|^easy|^too easy|^noob|^菜|就这|太简单|太弱|好菜|弱鸡|^哈哈哈|^嘿嘿嘿|^😂|^🤣|^😎|^😏/.test(t);
+}
 
 export interface DialogueRef {
   /** 台词 ID（例如 cool.react_allin.0）；口头禅为 custom.catchphrase */
@@ -251,6 +283,8 @@ export interface DialogueRef {
   event: DialogueEvent;
   emotion: AnimalEmotion;
   taunt?: boolean;
+  /** 说话的动物最多骂到哪一档（0 ~ 4，见 PROFANITY_RANK）；只有带劲的台词才有 */
+  heat?: number;
 }
 
 export interface Speaker {
@@ -287,7 +321,15 @@ export function pickLine(
   const list = DIALOGUE[style]?.[event];
   if (!list?.length) return null;
   const want: DialogueWhen | null = ctx.bluff ? 'bluff' : ctx.strength === 'strong' ? 'strong' : ctx.strength === 'weak' ? 'weak' : null;
-  const all = list.map((line, i) => ({ line, i }));
+  // 只属于别的动物的台词不选；按“想不想说带劲的话”分开（没有对应的台词时不强求）
+  const own = list.map((line, i) => ({ line, i })).filter((x) => !x.line.only || x.line.only.includes(speaker.species));
+  const spicy = own.filter((x) => !!x.line.x);
+  const plain = own.filter((x) => !x.line.x);
+  // 带劲的台词最近都说过了：宁可换一句普通的，也不重复同一句脏话
+  const fresh0 = (xs: typeof own) => xs.some((x) => !avoid.includes(`${style}.${event}.${x.i}`));
+  // 刚骂过（spicy = false）：只用普通台词；普通台词都刚说过时宁可不说话
+  const all = ctx.spicy === true && fresh0(spicy) ? spicy : ctx.spicy !== undefined && plain.length ? plain : own;
+  if (!all.length) return null;
   const generic = all.filter((x) => !x.line.when);
   const matched = want ? all.filter((x) => x.line.when === want) : [];
   let pool = matched.length && (rng() < 0.7 || !generic.length) ? matched : generic.length ? generic : all;
@@ -296,12 +338,28 @@ export function pickLine(
   const fresh = pool.filter((x) => !avoid.includes(idOf(x)));
   if (fresh.length) pool = fresh;
   // 全都说过：选最久以前说的那句（绝不会连着说同一句）
-  else return toRef(style, event, [...pool].sort((a, b) => avoid.indexOf(idOf(a)) - avoid.indexOf(idOf(b)))[0]);
-  return toRef(style, event, pool[Math.floor(rng() * pool.length) % pool.length]);
+  else {
+    const oldest = [...pool].sort((a, b) => avoid.indexOf(idOf(a)) - avoid.indexOf(idOf(b)))[0];
+    // 绝不连着重复同一句：唯一的选择就是刚说的那句时，不说
+    if (avoid.length && idOf(oldest) === avoid[avoid.length - 1]) return null;
+    return toRef(style, event, oldest, speaker.species);
+  }
+  return toRef(style, event, pool[Math.floor(rng() * pool.length) % pool.length], speaker.species);
 }
 
-function toRef(style: SpeechStyle, event: DialogueEvent, { line, i }: { line: DialogueLine; i: number }): { ref: DialogueRef; text: string } {
-  return { ref: { id: `${style}.${event}.${i}`, event, emotion: line.emotion, ...(line.taunt ? { taunt: true } : {}) }, text: line.text };
+function toRef(style: SpeechStyle, event: DialogueEvent, { line, i }: { line: DialogueLine; i: number }, species: Species): { ref: DialogueRef; text: string } {
+  const heat = line.x ? PROFANITY_RANK[SWEAR_PROFILES[species]?.cap ?? 'mild'] : undefined;
+  return { ref: { id: `${style}.${event}.${i}`, event, emotion: line.emotion, ...(line.taunt ? { taunt: true } : {}), ...(heat !== undefined ? { heat } : {}) }, text: line.text };
+}
+
+/** 事件大致的情绪（用来估计这一刻想不想骂人；真正的情绪由选中的台词决定） */
+function eventMood(event: DialogueEvent): AnimalEmotion {
+  if (SETBACK_EVENTS.has(event)) return 'frustrated';
+  if (GOOD_EVENTS.has(event)) return 'excited';
+  if (event.startsWith('react_') || event.endsWith('_suspense') || event === 'bjd_player_bj') return 'surprised';
+  if (event.endsWith('_lose')) return 'annoyed';
+  if (event.endsWith('_big') || event.endsWith('_epic')) return 'shocked';
+  return 'neutral';
 }
 
 export interface DialogueRules {
@@ -333,6 +391,10 @@ export interface DirectorState {
   recent?: [string, string[]][];
   thinkAt?: number | null;
   thinkHand?: number;
+  /** 每只动物上一次说带劲台词的时间（脏话冷却） */
+  swearAt?: [string, number][];
+  /** 每只动物连续不利的次数（情绪升级，再多就沉默） */
+  streak?: [string, number][];
 }
 
 export class DialogueDirector {
@@ -344,6 +406,8 @@ export class DialogueDirector {
   private recent = new Map<string, string[]>();
   private thinkAt = -Infinity;
   private thinkHand = -1;
+  private swearAt = new Map<string, number>();
+  private streak = new Map<string, number>();
 
   constructor(
     private rng: () => number,
@@ -359,6 +423,8 @@ export class DialogueDirector {
       this.recent = new Map(state.recent ?? []);
       this.thinkAt = state.thinkAt ?? -Infinity;
       this.thinkHand = state.thinkHand ?? -1;
+      this.swearAt = new Map((Array.isArray(state.swearAt) ? state.swearAt : []).filter((x) => Array.isArray(x) && typeof x[0] === 'string' && Number.isFinite(x[1])));
+      this.streak = new Map((Array.isArray(state.streak) ? state.streak : []).filter((x) => Array.isArray(x) && typeof x[0] === 'string' && Number.isFinite(x[1])));
     }
   }
 
@@ -373,7 +439,22 @@ export class DialogueDirector {
       recent: [...this.recent],
       thinkAt: Number.isFinite(this.thinkAt) ? this.thinkAt : null,
       thinkHand: this.thinkHand,
+      swearAt: [...this.swearAt],
+      streak: [...this.streak],
     };
+  }
+
+  /** 连续不利的次数（调试面板 / 测试用） */
+  streakOf(speakerId: string): number {
+    return this.streak.get(speakerId) ?? 0;
+  }
+
+  /** 记录输赢走势：不管这次开不开口都要记（情绪是累积的） */
+  private track(speakerId: string, event: DialogueEvent) {
+    if (SETBACK_EVENTS.has(event)) this.streak.set(speakerId, Math.min(20, (this.streak.get(speakerId) ?? 0) + 1));
+    else if (GOOD_EVENTS.has(event)) this.streak.delete(speakerId);
+    else return;
+    if (this.streak.size > 12) this.streak.delete(this.streak.keys().next().value!);
   }
 
   private remember(speakerId: string, id: string) {
@@ -393,6 +474,8 @@ export class DialogueDirector {
     }
     if (event === 'think') return this.considerThink(speaker, handNumber, now);
     const priority = DIALOGUE_PRIORITY[event];
+    this.track(speaker.id, event);
+    const streak = this.streak.get(speaker.id) ?? 0;
     // 出现同花顺这种重大事件后，这一手不再说普通的话
     if (this.hadBigHand && priority < 3) return null;
     // 每手上限：最高优先级的事件可以多说一句
@@ -408,11 +491,22 @@ export class DialogueDirector {
     const bonus = ctx.bigPot ? 0.12 : 0;
     const chance = priority >= 3 ? 0.85 : priority === 2 ? 0.35 + talk * 0.4 + bonus : priority === 1 ? 0.12 + talk * 0.3 + bonus : 0.2 + talk * 0.3;
     if (this.rng() > chance) return null;
+    // 连输太多次：更多时候只剩表情、不说话（沉默也是一种反应）
+    if (SETBACK_EVENTS.has(event) && streak >= SILENCE_STREAK && priority < 3 && this.rng() < SILENCE_CHANCE) return null;
+    // 想不想骂一句：性格 × 情绪 × 连败 × 事件大小；刚骂过就先不骂（重大事件也一样：不会“操、操、操”）
+    const prof = SWEAR_PROFILES[speaker.species];
+    const pace = this.rules.minIntervalMs / DEFAULT_DIALOGUE_RULES.minIntervalMs;
+    const cooled = now - (this.swearAt.get(speaker.id) ?? -Infinity) >= (prof?.cooldownMs ?? 30000) * pace;
+    const spicy = ctx.spicy ?? (!!prof && cooled && this.rng() < spicyChance(prof, eventMood(event), streak, priority));
     // 偶尔用自己的口头禅代替普通台词（不会连着说）
     const recent = this.recent.get(speaker.id) ?? [];
-    const useCatch = !!speaker.catchphrase && (event === 'greet' || event === 'win') && !recent.includes('custom.catchphrase') && this.rng() < 0.35;
-    const line = pickLine(speaker, useCatch ? 'catchphrase' : event, this.rng, ctx, recent);
+    const useCatch = !spicy && !!speaker.catchphrase && (event === 'greet' || event === 'win') && !recent.includes('custom.catchphrase') && this.rng() < 0.35;
+    const line = pickLine(speaker, useCatch ? 'catchphrase' : event, this.rng, { ...ctx, spicy }, recent);
     if (!line) return null;
+    if (line.ref.heat !== undefined) {
+      this.swearAt.set(speaker.id, now);
+      if (this.swearAt.size > 12) this.swearAt.delete(this.swearAt.keys().next().value!);
+    }
     this.remember(speaker.id, line.ref.id);
     this.lastAt = now;
     this.lastBySpeaker.set(speaker.id, now);

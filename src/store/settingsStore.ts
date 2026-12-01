@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { DEFAULT_PROFANITY, isProfanityLevel, type ProfanityLevel } from '../core/character/profanity';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { onConsentChange, preferencesAllowed } from '../privacy/consent';
 import { isCardSkin, isChipSkin, isTableTheme, type CardSkinId, type ChipSkinId, type TableThemeId } from '../three/skins';
@@ -42,6 +43,8 @@ export interface SettingsState {
   aiTalk: boolean;
   /** 挑衅 / 垃圾话台词 */
   trashTalk: boolean;
+  /** AI 动物的脏话强度（关闭时换成同样意思的干净说法，不是静音）；只影响台词，不影响牌局 */
+  profanity: ProfanityLevel;
   /** 台词字幕（气泡） */
   subtitles: boolean;
   /** 手机 / 平板全屏偏好（只保存在这台设备，不同步到其他设备：每台设备的浏览器能力不同） */
@@ -121,6 +124,7 @@ export const useSettings = create<SettingsState>()(
       voiceNatural: true,
       aiTalk: true,
       trashTalk: true,
+      profanity: DEFAULT_PROFANITY,
       subtitles: true,
       fullscreenPreference: 'auto',
       haptics: true,
@@ -160,6 +164,7 @@ export const useSettings = create<SettingsState>()(
           voiceNatural: bool(p.voiceNatural, current.voiceNatural),
           aiTalk: bool(p.aiTalk, current.aiTalk),
           trashTalk: bool(p.trashTalk, current.trashTalk),
+          profanity: isProfanityLevel(p.profanity) ? p.profanity : current.profanity,
           subtitles: bool(p.subtitles, current.subtitles),
           fullscreenPreference: (['auto', 'on', 'off'] as const).includes(p.fullscreenPreference) ? p.fullscreenPreference : current.fullscreenPreference,
           haptics: bool(p.haptics, current.haptics),

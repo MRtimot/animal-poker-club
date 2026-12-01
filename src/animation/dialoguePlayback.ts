@@ -23,6 +23,14 @@ const EMOTION_FACE: Record<AnimalEmotion, { face: MoodFace; emoji: string; anim?
   sarcastic: { face: 'smug', emoji: '😏', anim: 'smug' },
   confused: { face: 'wide', emoji: '🤔' },
   disappointed: { face: 'sad', emoji: '😮‍💨' },
+  amused: { face: 'happy', emoji: '😆', anim: 'happy' },
+  annoyed: { face: 'angry', emoji: '😒' },
+  frustrated: { face: 'angry', emoji: '😤', anim: 'nervous' },
+  furious: { face: 'angry', emoji: '🤬', anim: 'angry' },
+  shocked: { face: 'wide', emoji: '😱', anim: 'surprised' },
+  afraid: { face: 'wide', emoji: '😨', anim: 'nervous' },
+  defeated: { face: 'sad', emoji: '😩' },
+  triumphant: { face: 'smug', emoji: '😤', anim: 'happy' },
 };
 
 export interface PlayOptions {

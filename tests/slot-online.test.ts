@@ -157,7 +157,7 @@ describe('老虎机：服务器裁决与账号结算', () => {
     await wait(30);
     expect(accounts.getState(userId).stats.slot.spins).toBe(1);
     rooms.dispose();
-  });
+  }, 15_000); // 真实等待转轮停下（约 4.3 秒），默认 5 秒的上限太紧，机器忙时偶尔超时
 
   it('SLOTO-05 补给：账号虚拟筹码不够最低下注时每天 3 次（与 21 点、百家乐共用）；用完后服务器拒绝并说明原因', async () => {
     const { accounts, userId, rooms, conn, db } = setup();

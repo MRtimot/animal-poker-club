@@ -12,7 +12,9 @@ import { net } from '../../net/netClient';
 import { sound } from '../../audio/sound';
 import { useAccount } from '../../store/accountStore';
 import { EMOTIONS, EMOTION_NAME, PERSONALITIES_BY_SPECIES, VOICE_PRESETS, resolveVoiceProfile, type AnimalEmotion, type VoicePresetId } from '../../core/character/voice';
-import { DIALOGUE_EVENT_NAME, pickLine, type DialogueEvent } from '../../core/character/dialogue';
+import { DIALOGUE_EVENT_NAME, pickLine, renderDialogue, type DialogueEvent } from '../../core/character/dialogue';
+import { PROFANITY_LEVELS, PROFANITY_NAME, SWEAR_PROFILES, type ProfanityLevel } from '../../core/character/profanity';
+import { useSettings } from '../../store/settingsStore';
 import { planSpeech } from '../../core/character/prosody';
 import { playDialogue } from '../../animation/dialoguePlayback';
 import { voice } from '../../audio/voice';
@@ -370,9 +372,12 @@ function VoiceDebug({ animal }: { animal: AnimalConfig }) {
   const profile = resolveVoiceProfile(test);
   const [strength, setStrength] = useState<'' | 'strong' | 'weak' | 'bluff'>('');
   const [variant, setVariant] = useState(0);
-  const ctx = strength === 'bluff' ? { bluff: true } : strength ? { strength } : {};
-  const line = useMemo(() => pickLine({ id: CREATOR_SPEAKER, species, isAI: true }, event, Math.random, ctx), [species, event, strength, variant]); // eslint-disable-line
-  const text = line?.text ?? '……';
+  const [level, setLevel] = useState<ProfanityLevel>(() => useSettings.getState().profanity);
+  const [spicyOnly, setSpicyOnly] = useState(false);
+  const ctx = { ...(strength === 'bluff' ? { bluff: true } : strength ? { strength } : {}), ...(spicyOnly ? { spicy: true } : {}) };
+  const line = useMemo(() => pickLine({ id: CREATOR_SPEAKER, species, isAI: true }, event, Math.random, ctx), [species, event, strength, variant, spicyOnly]); // eslint-disable-line
+  const text = line ? renderDialogue(line.ref, line.text, level) : '……';
+  const swear = SWEAR_PROFILES[species];
   const plan = useMemo(() => planSpeech(text, profile, emotion, Math.random), [text, profile.voiceId, emotion, variant]); // eslint-disable-line
   const picked = voice.status() === 'ok' ? voice.pickVoice(profile) : null;
   return (
@@ -417,7 +422,27 @@ function VoiceDebug({ animal }: { animal: AnimalConfig }) {
           <option value="bluff">诈唬</option>
         </select>
       </div>
+      <div className="vd-row">
+        <span>Profanity</span>
+        <select className="select" value={level} onChange={(e) => setLevel(e.target.value as ProfanityLevel)}>
+          {PROFANITY_LEVELS.map((p) => (
+            <option key={p} value={p}>
+              {PROFANITY_NAME[p].zh}
+            </option>
+          ))}
+        </select>
+        <label className="toggle" style={{ marginLeft: 8 }}>
+          <span>只看带劲的</span>
+          <input type="checkbox" checked={spicyOnly} onChange={(e) => setSpicyOnly(e.target.checked)} />
+        </label>
+      </div>
       <div className="vd-info">
+        Swear: 倾向 {swear.rate} · 上限 {PROFANITY_NAME[swear.cap].zh} · 冷却 {Math.round(swear.cooldownMs / 1000)}s · {swear.manner}
+        <br />
+        Line: {line?.ref.id ?? '—'} · 情绪 {line ? EMOTION_NAME[line.ref.emotion] : '—'}
+        {line?.ref.heat !== undefined ? ` · 带劲（这只动物最多：${PROFANITY_LEVELS[line.ref.heat] ? PROFANITY_NAME[PROFANITY_LEVELS[line.ref.heat]].zh : '—'}）` : ''}
+        {line?.ref.taunt ? ' · 挑衅' : ''}
+        <br />
         Voice: {picked ? `${picked.name} (${picked.lang})` : `无可用中文语音（${voice.status()}）`} · Quality: System Voice
         <br />
         Pitch {profile.pitch.toFixed(2)} · Rate {profile.speed.toFixed(2)} · Style {profile.style}

@@ -4,7 +4,7 @@ import { decideAction, AIPersonality, AIDifficulty } from '../ai/ai';
 import { RNG, cryptoRandom } from '../utils/random';
 import type { GameOverInfo, SeatConfig, SeatView, TableView } from './view';
 import type { PlayerProfile } from '../player/profile';
-import { DEFAULT_DIALOGUE_RULES, DialogueDirector, type DialogueContext, type DialogueEvent, type DialogueRef, type DirectorState } from '../character/dialogue';
+import { isPlayerTaunt, DEFAULT_DIALOGUE_RULES, DialogueDirector, type DialogueContext, type DialogueEvent, type DialogueRef, type DirectorState } from '../character/dialogue';
 import { estimateEquity, preflopStrength } from '../ai/equity';
 import { resolveVoiceProfile } from '../character/voice';
 import { HandCategory } from '../poker/handEvaluator';
@@ -395,6 +395,18 @@ export class GameController {
   }
 
   /** 人类玩家提交的操作（来自本地 UI 或网络）。返回错误信息或 null */
+  /**
+   * 真人玩家在聊天里嘲讽（“EZ”“就这？”😂）：桌上的一只 AI 动物可能按性格回嘴。
+   * 走同一个台词导演（冷却、每手上限、去重），所以连发十次也只会偶尔回一句。返回是否有动物开口。
+   */
+  reactToChat(playerId: string, text: string): boolean {
+    if (!isPlayerTaunt(text) || this.meta.get(playerId)?.isAI) return false;
+    const ais = this.engine.players.filter((p) => p.id !== playerId && this.meta.get(p.id)?.isAI && !p.sittingOut && p.chips > 0);
+    if (!ais.length) return false;
+    const who = ais[Math.floor(this.aiRng() * ais.length) % ais.length];
+    return this.say(who.id, 'react_taunt');
+  }
+
   handleAction(playerId: string, action: PlayerAction): string | null {
     const meta = this.meta.get(playerId);
     if (!meta || meta.isAI) return '无效的玩家';
@@ -430,7 +442,8 @@ export class GameController {
         else if (won && won >= e.bigBlind * 25) event = 'win_big';
         else if (won) event = 'win';
         else if (!p.folded && p.totalBet > e.bigBlind * 4) event = 'lose';
-        if (event) this.say(p.id, event);
+        // 输掉时手里是顺子以上的牌 = 被“爆冷”（bad beat），台词更容易破防；大底池更有戏
+        if (event) this.say(p.id, event, event === 'lose' ? { strength: cat >= HandCategory.Straight ? 'strong' : undefined, bigPot: p.totalBet >= e.bigBlind * 15 } : {});
       }
     }
     // 同一手有多人出局：这一手开始时筹码更多的人名次更高（出局的人本手投入 = 他开始时的全部筹码）

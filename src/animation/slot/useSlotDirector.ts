@@ -2,6 +2,8 @@
 // 只负责表现：结果在转动开始时就已经确定，演出可以随时跳过或打断；数字永远数到真实派彩为止。
 // 按事件序号去重：同一次转动不会演两次；刷新 / 重连后不重播已经结束的转动，正在转的接着转。
 import { useEffect, useRef } from 'react';
+import { useSettings } from '../../store/settingsStore';
+import { renderDialogue } from '../../core/character/dialogue';
 import { DialogueDirector } from '../../core/character/dialogue';
 import { slotEvent, type SlotMoment } from '../../core/slot/dialogue';
 import { SLOT_HOSTS } from '../../core/slot/hosts';
@@ -78,7 +80,7 @@ export function useSlotDirector(view: SlotView | null) {
     const host = SLOT_HOSTS[v.machineId];
     const line = talk.consider({ id: SLOT_HOST_ID, species: host.species, isAI: true }, slotEvent(host.tag, moment), v.round);
     if (!line || !dialogueAllowed(line.ref)) return;
-    void playDialogue(SLOT_HOST_ID, line.text, line.ref, host.animal, { name: host.name });
+    void playDialogue(SLOT_HOST_ID, renderDialogue(line.ref, line.text, useSettings.getState().profanity), line.ref, host.animal, { name: host.name });
   };
 
   const ensureAmbience = (v: SlotView) => {

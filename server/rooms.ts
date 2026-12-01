@@ -1317,11 +1317,14 @@ export class RoomServer {
           const text = String(msg.text ?? '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 100);
           if (!text) return;
           tx.chat({ from: me.id, name: me.profile.name, text, kind: 'chat' });
+          // 德州牌桌上的 AI 动物可能回嘴（台词导演的冷却照常生效；导演的状态随这次修改一起保存）
+          if (tx.controller()?.reactToChat(me.id, text)) tx.touch();
           return;
         }
         case 'emote': {
           if (!EMOTES.includes(msg.emoji)) return;
           tx.chat({ from: me.id, name: me.profile.name, text: msg.emoji, kind: 'emote' });
+          if (tx.controller()?.reactToChat(me.id, msg.emoji)) tx.touch();
           return;
         }
         case 'restartSolo': {

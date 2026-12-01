@@ -125,7 +125,7 @@ export function planSpeech(text: string, profile: AnimalVoiceProfile, emotion: A
   const parts = splitPhrases(text);
   const j = () => rng() * 2 - 1; // -1 ~ 1
   const pv = nat.pitch.variation * mod.pitchVariation;
-  const rv = nat.rate.variation * (emotion === 'nervous' ? 1.6 : 1);
+  const rv = nat.rate.variation * (emotion === 'nervous' || emotion === 'afraid' ? 1.6 : emotion === 'furious' ? 1.3 : 1);
   const emph = mod.emphasis * nat.emphasis;
   const n = parts.length;
   const segments: SpeechSegment[] = parts.map((p, i) => {
@@ -142,7 +142,7 @@ export function planSpeech(text: string, profile: AnimalVoiceProfile, emotion: A
     if (kind === 'hesitation') {
       rate *= 0.82 - nat.hesitation * 0.08;
       volume *= 0.85;
-      pitch *= emotion === 'surprised' ? 1.04 : 0.98;
+      pitch *= emotion === 'surprised' || emotion === 'shocked' ? 1.04 : 0.98;
     } else if (kind === 'stutter') {
       rate *= 1.08;
       volume *= 0.9;
@@ -158,7 +158,7 @@ export function planSpeech(text: string, profile: AnimalVoiceProfile, emotion: A
         volume *= 1 + 0.05 * emph;
       }
       // 自信 / 失落的陈述句结尾往下沉
-      if (last && !question && !exclaim && (emotion === 'confident' || emotion === 'sad' || emotion === 'disappointed' || emotion === 'sarcastic')) pitch *= 0.975;
+      if (last && !question && !exclaim && (emotion === 'confident' || emotion === 'sad' || emotion === 'disappointed' || emotion === 'sarcastic' || emotion === 'defeated' || emotion === 'frustrated')) pitch *= 0.975;
     }
     // 第一段稍轻（像吸了口气再开口），之后逐渐到正常音量
     if (i === 0 && n > 1) volume *= 1 - 0.04 * (0.5 + nat.breathiness);
@@ -176,7 +176,9 @@ export function planSpeech(text: string, profile: AnimalVoiceProfile, emotion: A
   });
 
   const leading = parts[0]?.leading ?? false;
-  const leadInMs = Math.round(nat.breathiness * (90 + 140 * rng()) + (leading ? nat.pauses.long * mod.pauseMultiplier * (0.7 + 0.3 * rng()) : 0));
+  // 憋屈 / 认输：开口前先叹一口气（停顿更长）
+  const sigh = emotion === 'frustrated' || emotion === 'defeated' ? 1.6 : 1;
+  const leadInMs = Math.round(nat.breathiness * (90 + 140 * rng()) * sigh + (leading ? nat.pauses.long * mod.pauseMultiplier * (0.7 + 0.3 * rng()) : 0));
   return { leadInMs, segments, natural: true };
 }
 

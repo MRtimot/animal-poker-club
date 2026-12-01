@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useGame } from '../../store/gameStore';
+import { useSettings } from '../../store/settingsStore';
+import { renderDialogue } from '../../core/character/dialogue';
 import { EMOTES, QUICK_CHATS } from '../../core/protocol';
 import { session } from '../../net/session';
 import { sound } from '../../audio/sound';
@@ -20,6 +22,7 @@ function isNarrow() {
 export function ChatPanel({ side = 'right' }: { side?: 'left' | 'right' }) {
   const chat = useGame((s) => s.chat);
   const me = useGame((s) => s.playerId);
+  const profanity = useSettings((s) => s.profanity);
   // 默认展开：电脑版在 1600 宽以上才展开（更窄时会挡住右侧座位）；其他设备保持原来的规则
   const [open, setOpen] = useState(typeof window !== 'undefined' && window.innerWidth > (side === 'left' ? 1400 : isPC() ? 1599 : 1280));
   const [text, setText] = useState('');
@@ -82,7 +85,7 @@ export function ChatPanel({ side = 'right' }: { side?: 'left' | 'right' }) {
                 {m.name}
                 {m.from === me ? '（你）' : ''}:
               </span>
-              <span className="txt">{m.text}</span>
+              <span className="txt">{m.dialogue ? renderDialogue(m.dialogue, m.text, profanity) : m.text}</span>
             </div>
           ),
         )}

@@ -65,8 +65,52 @@ const LINES: Record<SlotHostTag, Record<SlotMoment, DialogueLine[]>> = {
   },
 };
 
+/**
+ * 带劲的版本（干净版 + 轻度 / 中度 / 重度 / 极端，按玩家的脏话设置显示，见 character/profanity.ts）。
+ * 同样只对看得见的结果说话：最后一列的悬念只是情绪（“操……”），绝不说“差一点 / 再来一次 / 下一转就中”。
+ */
+const S = (text: string, emotion: AnimalEmotion, m?: string, d?: string, st?: string, e?: string): DialogueLine => ({
+  text,
+  emotion,
+  x: { ...(m ? { mild: m } : {}), ...(d ? { medium: d } : {}), ...(st ? { strong: st } : {}), ...(e ? { extreme: e } : {}) },
+});
+
+const SPICY: Record<SlotHostTag, Partial<Record<SlotMoment, DialogueLine[]>>> = {
+  // 狮王：低沉、威严，骂得少
+  lion: {
+    lose: [S('……空的。', 'frustrated', '……见鬼。', '……妈的。', '……操。')],
+    big: [S('……好。', 'triumphant', undefined, '……卧槽。好。', '……他妈的，好。', '……Fuck yeah。')],
+    epic: [S('王冠……亮了。', 'shocked', '见鬼……王冠亮了。', '卧槽……王冠亮了。', '我操……王冠亮了。', 'Holy shit……王冠亮了。')],
+  },
+  // 狐运：阴阳怪气、调皮
+  fox: {
+    lose: [S('呵，空空如也～', 'amused', '呵，见鬼，空空如也～', '呵，妈的，空的～', '呵……Well, shit～')],
+    suspense: [S('哦？……', 'surprised', '哦？见鬼……', '哦？卧槽……', '哦？他妈的……')],
+    big: [S('哎呀呀！', 'shocked', '哎呀，见鬼！', '卧槽，哎呀呀！', '我操，被你抓到了！', 'What the fuck？！被你抓到了！')],
+    epic: [S('这……我都没想到！', 'shocked', '见鬼，我都没想到！', '卧槽，我都没想到！', '我操，我都没想到！', 'WHAT THE FUCK？！')],
+  },
+  // 竹影熊猫：慢悠悠，难得一句
+  panda: {
+    lose: [S('……唉。', 'defeated', '……见鬼。', '……妈的。', '……Ah... shit。')],
+    epic: [S('……哇。', 'shocked', '……我的天。', '……卧槽。', '……我操。')],
+  },
+  // 猛虎疾风：爆、快、攻击性
+  tiger: {
+    lose: [S('啧！', 'annoyed', '该死！', '妈的！', '操！'), S('空的！', 'frustrated', '见鬼，空的！', '妈的，空的！', '操，又是空的！', '操他妈的，空的！')],
+    suspense: [S('来啊！', 'excited', '来啊！见鬼！', '来啊！妈的！', '来啊！他妈的！', 'Come on！他妈的！')],
+    big: [S('好！！', 'triumphant', '该死的好！', '卧槽！好！！', '我操！！好！！', "LET'S FUCKING GO！！")],
+    epic: [S('吼——！！', 'triumphant', '见鬼了！吼——！', '卧槽！！吼——！', '我操！！吼——！！', 'HOLY FUCKING SHIT！！')],
+  },
+  // 暗月：安静、黑暗；有时只说一个字，然后沉默
+  moon: {
+    lose: [S('……嗯。', 'neutral', '……见鬼。', '……妈的。', '……操。')],
+    big: [S('……嗯。', 'surprised', undefined, '……卧槽。', '……操。')],
+    epic: [S('……呵。', 'shocked', '……见鬼。', '……卧槽。', '……我操。')],
+  },
+};
+
 type Table = Partial<Record<SlotDialogueEvent, DialogueLine[]>>;
-const TABLE: Table = Object.fromEntries(TAGS.flatMap((t) => MOMENTS.map((m) => [slotEvent(t, m), LINES[t][m]]))) as Table;
+const TABLE: Table = Object.fromEntries(TAGS.flatMap((t) => MOMENTS.map((m) => [slotEvent(t, m), [...LINES[t][m], ...(SPICY[t][m] ?? [])]]))) as Table;
 
 /** 每种说话风格都用同一份（台词属于机器的角色，而不是风格） */
 export const SLOT_DIALOGUE: Record<SpeechStyle, Table> = Object.fromEntries(

@@ -11,6 +11,7 @@ import { useIsPC } from '../../utils/pc';
 import { net } from '../../net/netClient';
 import { voice } from '../../audio/voice';
 import { DisplaySettings } from '../common/FullscreenUI';
+import { PROFANITY_LEVELS, PROFANITY_NAME } from '../../core/character/profanity';
 
 /** iPhone / iPad（包括“桌面版网站”模式的 iPad） */
 const IS_IOS = typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
@@ -128,6 +129,11 @@ function VoiceSettings() {
         <span>扑克垃圾话（挑衅台词）</span>
         <input type="checkbox" checked={s.trashTalk} disabled={!s.aiTalk} onChange={(e) => s.set({ trashTalk: e.target.checked })} />
       </label>
+      <div className="field">
+        <label>脏话强度：{PROFANITY_NAME[s.profanity].zh}</label>
+        <Seg options={PROFANITY_LEVELS.map((p) => ({ value: p, label: PROFANITY_NAME[p].zh }))} value={s.profanity} disabled={!s.aiTalk} onChange={(p) => s.set({ profanity: p })} />
+        <p className="muted small">{PROFANITY_NAME[s.profanity].hint}。每只动物骂得多少、最多骂到哪一档由它的性格决定；关闭时会换成同样意思的干净说法。只影响台词，不影响牌局。</p>
+      </div>
       <label className="toggle">
         <span>台词字幕</span>
         <input type="checkbox" checked={s.subtitles} disabled={!s.aiTalk} onChange={(e) => s.set({ subtitles: e.target.checked })} />
