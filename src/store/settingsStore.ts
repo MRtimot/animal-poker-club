@@ -50,6 +50,8 @@ export interface SettingsState {
   seasonTheme: SeasonPreference;
   /** 已经看过哪一季的节日欢迎页（例如 christmas-2026；明年会再显示一次） */
   seasonIntroSeen: string;
+  /** 节日季的下雪动画（关闭后只是不下雪，节日主题其他部分不变） */
+  snowEffects: boolean;
   /** 台词字幕（气泡） */
   subtitles: boolean;
   /** 手机 / 平板全屏偏好（只保存在这台设备，不同步到其他设备：每台设备的浏览器能力不同） */
@@ -132,6 +134,7 @@ export const useSettings = create<SettingsState>()(
       profanity: DEFAULT_PROFANITY,
       seasonTheme: 'auto',
       seasonIntroSeen: '',
+      snowEffects: true,
       subtitles: true,
       fullscreenPreference: 'auto',
       haptics: true,
@@ -174,6 +177,7 @@ export const useSettings = create<SettingsState>()(
           profanity: isProfanityLevel(p.profanity) ? p.profanity : current.profanity,
           seasonTheme: isSeasonPreference(p.seasonTheme) ? p.seasonTheme : current.seasonTheme,
           seasonIntroSeen: typeof p.seasonIntroSeen === 'string' ? p.seasonIntroSeen.slice(0, 40) : current.seasonIntroSeen,
+          snowEffects: bool(p.snowEffects, current.snowEffects),
           subtitles: bool(p.subtitles, current.subtitles),
           fullscreenPreference: (['auto', 'on', 'off'] as const).includes(p.fullscreenPreference) ? p.fullscreenPreference : current.fullscreenPreference,
           haptics: bool(p.haptics, current.haptics),

@@ -3,6 +3,7 @@
 //   全局失败演出（defeatStore）：出现“DEFEATED”时远处一声低沉的钟。
 // 结果、派彩、演出流程本身都不变；节日主题关闭时什么都不做。整个页面只挂一次（App），离开时取消订阅。
 import { useEffect } from 'react';
+import { snowSystem } from '../../season/snow/snowSystem';
 import { useSlotCine } from '../slot/cineStore';
 import { useDefeat } from '../defeat/defeatStore';
 import { useSeason } from '../../store/seasonStore';
@@ -18,6 +19,8 @@ export function useSeasonDirector() {
       if (!xmas() || c.phase === prev.phase || c.phase !== 'presenting' || c.skipped) return;
       const glow = TIER_GLOW[c.tier] ?? 0;
       if (glow > 0) seasonGlow.boost = Math.max(seasonGlow.boost, glow);
+      // 大奖时雪也大一点（只是画面，几秒后恢复）
+      if (c.tier === 'big' || c.tier === 'mega' || c.tier === 'epic') snowSystem.boost(glow);
       if (c.tier === 'win') sound.play('xmasChime', 0.15);
       else if (c.tier === 'big') sound.play('xmasBell', 0.25);
       else if (c.tier === 'mega' || c.tier === 'epic') {

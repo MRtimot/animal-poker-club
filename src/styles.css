@@ -5158,3 +5158,36 @@ html::backdrop {
     animation: none !important;
   }
 }
+
+/* 实时下雪的画布：在 3D 画面之上、所有界面之下（层级由雪系统按画面设置），不挡任何点击 */
+.snow-canvas {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+.snow-debug {
+  position: fixed;
+  left: 8px;
+  bottom: 8px;
+  z-index: 400;
+  font: 11px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #e8eef8;
+}
+.snow-debug button {
+  font: inherit;
+  padding: 3px 8px;
+  margin: 2px 4px 2px 0;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(14, 22, 48, 0.85);
+  color: inherit;
+  cursor: pointer;
+}
+.snow-debug-body {
+  margin-top: 4px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(8, 12, 24, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}

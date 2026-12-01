@@ -51,6 +51,10 @@ export function QuickSettings() {
         />
         <p className="muted small">自动：圣诞季（12 月 1 日 – 1 月 6 日，马来西亚时间）自动换上雪景、圣诞树、圣诞音乐与装扮。只改变外观、声音与台词，不影响牌局。</p>
       </div>
+      <label className="toggle">
+        <span>节日季下雪动画</span>
+        <input type="checkbox" checked={s.snowEffects} onChange={(e) => s.set({ snowEffects: e.target.checked })} />
+      </label>
       <div className="field">
         <label>画质</label>
         <Seg options={(Object.keys(QUALITY_NAME) as Quality[]).map((q) => ({ value: q, label: QUALITY_NAME[q] }))} value={s.quality} onChange={(q) => s.set({ quality: q, autoQuality: false })} />

@@ -1,5 +1,6 @@
 import { Component, Fragment, ReactNode, Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType, type ErrorInfo, type LazyExoticComponent } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
+import { SnowDebug, SnowLayer } from './season/snow/SnowLayer';
 import { SeasonIntroLayer } from './ui/season/SeasonUI';
 import { SeasonSnow } from './ui/season/SeasonSnow';
 import { OrbitControls } from '@react-three/drei';
@@ -588,6 +589,8 @@ function AppContent() {
       <GameNoticeLayer />
       <SeasonIntroLayer />
       <SeasonSnow />
+      <SnowLayer />
+      <SnowDebug />
       {pcBoot ? <PremiumLoader onReady={() => setReady(true)} /> : <MobileLoader onReady={() => setReady(true)} />}
     </>
   );
