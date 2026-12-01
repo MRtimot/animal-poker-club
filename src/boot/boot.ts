@@ -98,10 +98,12 @@ export function bootReady(s: Pick<BootState, 'done' | 'degraded'>): boolean {
 }
 
 /** 当前显示的文字：第一个还没完成的步骤 */
-export function bootLabel(s: Pick<BootState, 'done' | 'degraded'>): string {
-  if (s.degraded) return s.done.core ? DEGRADED_LABEL : BOOT_STEPS[0].label;
-  if (bootReady(s)) return READY_LABEL;
-  return (BOOT_STEPS.find((st) => !s.done[st.id]) ?? BOOT_STEPS[0]).label;
+export function bootLabel(s: Pick<BootState, 'done' | 'degraded'>, seasonal?: Record<BootStep | 'ready', string> | null): string {
+  if (s.degraded) return s.done.core ? DEGRADED_LABEL : (seasonal?.core ?? BOOT_STEPS[0].label);
+  if (bootReady(s)) return seasonal?.ready ?? READY_LABEL;
+  const st = BOOT_STEPS.find((x) => !s.done[x.id]) ?? BOOT_STEPS[0];
+  // 节日季：同一个真实步骤换一种说法（不增加、不伪造任何加载阶段）
+  return seasonal?.[st.id] ?? st.label;
 }
 
 /** 测试用：恢复初始状态 */

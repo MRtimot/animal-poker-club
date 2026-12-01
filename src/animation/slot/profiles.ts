@@ -2,6 +2,7 @@
 // MachineTheme（颜色）· ReelProfile（转轮手感）· LightingProfile · CameraProfile · VFXProfile · AudioProfile · AnimalProfile。
 // 玩法（符号、赔付、转轮、节奏）在 core/slot/machines.ts；这里的任何数字都不会影响结果、概率或派彩。
 import type { SlotMachineId, WinTier } from '../../core/slot/types';
+import type { SeasonId } from '../../core/season/season';
 import type { AnimName, MoodFace } from '../../store/fxStore';
 
 export interface MachineTheme {
@@ -60,7 +61,7 @@ export interface CameraProfile {
   teasePush: number;
 }
 
-export type ParticleKind = 'gold' | 'wisps' | 'leaves' | 'embers' | 'smoke';
+export type ParticleKind = 'gold' | 'wisps' | 'leaves' | 'embers' | 'smoke' | 'snow';
 export interface VFXProfile {
   ambient: ParticleKind;
   /** 平时的粒子数量（中画质；低画质 × 0.4，减少动态效果 × 0.3） */
@@ -68,7 +69,7 @@ export interface VFXProfile {
   winColor: string;
   /** 大奖时的金币 / 叶子 / 火星数量 */
   shower: number;
-  showerKind: 'coins' | 'leaves' | 'embers' | 'petals';
+  showerKind: 'coins' | 'leaves' | 'embers' | 'petals' | 'snowgold';
 }
 
 export type SpinVoice = 'lever' | 'whoosh' | 'wood' | 'impact' | 'drone';
@@ -215,3 +216,61 @@ export const LOOKS: Record<SlotMachineId, MachineLook> = {
 
 /** 大奖演出的时长（毫秒，按等级）：数字从 0 数到真实派彩用的时间；减少动态效果时缩短 */
 export const TIER_MS: Record<WinTier, number> = { none: 0, win: 1400, big: 3600, mega: 5200, epic: 7000 };
+
+
+// ───────────── 圣诞季：每台机器自己的节日世界（只换外观与灯光；转轮、符号、赔付表、随机数完全不变） ─────────────
+
+type XmasPatch = { name: string; tagline: string; lighting: Partial<LightingProfile>; vfx: Partial<VFXProfile> };
+
+/** 五台机器各自的圣诞版本（不是同一个模板换颜色） */
+export const CHRISTMAS_MACHINE: Record<SlotMachineId, XmasPatch> = {
+  // 皇家圣诞：深绿、金、酒红、暖白；金色的雪
+  'royal-lion': {
+    name: 'ROYAL CHRISTMAS',
+    tagline: '皇家圣诞 · 壁炉、金色挂球与窗外的雪',
+    lighting: { fill: '#173a2a', rim: '#e9cf86', win: '#ffd36a', bigWin: '#fff4d0' },
+    vfx: { ambient: 'snow', density: 55, winColor: '#ffd36a', showerKind: 'snowgold', shower: 110 },
+  },
+  // 狐狸的冬日好运：午夜蓝、紫、金、圣诞红；蓝色的雪光
+  'fox-fortune': {
+    name: "FOX'S WINTER FORTUNE",
+    tagline: '狐狸的冬日好运 · 月光、雪痕与蓝色的闪光',
+    lighting: { fill: '#1d2a4a', rim: '#a8d4ff', win: '#c8a6ff', bigWin: '#ffd0d8' },
+    vfx: { ambient: 'snow', density: 50, winColor: '#b8d8ff', showerKind: 'snowgold', shower: 90 },
+  },
+  // 熊猫的圣诞梦：深玉、深绿、暖金、雪白；温柔的雪
+  'panda-bamboo': {
+    name: 'PANDA CHRISTMAS DREAM',
+    tagline: '熊猫的圣诞梦 · 积雪的竹林、灯笼与暖光',
+    lighting: { fill: '#14402e', rim: '#f4f1ea', win: '#f6e6a0', bigWin: '#ffffff' },
+    vfx: { ambient: 'snow', density: 44, winColor: '#f6e6a0', showerKind: 'snowgold', shower: 80 },
+  },
+  // 猛虎圣诞冲刺：暗红、黑、金、圣诞绿；雪花被冲击炸开
+  'tiger-rush': {
+    name: 'TIGER CHRISTMAS RUSH',
+    tagline: '猛虎圣诞冲刺 · 红光、冲击与炸开的雪',
+    lighting: { fill: '#4a0a0e', rim: '#e9cf86', win: '#ff6a3a', bigWin: '#fff0c0' },
+    vfx: { ambient: 'snow', density: 58, winColor: '#ffb04a', showerKind: 'snowgold', shower: 120 },
+  },
+  // 黑暗圣诞：月光、雪、深红的灯、银色；更暗、更静
+  'dark-moon': {
+    name: 'DARK CHRISTMAS',
+    tagline: '黑暗圣诞 · 月光下的雪、深红的灯与银色的装饰',
+    lighting: { key: '#c8d0ff', fill: '#2a0508', rim: '#ff2a3a', win: '#ff3a46', bigWin: '#e8ecff', spinDim: 0.72 },
+    vfx: { ambient: 'snow', density: 40, winColor: '#d8dcff', showerKind: 'snowgold', shower: 90 },
+  },
+};
+
+const xmasLooks = new Map<SlotMachineId, MachineLook>();
+
+/** 按季节取一台机器的外观（同一台机器的节日版本只生成一次） */
+export function machineLook(id: SlotMachineId, season: SeasonId): MachineLook {
+  const base = LOOKS[id];
+  if (season !== 'christmas') return base;
+  const hit = xmasLooks.get(id);
+  if (hit) return hit;
+  const p = CHRISTMAS_MACHINE[id];
+  const look: MachineLook = { ...base, tagline: p.name, lighting: { ...base.lighting, ...p.lighting }, vfx: { ...base.vfx, ...p.vfx } };
+  xmasLooks.set(id, look);
+  return look;
+}

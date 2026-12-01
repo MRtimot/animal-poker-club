@@ -3,7 +3,7 @@
 // “classic” 与原来的外观完全一样：德州、21 点默认不受影响。
 import { createContext } from 'react';
 
-export type TableThemeId = 'classic' | 'luxury' | 'dark' | 'royal' | 'animal' | 'midnight' | 'velvet' | 'gold' | 'modern';
+export type TableThemeId = 'classic' | 'luxury' | 'dark' | 'royal' | 'animal' | 'midnight' | 'velvet' | 'gold' | 'modern' | 'xmas' | 'xmasGold' | 'xmasNight' | 'xmasDark';
 export interface TableTheme {
   name: string;
   /** 桌布颜色 */
@@ -26,9 +26,14 @@ export const TABLE_THEMES: Record<TableThemeId, TableTheme> = {
   velvet: { name: '红丝绒', felt: '#5e1422', rail: '#1c0c0e', accent: '#f0c2ae', light: '#ffd0c0' },
   gold: { name: '金殿', felt: '#3b2a12', rail: '#1a1208', accent: '#ffd479', light: '#ffe08a' },
   modern: { name: '现代', felt: '#2c3640', rail: '#202428', accent: '#eef2f6', light: '#f2f6ff' },
+  // 圣诞系列（纯外观；圣诞季时德州与 21 点自动使用“经典圣诞”）
+  xmas: { name: '🎄 经典圣诞', felt: '#1c4a32', rail: '#3a0d14', accent: '#e9cf86', light: '#ffe2b0' },
+  xmasGold: { name: '🎄 圣诞金殿', felt: '#2a3a1c', rail: '#2a1a08', accent: '#ffd479', light: '#ffe6a8' },
+  xmasNight: { name: '❄ 冬夜', felt: '#16243c', rail: '#0d1220', accent: '#e8eef8', light: '#d8e4ff' },
+  xmasDark: { name: '🌙 黑暗圣诞', felt: '#241016', rail: '#0e0608', accent: '#d8dcff', light: '#ffc8c8' },
 };
 
-export type CardSkinId = 'classic' | 'premium' | 'dark' | 'gold' | 'animal' | 'minimal';
+export type CardSkinId = 'classic' | 'premium' | 'dark' | 'gold' | 'animal' | 'minimal' | 'xmas' | 'xmasTree';
 export interface CardSkin {
   name: string;
   /** 牌面纸色、边框、黑色花色、红色花色 */
@@ -49,9 +54,12 @@ export const CARD_SKINS: Record<CardSkinId, CardSkin> = {
   gold: { name: '鎏金', paper: '#fff8e4', frame: 'rgba(196,150,40,1)', black: '#1a1408', red: '#b1122c', back: '#2a1d08', pattern: 'sunburst', mark: '◆' },
   animal: { name: '动物', paper: '#fdf8ee', frame: 'rgba(120,160,90,0.7)', black: '#1a1a14', red: '#c0152f', back: '#2f5a2a', pattern: 'paws', mark: '🐾' },
   minimal: { name: '极简', paper: '#ffffff', frame: 'rgba(0,0,0,0.12)', black: '#111111', red: '#d0102a', back: '#24262c', pattern: 'none', mark: '' },
+  // 圣诞牌背：牌面与经典牌完全相同（点数、花色一样清楚），只有背面换成节日图案
+  xmas: { name: '❄ 雪花', paper: '#fbf8f0', frame: 'rgba(184,144,47,0.55)', black: '#121216', red: '#c0152f', back: '#5c1420', pattern: 'snowflakes', mark: '❄' },
+  xmasTree: { name: '🎄 圣诞树', paper: '#fbf8f0', frame: 'rgba(184,144,47,0.55)', black: '#121216', red: '#c0152f', back: '#173a2a', pattern: 'snowflakes', mark: '🎄' },
 };
 
-export type ChipSkinId = 'classic' | 'gold' | 'black' | 'royal' | 'animal';
+export type ChipSkinId = 'classic' | 'gold' | 'black' | 'royal' | 'animal' | 'xmas';
 export interface ChipSkin {
   name: string;
   /** 按面额换色（classic 返回原色） */
@@ -64,7 +72,12 @@ export const CHIP_SKINS: Record<ChipSkinId, ChipSkin> = {
   black: { name: '黑金', colors: { 1: '#d8d8dc', 5: '#7a7a82', 25: '#55555c', 100: '#1b1b20', 500: '#2c2c34', 1000: '#3a3320', 5000: '#101014', 25000: '#24242a', 100000: '#0a0a0c' } },
   royal: { name: '皇家', colors: { 1: '#e8e4f6', 5: '#8e2a52', 25: '#2a3f8e', 100: '#1d1a3a', 500: '#5a2a8a', 1000: '#c9a23e', 5000: '#6a1a3a', 25000: '#1a2a6a', 100000: '#3a1a5a' } },
   animal: { name: '动物', colors: { 1: '#fff3e0', 5: '#ff9e80', 25: '#8bd3a8', 100: '#5a4636', 500: '#b39ddb', 1000: '#ffd54f', 5000: '#f48fb1', 25000: '#81d4fa', 100000: '#a1887f' } },
+  // 圣诞红、常青绿、金、雪白（只是颜色：仍然是没有现实价值的虚拟筹码）
+  xmas: { name: '🎄 圣诞', colors: { 1: '#f4f1ea', 5: '#b3202e', 25: '#1f5a32', 100: '#c9a23e', 500: '#5c1420', 1000: '#e9cf86', 5000: '#173a2a', 25000: '#9e1424', 100000: '#0e1630' } },
 };
+
+/** 圣诞季时德州 / 21 点（以及外观还是默认值的百家乐）自动使用的节日外观 */
+export const CHRISTMAS_TABLE = { table: 'xmas' as TableThemeId, card: 'xmas' as CardSkinId, chip: 'xmas' as ChipSkinId };
 
 /** 当前牌桌使用的牌 / 筹码外观（由场景提供；没有提供时就是 classic） */
 export const CardSkinContext = createContext<CardSkinId>('classic');

@@ -1,9 +1,9 @@
 // 老虎机界面：顶栏、机器的动物的字幕条、余额 / 中奖 / 下注 / 转动按钮、中奖演出（BIG / MEGA / EPIC 与数字）、
 // 赔付表、补给、离开确认。所有数字来自视图（引擎 / 服务器）；转动、快速停止、补给都只发命令，不在这里判断结果。
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useMachineLook } from '../../animation/slot/useMachineLook';
 import { machineById } from '../../core/slot/machines';
 import { SLOT_HOST_ID, WIN_TIER_NAME, type SlotView } from '../../core/slot/types';
-import { LOOKS } from '../../animation/slot/profiles';
 import { countedAmount, useSlotCine } from '../../animation/slot/cineStore';
 import { skipSlotCine, slotPrimaryAction } from '../../animation/slot/useSlotDirector';
 import { useDefeat } from '../../animation/defeat/defeatStore';
@@ -261,7 +261,7 @@ export function SlotHUD({ view }: { view: SlotView }) {
   const set = useGame((s) => s.set);
   const [info, setInfo] = useState(false);
   const [settings, setSettings] = useState(false);
-  const look = LOOKS[view.machineId];
+  const look = useMachineLook(view.machineId);
   const m = machineById(view.machineId);
   const broke = view.phase === 'ready' && view.balance < m.bets[0];
 

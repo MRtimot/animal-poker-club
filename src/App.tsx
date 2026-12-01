@@ -1,5 +1,7 @@
 import { Component, Fragment, ReactNode, Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType, type ErrorInfo, type LazyExoticComponent } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
+import { SeasonIntroLayer } from './ui/season/SeasonUI';
+import { SeasonSnow } from './ui/season/SeasonSnow';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { useGame, type Screen } from './store/gameStore';
@@ -37,6 +39,7 @@ import { useBlackjackProgress } from './progress/blackjackTracker';
 import { useBaccaratDirector } from './animation/baccarat/useBaccaratDirector';
 import { useBaccaratProgress } from './progress/baccaratTracker';
 import { useSlotDirector } from './animation/slot/useSlotDirector';
+import { useSeasonDirector } from './animation/season/useSeasonDirector';
 
 const DPR: Record<Quality, [number, number]> = { low: [0.75, 1], medium: [1, 1.5], high: [1, 2], ultra: [1.5, 2] };
 
@@ -393,6 +396,8 @@ function Directors() {
   useBlackjackDirector(activeBj);
   useBaccaratDirector(activeBac);
   useSlotDirector(activeSlot);
+  // 节日季：在现有演出上加一层节日的声音与灯光（不改变任何结果）
+  useSeasonDirector();
   useChatReactions(active, activeBj, activeBac);
   useProgressTracker(view, mode);
   useBlackjackProgress(bj, mode);
@@ -581,6 +586,8 @@ function AppContent() {
       <ConsentLayer />
       {/* 游戏说明：加载页退场后、第一次在首页 / 模式选择时出现一次 */}
       <GameNoticeLayer />
+      <SeasonIntroLayer />
+      <SeasonSnow />
       {pcBoot ? <PremiumLoader onReady={() => setReady(true)} /> : <MobileLoader onReady={() => setReady(true)} />}
     </>
   );

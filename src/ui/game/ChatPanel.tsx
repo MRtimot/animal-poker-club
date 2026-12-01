@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useGame } from '../../store/gameStore';
 import { useSettings } from '../../store/settingsStore';
 import { renderDialogue } from '../../core/character/dialogue';
-import { EMOTES, QUICK_CHATS } from '../../core/protocol';
+import { CHRISTMAS_EMOTES, EMOTES, QUICK_CHATS } from '../../core/protocol';
+import { useSeason } from '../../store/seasonStore';
 import { session } from '../../net/session';
 import { sound } from '../../audio/sound';
 import { isPC } from '../../utils/pc';
@@ -23,6 +24,7 @@ export function ChatPanel({ side = 'right' }: { side?: 'left' | 'right' }) {
   const chat = useGame((s) => s.chat);
   const me = useGame((s) => s.playerId);
   const profanity = useSettings((s) => s.profanity);
+  const xmas = useSeason((s) => s.active === 'christmas');
   // 默认展开：电脑版在 1600 宽以上才展开（更窄时会挡住右侧座位）；其他设备保持原来的规则
   const [open, setOpen] = useState(typeof window !== 'undefined' && window.innerWidth > (side === 'left' ? 1400 : isPC() ? 1599 : 1280));
   const [text, setText] = useState('');
@@ -98,7 +100,7 @@ export function ChatPanel({ side = 'right' }: { side?: 'left' | 'right' }) {
         ))}
       </div>
       <div className="emotes">
-        {EMOTES.map((e) => (
+        {EMOTES.filter((e) => xmas || !CHRISTMAS_EMOTES.includes(e)).map((e) => (
           <button key={e} onClick={() => session.emote(e)} title="发送表情">
             {e}
           </button>

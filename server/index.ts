@@ -1,5 +1,6 @@
 // 动物扑克俱乐部 · 自建轻量服务器（HTTP 静态文件 + WebSocket），无任何第三方服务
 import http from 'node:http';
+import { setDialogueSeason } from '../src/core/season/season';
 import { Redis } from 'ioredis';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -201,6 +202,8 @@ export function createServer(port: number, opts: ServerOptions = {}) {
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
+  // 节日台词按日期（UTC+8）自动开启 / 结束（只影响台词，不影响牌局）
+  setDialogueSeason('auto');
   const port = Number(process.env.PORT ?? 3001);
   createServer(port).then(({ port: p, rooms, close }) => {
     console.log(`🐾 动物扑克俱乐部服务器已启动：http://localhost:${p}  （WebSocket: /api/ws）`);

@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { useSeason } from '../../store/seasonStore';
+import { CHRISTMAS_TABLE, CardSkinContext, ChipSkinContext, TABLE_THEMES } from '../skins';
 import * as THREE from 'three';
 import type { SeatView, TableView } from '../../core/game/view';
 import type { Card } from '../../core/cards/card';
@@ -93,7 +95,7 @@ function PlayerSeat({ p, view, layout, allLayout, dealOrder, showdownOrder, deal
       >
         <group position={layout.seat} rotation={[0, rotY, 0]}>
           {(!p.busted || keepVisible) && !p.sittingOut && (
-            <AnimalModel config={p.profile.animal} animKey={p.id} seated folded={p.folded} thinking={thinking} seed={seedIndex} lookYaw={lookYaw} defeatLook={defeatLook} />
+            <AnimalModel config={p.profile.animal} npc={p.isAI} animKey={p.id} seated folded={p.folded} thinking={thinking} seed={seedIndex} lookYaw={lookYaw} defeatLook={defeatLook} />
           )}
         </group>
       </SeatEntrance>
@@ -249,6 +251,7 @@ function WinnerLight({ layout }: { layout: Map<string, SeatLayout> }) {
 }
 
 export function GameScene({ view }: { view: TableView }) {
+  const xmas = useSeason((st) => st.active === 'christmas');
   const quality = useSettings((s) => s.quality);
   const cameraMode = useGame((s) => s.cameraMode);
   const ids = view.players.map((p) => p.id).join(',');
@@ -324,75 +327,78 @@ export function GameScene({ view }: { view: TableView }) {
   }, [view]);
   const dealDelay = retiring.hand === view.handNumber && retiring.cards.length ? 260 + retiring.cards.length * STAGGER.retireCard : 0;
 
+  // 圣诞季：经典圣诞牌桌、雪花牌背、圣诞筹码（纯外观；牌的身份、规则与结果不变）
   return (
-    <>
-      <SceneLights quality={quality} />
-      <ClubEnvironment quality={quality} />
-      <PokerTableMesh />
-      <TableMarkings />
-      <TurnGlow layout={view.currentPlayerId ? layout.get(view.currentPlayerId) : undefined} mine={view.currentPlayerId === view.viewerId} />
-      <Deck />
-      {view.players.map((p, i) => (
-        <PlayerSeat
-          key={p.id}
-          p={p}
-          view={view}
-          layout={layout.get(p.id)!}
-          allLayout={layout}
-          dealOrder={dealOrder}
-          showdownOrder={showdownOrder}
-          dealDelay={dealDelay}
-          highlight={highlight}
-          winAmount={wins.get(p.id) ?? 0}
-          seedIndex={i}
-          betShown={bets.get(p.id) ?? 0}
-          revealHand={showdownShown}
-        />
-      ))}
-      {retiring.cards.map((rc, i) => (
-        <Card3D
-          key={`r${retiring.hand}-${rc.key}`}
-          card={rc.card}
-          from={rc.pos}
-          fromYaw={rc.yaw}
-          fromFaceUp={rc.faceUp}
-          target={DECK_POS}
-          yaw={0.2}
-          faceUp={false}
-          delay={i * STAGGER.retireCard}
-          flightMs={DUR.cardRetire}
-          arcHeight={0.3}
-          vanishOnLand
-          silent={i % 3 !== 0}
-          scale={rc.scale}
-        />
-      ))}
-      {view.board.map((c, i) => (
-        <Card3D
-          key={`${view.handNumber}-b-${c.id}`}
-          card={c}
-          target={boardPos(i)}
-          faceUp
-          // 翻牌三张依次出现，中间短暂停顿；河牌飞得更慢、停顿更久再翻开（节奏与手机公共牌条共用）
-          delay={BOARD_DEAL.delay(i)}
-          flightMs={BOARD_DEAL.flight(i)}
-          arcHeight={BOARD_DEAL.arc(i)}
-          revealPause={BOARD_DEAL.revealPause(i)}
-          highlight={highlight.has(c.id)}
-          scale={BOARD_SCALE}
-        />
-      ))}
-      <ChipPile amount={view.potCollected} position={POT_POS} delay={DUR.chipFlight + 300} layout="neat" />
-      <WinnerLight layout={layout} />
-      <PotPlaque view={view} />
-      <TableStatus view={view} />
-      <ChipFlights />
-      <Bursts density={quality === 'low' ? 0.4 : quality === 'medium' ? 0.7 : 1} />
-      <DealerButton layout={view.dealerId ? layout.get(view.dealerId) : undefined} />
-      {/* 失败演出的灯光、烟雾与粒子（只在演出期间挂载） */}
-      <DefeatFX layout={layout} />
-      <DefeatWarmup />
-      <CameraRig mode={cameraMode} layout={layout} />
-    </>
+    <CardSkinContext.Provider value={xmas ? CHRISTMAS_TABLE.card : 'classic'}>
+      <ChipSkinContext.Provider value={xmas ? CHRISTMAS_TABLE.chip : 'classic'}>
+          <SceneLights quality={quality} />
+          <ClubEnvironment quality={quality} />
+          <PokerTableMesh {...(xmas ? { felt: TABLE_THEMES[CHRISTMAS_TABLE.table].felt, rail: TABLE_THEMES[CHRISTMAS_TABLE.table].rail } : {})} />
+          <TableMarkings />
+          <TurnGlow layout={view.currentPlayerId ? layout.get(view.currentPlayerId) : undefined} mine={view.currentPlayerId === view.viewerId} />
+          <Deck />
+          {view.players.map((p, i) => (
+            <PlayerSeat
+              key={p.id}
+              p={p}
+              view={view}
+              layout={layout.get(p.id)!}
+              allLayout={layout}
+              dealOrder={dealOrder}
+              showdownOrder={showdownOrder}
+              dealDelay={dealDelay}
+              highlight={highlight}
+              winAmount={wins.get(p.id) ?? 0}
+              seedIndex={i}
+              betShown={bets.get(p.id) ?? 0}
+              revealHand={showdownShown}
+            />
+          ))}
+          {retiring.cards.map((rc, i) => (
+            <Card3D
+              key={`r${retiring.hand}-${rc.key}`}
+              card={rc.card}
+              from={rc.pos}
+              fromYaw={rc.yaw}
+              fromFaceUp={rc.faceUp}
+              target={DECK_POS}
+              yaw={0.2}
+              faceUp={false}
+              delay={i * STAGGER.retireCard}
+              flightMs={DUR.cardRetire}
+              arcHeight={0.3}
+              vanishOnLand
+              silent={i % 3 !== 0}
+              scale={rc.scale}
+            />
+          ))}
+          {view.board.map((c, i) => (
+            <Card3D
+              key={`${view.handNumber}-b-${c.id}`}
+              card={c}
+              target={boardPos(i)}
+              faceUp
+              // 翻牌三张依次出现，中间短暂停顿；河牌飞得更慢、停顿更久再翻开（节奏与手机公共牌条共用）
+              delay={BOARD_DEAL.delay(i)}
+              flightMs={BOARD_DEAL.flight(i)}
+              arcHeight={BOARD_DEAL.arc(i)}
+              revealPause={BOARD_DEAL.revealPause(i)}
+              highlight={highlight.has(c.id)}
+              scale={BOARD_SCALE}
+            />
+          ))}
+          <ChipPile amount={view.potCollected} position={POT_POS} delay={DUR.chipFlight + 300} layout="neat" />
+          <WinnerLight layout={layout} />
+          <PotPlaque view={view} />
+          <TableStatus view={view} />
+          <ChipFlights />
+          <Bursts density={quality === 'low' ? 0.4 : quality === 'medium' ? 0.7 : 1} />
+          <DealerButton layout={view.dealerId ? layout.get(view.dealerId) : undefined} />
+          {/* 失败演出的灯光、烟雾与粒子（只在演出期间挂载） */}
+          <DefeatFX layout={layout} />
+          <DefeatWarmup />
+          <CameraRig mode={cameraMode} layout={layout} />
+      </ChipSkinContext.Provider>
+    </CardSkinContext.Provider>
   );
 }

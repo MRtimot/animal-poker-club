@@ -4,6 +4,7 @@
 // · 断线重连 / 刷新：按开始转动的时刻继续转，到点停在同一个结果上；已经结束的一转直接显示结果
 // · 减少动态效果：转速更慢、没有回弹与模糊
 import { useEffect, useMemo, useRef } from 'react';
+import { useSeason } from '../../store/seasonStore';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { MachineConfig, SpinRecord } from '../../core/slot/types';
@@ -41,7 +42,8 @@ export function Reels({ machine, look, spin, restStops, geom, z = 0 }: { machine
   const R = m.rows;
   const N = m.reels;
   const tiles = R + 2;
-  const atlas = useMemo(() => symbolAtlas(m.id), [m.id]);
+  const xmas = useSeason((st) => st.active === 'christmas');
+  const atlas = useMemo(() => symbolAtlas(m.id, 256, xmas), [m.id, xmas]);
   const rho = geom.cellH / (2 * Math.sin(PITCH / 2));
 
   // 每块符号片：自己的材质（贴图共用同一张图集，只是偏移不同），方便单独高亮 / 变暗

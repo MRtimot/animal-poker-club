@@ -1,0 +1,27 @@
+// 加载页的节日层（电脑版与手机版共用）：窗外的雪、远处圣诞树灯的暖色光斑、标题下方的“圣诞季”。
+// 只用 CSS（几层背景图慢慢移动），不加 3D、不加计时器，几乎不占 GPU；系统开启“减少动态效果”时雪停在原处。
+import { useSeason } from '../../store/seasonStore';
+
+export function SeasonLoaderBackdrop() {
+  const active = useSeason((s) => s.active);
+  if (active !== 'christmas') return null;
+  return (
+    <>
+      <div className="apl-layer xmas-bokeh" aria-hidden />
+      <div className="apl-layer xmas-snow far" aria-hidden />
+      <div className="apl-layer xmas-snow near" aria-hidden />
+    </>
+  );
+}
+
+export function SeasonLoaderBadge() {
+  const config = useSeason((s) => s.config);
+  if (!config) return null;
+  return (
+    <div className="xmas-season-line" aria-label={`${config.name}`}>
+      <i aria-hidden>❄</i>
+      <span>{config.en}</span>
+      <i aria-hidden>❄</i>
+    </div>
+  );
+}

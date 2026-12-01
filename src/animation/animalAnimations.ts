@@ -940,6 +940,11 @@ export const EMOTE_ANIM: Record<string, AnimName> = {
   '👏': 'clap',
   '❤️': 'love',
   '🤣': 'laugh',
+  // 圣诞表情：圣诞快乐（开心地摇摆）、拆礼物（惊喜）、打雪仗（大笑）、摇铃（鼓掌）
+  '🎄': 'happy',
+  '🎁': 'surprised',
+  '⛄': 'laugh',
+  '🔔': 'clap',
 };
 
 // ───────────── 说话动画（角色语音） ─────────────

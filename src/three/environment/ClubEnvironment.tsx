@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { forestWindowTexture } from '../textures';
+import { forestWindowTexture, snowNightTexture } from '../textures';
+import { ChristmasDecor, WindowSnow, XMAS_FIREPLACE_ANGLE } from '../season/ChristmasDecor';
+import { useSeason } from '../../store/seasonStore';
+import { isTouchPrimary } from '../../audio/sound';
 import { GEO, mat } from '../animals/materials';
 import { TABLE_R, TABLE_Y } from '../layout';
 import { useSettings, type Quality } from '../../store/settingsStore';
@@ -170,8 +173,9 @@ function BarShelf({ angle }: { angle: number }) {
 }
 
 /** 落地窗 + 城市夜景（高层主题）/ 森林夜景（小屋主题） */
-function WindowWall({ from, to, theme }: { from: number; to: number; theme: 'penthouse' | 'cabin' }) {
-  const panes = theme === 'penthouse' ? 7 : 4;
+/** snow：圣诞季窗前飘落的雪（每扇窗的粒子数，0 = 不下雪）；xmas：小屋与节日窗户换成雪夜 */
+function WindowWall({ from, to, theme, snow = 0, xmas = false, panes: paneCount }: { from: number; to: number; theme: 'penthouse' | 'cabin'; snow?: number; xmas?: boolean; panes?: number }) {
+  const panes = paneCount ?? (theme === 'penthouse' ? 7 : 4);
   const items = useMemo(() => Array.from({ length: panes }, (_, i) => from + ((i + 0.5) / panes) * (to - from)), [from, to, panes]);
   const frame = theme === 'penthouse' ? blackMetal() : lacqueredWood('cabinframe', '#4a2a16', [1, 1]);
   return (
@@ -181,13 +185,14 @@ function WindowWall({ from, to, theme }: { from: number; to: number; theme: 'pen
         const w = ((to - from) / panes) * r * 0.96;
         const h = theme === 'penthouse' ? 7.2 : 3.8;
         const y = theme === 'penthouse' ? 4.2 : 3.4;
-        const tex = theme === 'penthouse' ? skylineTexture(i) : forestWindowTexture(i);
+        const tex = theme === 'penthouse' ? skylineTexture(i) : xmas ? snowNightTexture(i) : forestWindowTexture(i);
         return (
           <group key={i} position={[Math.sin(a) * r, y, Math.cos(a) * r]} rotation={[0, a + Math.PI, 0]}>
             <mesh position={[0, 0, 0.02]}>
               <planeGeometry args={[w - 0.12, h]} />
               <meshBasicMaterial map={tex} color={theme === 'penthouse' ? '#c8c8d0' : '#9a9aa4'} toneMapped={false} />
             </mesh>
+            {snow > 0 && <WindowSnow w={w - 0.2} h={h - 0.1} count={snow} seed={i} />}
             {/* 玻璃反射层 */}
             <mesh position={[0, 0, 0.06]}>
               <planeGeometry args={[w - 0.12, h]} />
@@ -292,6 +297,12 @@ function PendantLamp() {
 /** 扑克房间：根据设置切换 豪华会所 / 夜景高层 / 森林小屋 */
 export function ClubEnvironment({ quality }: { quality: Quality }) {
   const theme = useSettings((s) => s.room);
+  // 节日季：所有场景共用这一处（首页、四种牌桌、老虎机大厅与机器），保证整个俱乐部的节日感一致
+  const season = useSeason((s) => s.config);
+  const xmas = season?.id === 'christmas';
+  const snow = xmas ? Math.round(season.snow.perWindow[quality] * (isTouchPrimary() ? 0.5 : 1)) : 0;
+  // 豪华会所本来没有窗：圣诞季在左右两侧开两扇雪夜的窗（这两段墙上的壁灯让位）
+  const xmasWindow = (a: number) => xmas && theme === 'casino' && ((a > Math.PI * 0.36 && a < Math.PI * 0.64) || (a > Math.PI * 1.36 && a < Math.PI * 1.64));
   const T = THEME[theme];
   const floor = useMemo(() => plankFloorMaps(T.floor), [T.floor]);
   const wall = useMemo(() => salonWallMaps(theme), [theme]);
@@ -355,7 +366,7 @@ export function ClubEnvironment({ quality }: { quality: Quality }) {
       </mesh>
 
       {/* 壁灯（暖色、克制） */}
-      {sconces.map((a, i) => (theme === 'penthouse' && a > Math.PI * 0.62 && a < Math.PI * 1.38 ? null : <Sconce key={i} angle={a} y={3.4} shadeMat={sconceMat.shade} bulbMat={sconceMat.bulb} />))}
+      {sconces.map((a, i) => ((theme === 'penthouse' && a > Math.PI * 0.62 && a < Math.PI * 1.38) || xmasWindow(a) ? null : <Sconce key={i} angle={a} y={3.4} shadeMat={sconceMat.shade} bulbMat={sconceMat.bulb} />))}
       {rich &&
         [0.6, 2.2, 3.8, 5.4].map((a, i) => (
           <pointLight key={a} ref={(l) => (wallLights.current[i] = l)} position={[Math.sin(a) * (ROOM_R - 1), 3.6, Math.cos(a) * (ROOM_R - 1)]} color={T.wallLight} intensity={9} distance={9} decay={2} />
@@ -363,10 +374,10 @@ export function ClubEnvironment({ quality }: { quality: Quality }) {
 
       {/* 主题陈设 */}
       {theme === 'casino' && <BarShelf angle={Math.PI} />}
-      {theme === 'penthouse' && <WindowWall from={Math.PI * 0.62} to={Math.PI * 1.38} theme="penthouse" />}
+      {theme === 'penthouse' && <WindowWall from={Math.PI * 0.62} to={Math.PI * 1.38} theme="penthouse" snow={snow} />}
       {theme === 'cabin' && (
         <>
-          <WindowWall from={Math.PI * 0.7} to={Math.PI * 1.0} theme="cabin" />
+          <WindowWall from={Math.PI * 0.7} to={Math.PI * 1.0} theme="cabin" snow={snow} xmas={xmas} />
           <Fireplace angle={Math.PI * 1.22} />
           {[0, 1, 2, 3].map((i) => (
             <mesh key={i} geometry={GEO.box} material={lacqueredWood('beam', '#3a2414', [4, 1])} position={[0, 11, 0]} rotation={[0, (i * Math.PI) / 4, 0]} scale={[ROOM_R * 2, 0.45, 0.5]} />
@@ -388,6 +399,18 @@ export function ClubEnvironment({ quality }: { quality: Quality }) {
           <Plant key={i} position={[x, 0, z]} scale={s} seed={k} />
         ))}
 
+      {xmas && (
+        <>
+          {theme === 'casino' && (
+            <>
+              <WindowWall from={Math.PI * 0.38} to={Math.PI * 0.62} theme="cabin" panes={2} snow={snow} xmas />
+              <WindowWall from={Math.PI * 1.38} to={Math.PI * 1.62} theme="cabin" panes={2} snow={snow} xmas />
+              <Fireplace angle={XMAS_FIREPLACE_ANGLE} />
+            </>
+          )}
+          <ChristmasDecor quality={quality} theme={theme} />
+        </>
+      )}
       <PendantLamp />
       {rich && <Dust count={quality === 'ultra' ? 140 : 80} />}
     </group>

@@ -12,12 +12,15 @@ import { net } from '../../net/netClient';
 import { voice } from '../../audio/voice';
 import { DisplaySettings } from '../common/FullscreenUI';
 import { PROFANITY_LEVELS, PROFANITY_NAME } from '../../core/character/profanity';
+import type { SeasonPreference } from '../../core/season/season';
+import { useSeason } from '../../store/seasonStore';
 
 /** iPhone / iPad（包括“桌面版网站”模式的 iPad） */
 const IS_IOS = typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
 
 export function QuickSettings() {
   const s = useSettings();
+  const seasonActive = useSeason((x) => x.active);
   const slider = (label: string, key: 'musicVolume' | 'sfxVolume' | 'ambientVolume') => (
     <div className="field">
       <label>
@@ -34,6 +37,19 @@ export function QuickSettings() {
         <div className="small muted" style={{ marginTop: 6 }}>
           豪华会所：木材、皮革与吧台 · 夜景高层：落地窗外的城市夜景 · 森林小屋：壁炉与窗外森林
         </div>
+      </div>
+      <div className="field">
+        <label>节日主题：{seasonActive === 'christmas' ? '🎄 圣诞季（进行中）' : '默认'}</label>
+        <Seg
+          options={[
+            { value: 'auto', label: '自动' },
+            { value: 'on', label: '一直开' },
+            { value: 'off', label: '关闭' },
+          ]}
+          value={s.seasonTheme}
+          onChange={(v) => s.set({ seasonTheme: v as SeasonPreference })}
+        />
+        <p className="muted small">自动：圣诞季（12 月 1 日 – 1 月 6 日，马来西亚时间）自动换上雪景、圣诞树、圣诞音乐与装扮。只改变外观、声音与台词，不影响牌局。</p>
       </div>
       <div className="field">
         <label>画质</label>

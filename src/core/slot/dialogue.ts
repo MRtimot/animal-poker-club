@@ -109,8 +109,37 @@ const SPICY: Record<SlotHostTag, Partial<Record<SlotMoment, DialogueLine[]>>> = 
   },
 };
 
+/** 圣诞季：每台机器的动物各自的节日台词（只在圣诞季说；同样只评论看得见的结果） */
+const X = (text: string, emotion: AnimalEmotion, m?: string, d?: string, st?: string, e?: string): DialogueLine => ({ ...S(text, emotion, m, d, st, e), season: 'christmas' });
+const P = (text: string, emotion: AnimalEmotion): DialogueLine => ({ text, emotion, season: 'christmas' });
+const CHRISTMAS: Record<SlotHostTag, Partial<Record<SlotMoment, DialogueLine[]>>> = {
+  lion: {
+    greet: [P('圣诞快乐。皇家宝库为你点亮了。', 'confident')],
+    big: [X('圣诞的金光！', 'triumphant', undefined, '卧槽，圣诞的金光！', '他妈的，圣诞的金光！')],
+    epic: [X('王冠……在雪里发光。', 'shocked', '见鬼，王冠在发光。', '卧槽……王冠在发光。', '我操……王冠在发光。')],
+  },
+  fox: {
+    greet: [P('圣诞好运？呵……试试看吧。', 'amused')],
+    big: [X('哦……太好了。', 'triumphant', undefined, '哦……卧槽，太好了。', '哦……他妈的太好了。', 'Oh... fuck yes。')],
+    lose: [P('呵，圣诞老人今晚很忙～', 'amused')],
+  },
+  panda: {
+    greet: [P('圣诞快乐……我还没睡醒……', 'neutral')],
+    big: [P('哇……下雪了，还中奖了……', 'happy')],
+  },
+  tiger: {
+    greet: [X('圣诞夜！冲！', 'excited', undefined, '圣诞夜！卧槽，冲！', '圣诞夜！他妈的冲！')],
+    big: [X('圣诞快乐！！', 'triumphant', undefined, '卧槽！圣诞快乐！！', '我操！！圣诞快乐！！', "LET'S FUCKING GO！！")],
+  },
+  moon: {
+    greet: [P('……黑色的圣诞夜。坐下。', 'neutral')],
+    lose: [X('……雪，把它埋了。', 'neutral', '……见鬼。雪把它埋了。', '……妈的。', '……操。')],
+    epic: [P('……血月下的圣诞。', 'shocked')],
+  },
+};
+
 type Table = Partial<Record<SlotDialogueEvent, DialogueLine[]>>;
-const TABLE: Table = Object.fromEntries(TAGS.flatMap((t) => MOMENTS.map((m) => [slotEvent(t, m), [...LINES[t][m], ...(SPICY[t][m] ?? [])]]))) as Table;
+const TABLE: Table = Object.fromEntries(TAGS.flatMap((t) => MOMENTS.map((m) => [slotEvent(t, m), [...LINES[t][m], ...(SPICY[t][m] ?? []), ...(CHRISTMAS[t][m] ?? [])]]))) as Table;
 
 /** 每种说话风格都用同一份（台词属于机器的角色，而不是风格） */
 export const SLOT_DIALOGUE: Record<SpeechStyle, Table> = Object.fromEntries(

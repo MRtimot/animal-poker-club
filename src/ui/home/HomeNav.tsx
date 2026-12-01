@@ -1,5 +1,6 @@
 // 首页顶部导航：滚动后缩小、背景变为半透明模糊；手机上收进菜单
 import { useEffect, useState } from 'react';
+import { SeasonBadge } from '../season/SeasonUI';
 import type { HomeSectionId } from './homeTimeline';
 import { useHomeActions } from './homeActions';
 import { PremiumButton } from './PremiumButton';
@@ -38,6 +39,7 @@ export function HomeNav() {
           <small>ANIMAL POKER CLUB</small>
         </span>
       </button>
+      <SeasonBadge compact className="hn-season" />
       <nav className="hn-links" aria-label="首页导航">
         {LINKS.map(([t, id]) => (
           <button key={id} type="button" data-nav-link={id} onClick={() => go(id)}>

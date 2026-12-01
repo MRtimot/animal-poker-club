@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useGame } from '../../store/gameStore';
+import { christmasOutfitFor } from '../../three/season/seasonalLook';
+import { useSeason } from '../../store/seasonStore';
 import { useProfile } from '../../store/profileStore';
 import {
   ACCESSORIES, AnimalConfig, DEFAULT_ANIMAL, EAR_STYLES, EXPRESSIONS, EYEBROWS, EYE_COLORS, FACE_SHAPES, FUR_COLORS,
@@ -53,6 +55,7 @@ export function CreatorScreen({ onAnim }: { onAnim: (a: { name: AnimName; start:
   const animal = useProfile((s) => s.animal);
   const setName = useProfile((s) => s.setName);
   const setAnimal = useProfile((s) => s.setAnimal);
+  const xmas = useSeason((s) => s.active === 'christmas');
   const save = useProfile((s) => s.saveCharacter);
   const xp = useProfile((s) => s.xp);
   const achievements = useProfile((s) => s.achievements);
@@ -254,6 +257,18 @@ export function CreatorScreen({ onAnim }: { onAnim: (a: { name: AnimName; start:
             >
               🎲 随机生成
             </Btn>
+            {xmas && (
+              <Btn
+                kind="ghost"
+                className="grow"
+                onClick={() => {
+                  setAnimal(christmasOutfitFor(animal));
+                  play('happy');
+                }}
+              >
+                🎄 圣诞系列
+              </Btn>
+            )}
             <Btn
               kind="ghost"
               className="grow"

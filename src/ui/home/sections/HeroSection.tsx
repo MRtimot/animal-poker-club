@@ -1,5 +1,6 @@
 // 第一屏：品牌、标题、两个主要按钮、创始人与测试员致谢、向下探索提示
 import { AccountChip } from '../../account/AccountScreens';
+import { useSeasonCopy } from '../../season/SeasonUI';
 import { PremiumButton } from '../PremiumButton';
 import { Reveal, StorySection } from '../HomeParts';
 import { useHomeActions } from '../homeActions';
@@ -9,6 +10,7 @@ export function HeroSection() {
   const a = useHomeActions();
   // 电脑版：在主按钮下方提供三个直达入口（移动端保持原样）
   const pc = useIsPC();
+  const season = useSeasonCopy();
   return (
     <StorySection id="hero" label="首页">
       <div className="hero-copy">
@@ -19,9 +21,14 @@ export function HeroSection() {
             ANIMAL POKER CLUB
           </div>
           <h1 className="hero-title hero-in hero-in-2">动物扑克俱乐部</h1>
+          {season && (
+            <div className="hero-season hero-in hero-in-2" aria-label="圣诞季">
+              <i aria-hidden>❄</i> CHRISTMAS SEASON <i aria-hidden>❄</i>
+            </div>
+          )}
         </Reveal>
         <Reveal at={0} out={0.08} span={0.3} className="hero-exit hero-exit-2">
-          <p className="hero-sub hero-in hero-in-3">每一张牌，都有自己的故事。</p>
+          <p className="hero-sub hero-in hero-in-3">{season?.hero ?? '每一张牌，都有自己的故事。'}</p>
           <p className="hero-note hero-in hero-in-3">走进森林里的扑克俱乐部，和性格各异的动物们来一局德州扑克。</p>
         </Reveal>
         <Reveal at={0} out={0.12} span={0.3} className="hero-exit hero-exit-3">

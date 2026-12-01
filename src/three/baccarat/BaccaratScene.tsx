@@ -23,7 +23,8 @@ import { DefeatIsolationLight, useDefeatLook } from '../scenes/defeatStage';
 import { DefeatFX, DefeatWarmup } from '../effects/DefeatFX';
 import { ShoeAndDiscard } from '../blackjack/Markings';
 import { BubbleAnchor } from '../blackjack/SeatPlates';
-import { CARD_SKINS, CardSkinContext, ChipSkinContext, TABLE_THEMES } from '../skins';
+import { CARD_SKINS, CHRISTMAS_TABLE, CardSkinContext, ChipSkinContext, TABLE_THEMES } from '../skins';
+import { useSeason } from '../../store/seasonStore';
 import { BaccaratMarkings } from './Markings';
 import { BacSeatPlate } from './SeatPlates';
 import { DEALER_SCALE, DEALER_STAND, DISCARD_POS, SHOE_POS, TRAY_POS, bacCardTarget, bacSpotPos, layoutBacSeats } from './layout';
@@ -45,7 +46,7 @@ function Seat({ p, view, layout, all, index, paid }: { p: BacSeatView; view: Bac
     <group>
       <SeatEntrance layout={layout} species={p.profile.animal.species} playerId={p.id} order={index} chair={<Chair position={[layout.seat[0], 0, layout.seat[2]]} rotY={rotY} />}>
         <group position={layout.seat} rotation={[0, rotY, 0]}>
-          {!p.left && <AnimalModel config={p.profile.animal} animKey={p.id} seated thinking={view.phase === 'betting' && !p.placed && !p.skipped} seed={index} lookYaw={view.phase === 'dealing' ? lookYaw : null} defeatLook={defeatLook} />}
+          {!p.left && <AnimalModel config={p.profile.animal} npc={p.isAI} animKey={p.id} seated thinking={view.phase === 'betting' && !p.placed && !p.skipped} seed={index} lookYaw={view.phase === 'dealing' ? lookYaw : null} defeatLook={defeatLook} />}
         </group>
       </SeatEntrance>
       {p.id === view.viewerId ? <BubbleAnchor id={p.id} layout={layout} /> : <BacSeatPlate p={p} view={view} layout={layout} paid={paid} />}
@@ -67,9 +68,15 @@ interface Retired {
 
 export function BaccaratScene({ view }: { view: BaccaratView }) {
   const quality = useSettings((s) => s.quality);
-  const themeId = useSettings((s) => s.bacTable);
-  const cardSkin = useSettings((s) => s.bacCards);
-  const chipSkin = useSettings((s) => s.bacChips);
+  const chosenTable = useSettings((s) => s.bacTable);
+  const chosenCards = useSettings((s) => s.bacCards);
+  const chosenChips = useSettings((s) => s.bacChips);
+  // 圣诞季：外观还是默认值时换上圣诞外观；玩家自己选过的外观保持不变
+  const xmas = useSeason((st) => st.active === 'christmas');
+  const untouched = chosenTable === 'royal' && chosenCards === 'premium' && chosenChips === 'classic';
+  const themeId = xmas && untouched ? CHRISTMAS_TABLE.table : chosenTable;
+  const cardSkin = xmas && untouched ? CHRISTMAS_TABLE.card : chosenCards;
+  const chipSkin = xmas && untouched ? CHRISTMAS_TABLE.chip : chosenChips;
   const theme = TABLE_THEMES[themeId];
   const cameraMode = useGame((s) => s.cameraMode);
   const paid = useBacCine((s) => s.paidRound === view.roundId);
@@ -133,7 +140,7 @@ export function BaccaratScene({ view }: { view: BaccaratView }) {
         <ChipPile amount={TRAY_CHIPS} position={TRAY_POS} layout="neat" />
 
         <group position={DEALER_STAND} scale={DEALER_SCALE}>
-          <AnimalModel config={view.dealer.profile.animal} animKey={BAC_DEALER_ID} seed={23} thinking={view.phase === 'dealing'} lookYaw={0} defeatLook={dealerLook} />
+          <AnimalModel config={view.dealer.profile.animal} npc animKey={BAC_DEALER_ID} seed={23} thinking={view.phase === 'dealing'} lookYaw={0} defeatLook={dealerLook} />
         </group>
         <BubbleAnchor id={BAC_DEALER_ID} layout={dealerSeat} dy={0.35} />
 

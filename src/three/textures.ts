@@ -65,7 +65,9 @@ function paper(g: CanvasRenderingContext2D, w: number, h: number, base: string) 
  * 牌面：大号角标（jumbo index）设计——牌桌镜头离得较远时也能一眼看清点数与花色。
  * 左上角是大号点数 + 花色，右下角是大号花色；人头牌加一个皇冠记号。红黑高对比。
  */
-export function cardFaceTexture(card: Card, skin: CardSkinId = 'classic') {
+export function cardFaceTexture(card: Card, chosen: CardSkinId = 'classic') {
+  // 圣诞牌只换牌背：牌面直接用经典牌（同一份纹理，不重复生成 52 张）
+  const skin: CardSkinId = chosen === 'xmas' || chosen === 'xmasTree' ? 'classic' : chosen;
   const S = CARD_SKINS[skin];
   // 经典外观沿用原来的缓存键（德州、21 点的牌完全不变）
   return canvasTex(skin === 'classic' ? 'card-jumbo-' + card.id : `card-jumbo-${skin}-${card.id}`, CW, CH, (g, w, h) => {
@@ -161,7 +163,7 @@ function skinBackTexture(skin: CardSkinId) {
     g.save();
     roundRect(g, m, m, w - m * 2, h - m * 2, 10);
     g.clip();
-    const ink = skin === 'gold' || skin === 'premium' ? 'rgba(230,190,90,0.55)' : 'rgba(255,240,230,0.4)';
+    const ink = skin === 'gold' || skin === 'premium' || skin === 'xmas' || skin === 'xmasTree' ? 'rgba(230,190,90,0.55)' : 'rgba(255,240,230,0.4)';
     g.strokeStyle = ink;
     g.fillStyle = ink;
     g.lineWidth = 1.4;
@@ -188,6 +190,12 @@ function skinBackTexture(skin: CardSkinId) {
         g.lineTo(w / 2 + Math.cos(a) * h, h / 2 + Math.sin(a) * h);
         g.stroke();
       }
+    } else if (S.pattern === 'snowflakes') {
+      g.font = `22px ${FONT}`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillStyle = 'rgba(244,241,234,0.32)';
+      for (let y = 34; y < h; y += 46) for (let x = 30 + ((y / 46) % 2) * 23; x < w; x += 46) g.fillText('❄', x, y);
     } else if (S.pattern === 'paws') {
       g.font = `28px ${FONT}`;
       g.textAlign = 'center';
@@ -197,7 +205,7 @@ function skinBackTexture(skin: CardSkinId) {
       g.globalAlpha = 1;
     }
     g.restore();
-    g.strokeStyle = skin === 'gold' || skin === 'premium' ? 'rgba(240,200,100,0.95)' : 'rgba(255,240,230,0.85)';
+    g.strokeStyle = skin === 'gold' || skin === 'premium' || skin === 'xmas' || skin === 'xmasTree' ? 'rgba(240,200,100,0.95)' : 'rgba(255,240,230,0.85)';
     g.lineWidth = skin === 'minimal' ? 1 : 2;
     roundRect(g, m + 7, m + 7, w - m * 2 - 14, h - m * 2 - 14, 6);
     g.stroke();
@@ -207,7 +215,7 @@ function skinBackTexture(skin: CardSkinId) {
       g.ellipse(w / 2, h / 2, 46, 58, 0, 0, Math.PI * 2);
       g.fill();
       g.stroke();
-      g.fillStyle = skin === 'gold' || skin === 'premium' ? '#f0cf72' : 'rgba(255,240,230,0.9)';
+      g.fillStyle = skin === 'gold' || skin === 'premium' || skin === 'xmas' ? '#f0cf72' : 'rgba(255,240,230,0.9)';
       g.font = `600 ${S.mark.length > 2 ? 30 : 46}px ${S.mark.length > 2 ? SERIF : FONT}`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
@@ -512,5 +520,80 @@ export function rugTexture() {
       g.arc(w / 2 + Math.cos(a) * w * 0.445, h / 2 + Math.sin(a) * w * 0.445, 6, 0, Math.PI * 2);
       g.fill();
     }
+  });
+}
+
+/** 圣诞季的窗外：雪夜、积雪的山坡与松树、远处小屋的暖光、月亮（雪花由 3D 粒子在窗前飘落） */
+export function snowNightTexture(seed = 0) {
+  return canvasTex('snow-night-' + seed, 384, 512, (g, w, h) => {
+    let s = 9301 + seed * 49297;
+    const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+    const sky = g.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, '#070b1c');
+    sky.addColorStop(0.5, '#132344');
+    sky.addColorStop(1, '#2a3f5e');
+    g.fillStyle = sky;
+    g.fillRect(0, 0, w, h);
+    // 月亮的光晕
+    const mx = w * (0.3 + (seed % 3) * 0.2);
+    const halo = g.createRadialGradient(mx, h * 0.17, 4, mx, h * 0.17, 120);
+    halo.addColorStop(0, 'rgba(240,244,255,0.95)');
+    halo.addColorStop(0.18, 'rgba(210,222,255,0.35)');
+    halo.addColorStop(1, 'rgba(210,222,255,0)');
+    g.fillStyle = halo;
+    g.fillRect(0, 0, w, h * 0.5);
+    // 积雪的山坡（层层变亮）
+    const hills = ['#3d5476', '#6d84a6', '#c9d5e6'];
+    hills.forEach((col, i) => {
+      g.fillStyle = col;
+      g.beginPath();
+      const base = h * (0.6 + i * 0.12);
+      g.moveTo(0, h);
+      for (let x = 0; x <= w; x += 16) g.lineTo(x, base + Math.sin(x * 0.018 + seed + i * 2) * 18 - i * 4);
+      g.lineTo(w, h);
+      g.fill();
+    });
+    // 松树剪影（树梢积雪）
+    for (let i = 0; i < 7; i++) {
+      const x = rnd() * w;
+      const base = h * (0.7 + rnd() * 0.12);
+      const th = 70 + rnd() * 80;
+      g.fillStyle = '#0d1a22';
+      g.beginPath();
+      g.moveTo(x - th * 0.32, base);
+      g.lineTo(x, base - th);
+      g.lineTo(x + th * 0.32, base);
+      g.fill();
+      g.fillStyle = 'rgba(235,242,255,0.75)';
+      g.beginPath();
+      g.moveTo(x - th * 0.09, base - th * 0.72);
+      g.lineTo(x, base - th);
+      g.lineTo(x + th * 0.09, base - th * 0.72);
+      g.fill();
+    }
+    // 远处小屋的暖光
+    for (let i = 0; i < 3; i++) {
+      g.fillStyle = 'rgba(255,190,110,0.95)';
+      g.shadowColor = '#ffb060';
+      g.shadowBlur = 14;
+      g.fillRect(w * (0.15 + rnd() * 0.7), h * (0.74 + rnd() * 0.08), 6, 5);
+    }
+    g.shadowBlur = 0;
+    // 窗格与窗台积雪
+    g.strokeStyle = '#2a1a12';
+    g.lineWidth = 14;
+    g.strokeRect(0, 0, w, h);
+    g.lineWidth = 8;
+    g.beginPath();
+    g.moveTo(w / 2, 0);
+    g.lineTo(w / 2, h);
+    g.moveTo(0, h * 0.45);
+    g.lineTo(w, h * 0.45);
+    g.stroke();
+    const sill = g.createLinearGradient(0, h - 30, 0, h);
+    sill.addColorStop(0, 'rgba(255,255,255,0)');
+    sill.addColorStop(1, 'rgba(255,255,255,0.85)');
+    g.fillStyle = sill;
+    g.fillRect(0, h - 30, w, 30);
   });
 }

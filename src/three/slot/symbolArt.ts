@@ -800,8 +800,79 @@ function letter(g: G, ch: string, cx: number, cy: number, s: number, m: SlotMach
   g.fillText(ch, cx, cy + s * 0.03);
 }
 
+/** 六瓣雪花（节日季的转轮水印） */
+function snowflake(g: G, cx: number, cy: number, r: number, color: string, width: number) {
+  g.save();
+  g.strokeStyle = color;
+  g.lineWidth = width;
+  g.lineCap = 'round';
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const ex = cx + Math.cos(a) * r;
+    const ey = cy + Math.sin(a) * r;
+    g.beginPath();
+    g.moveTo(cx, cy);
+    g.lineTo(ex, ey);
+    for (const k of [0.45, 0.7]) {
+      const bx = cx + Math.cos(a) * r * k;
+      const by = cy + Math.sin(a) * r * k;
+      for (const d of [-0.6, 0.6]) {
+        g.moveTo(bx, by);
+        g.lineTo(bx + Math.cos(a + d) * r * 0.22, by + Math.sin(a + d) * r * 0.22);
+      }
+    }
+    g.stroke();
+  }
+  g.restore();
+}
+
+/**
+ * 节日季的转轮装饰：格子上沿的一层积雪、背景里淡淡的雪花、特殊符号旁的冬青。
+ * 只是装饰：符号本身、名称、赔付表与判奖完全不变。
+ */
+function christmasCell(g: G, sym: SymbolDef, x: number, y: number, s: number, phase: 'under' | 'over') {
+  if (phase === 'under') {
+    snowflake(g, x + s * 0.78, y + s * 0.78, s * 0.16, 'rgba(255,255,255,0.10)', Math.max(1, s * 0.012));
+    snowflake(g, x + s * 0.18, y + s * 0.3, s * 0.1, 'rgba(255,255,255,0.07)', Math.max(1, s * 0.01));
+    return;
+  }
+  // 上沿积雪：柔和的白色带，边缘有几个圆鼓鼓的雪堆
+  const cap = g.createLinearGradient(0, y, 0, y + s * 0.1);
+  cap.addColorStop(0, 'rgba(250,252,255,0.95)');
+  cap.addColorStop(1, 'rgba(250,252,255,0)');
+  g.fillStyle = cap;
+  g.fillRect(x, y, s, s * 0.1);
+  g.fillStyle = 'rgba(250,252,255,0.9)';
+  for (let i = 0; i < 5; i++) {
+    g.beginPath();
+    g.arc(x + s * (0.1 + i * 0.2), y + s * 0.025, s * (0.045 + (i % 2) * 0.02), 0, Math.PI * 2);
+    g.fill();
+  }
+  if (sym.rarity === 'special' || sym.kind === 'wild' || sym.kind === 'scatter') {
+    // 冬青：两片叶子 + 三颗红果
+    const hx = x + s * 0.12;
+    const hy = y + s * 0.86;
+    g.fillStyle = '#1f5a32';
+    for (const d of [-0.5, 0.5]) {
+      g.beginPath();
+      g.ellipse(hx + d * s * 0.07, hy, s * 0.06, s * 0.025, d, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.fillStyle = '#c0182a';
+    for (const [dx, dy] of [
+      [0, -0.02],
+      [0.025, 0.01],
+      [-0.022, 0.012],
+    ]) {
+      g.beginPath();
+      g.arc(hx + dx * s, hy + dy * s, s * 0.018, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+}
+
 /** 一个符号格子：底色（按机器）+ 图案；稀有符号有一圈光 */
-function drawSymbol(g: G, m: SlotMachineId, sym: SymbolDef, x: number, y: number, s: number) {
+function drawSymbol(g: G, m: SlotMachineId, sym: SymbolDef, x: number, y: number, s: number, xmas = false) {
   const look = LOOKS[m].theme;
   const cx = x + s / 2;
   const cy = y + s / 2;
@@ -823,6 +894,7 @@ function drawSymbol(g: G, m: SlotMachineId, sym: SymbolDef, x: number, y: number
   g.beginPath();
   g.rect(x, y, s, s);
   g.clip();
+  if (xmas) christmasCell(g, sym, x, y, s, 'under');
   const id = sym.id;
   switch (`${m}:${id}`) {
     case 'royal-lion:lion':
@@ -927,6 +999,7 @@ function drawSymbol(g: G, m: SlotMachineId, sym: SymbolDef, x: number, y: number
     default:
       letter(g, sym.id, cx, cy, s, m);
   }
+  if (xmas) christmasCell(g, sym, x, y, s, 'over');
   g.restore();
   // 格子之间的细线（转轮上的分隔）
   g.fillStyle = 'rgba(0,0,0,0.25)';
@@ -944,8 +1017,8 @@ export interface SymbolAtlas {
 const atlases = new Map<string, SymbolAtlas>();
 
 /** 一台机器的符号图集（同一台机器、同一个尺寸只画一次） */
-export function symbolAtlas(m: SlotMachineId, cell = 256): SymbolAtlas {
-  const key = `${m}:${cell}`;
+export function symbolAtlas(m: SlotMachineId, cell = 256, xmas = false): SymbolAtlas {
+  const key = `${m}:${cell}${xmas ? ':xmas' : ''}`;
   const hit = atlases.get(key);
   if (hit) return hit;
   const machine = machineById(m);
@@ -959,7 +1032,7 @@ export function symbolAtlas(m: SlotMachineId, cell = 256): SymbolAtlas {
   const index = new Map<string, number>();
   syms.forEach((s, i) => {
     index.set(s.id, i);
-    drawSymbol(g, m, s, (i % cols) * cell, Math.floor(i / cols) * cell, cell);
+    drawSymbol(g, m, s, (i % cols) * cell, Math.floor(i / cols) * cell, cell, xmas);
   });
   // 动态模糊版：每个格子在自己的范围内竖向叠几层（不越过格子边界）
   const b = document.createElement('canvas');

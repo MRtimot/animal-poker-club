@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState, type AnimationEvent, type TransitionEvent } from 'react';
 import { STALL_MS, bootLabel, bootProgress, bootReady, markBootStalled, retryBoot, useBoot } from '../../boot/boot';
 import { homeTimeline } from '../home/homeTimeline';
+import { useSeason } from '../../store/seasonStore';
 import { markLoaderGone } from '../../privacy/gameNotice';
 
 type Phase = 'loading' | 'finishing' | 'exiting' | 'gone';
@@ -25,6 +26,7 @@ const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia
  */
 export function useLoaderFlow(onReady: () => void, titleInEndMs: number) {
   const boot = useBoot();
+  const seasonLabels = useSeason((x) => x.config?.bootLabels ?? null);
   const ready = bootReady(boot);
   const progress = bootProgress(boot);
   const started = boot.done.core || boot.degraded;
@@ -111,7 +113,7 @@ export function useLoaderFlow(onReady: () => void, titleInEndMs: number) {
     finishing,
     started,
     shown,
-    label: skipped ? '正在进入俱乐部' : bootLabel(boot),
+    label: skipped ? '正在进入俱乐部' : bootLabel(boot, seasonLabels),
     stalled: boot.stalled && phase === 'loading',
     offset,
     rootRef,

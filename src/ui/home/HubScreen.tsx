@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { useGame } from '../../store/gameStore';
+import { SeasonBadge } from '../season/SeasonUI';
 import { useProfile } from '../../store/profileStore';
 import { AIDifficulty, AIPersonality, DIFFICULTY_NAME, PERSONALITIES } from '../../core/ai/ai';
 import { BLIND_OPTIONS, CHIP_OPTIONS } from '../../core/protocol';
@@ -129,6 +130,7 @@ export function HubScreen() {
           </Btn>
         </div>
         <LevelBar />
+        <SeasonBadge className="hub-season" />
         <ModeSelect />
         <VirtualTag className="block" />
 

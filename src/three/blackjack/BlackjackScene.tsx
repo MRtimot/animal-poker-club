@@ -1,6 +1,8 @@
 // 21 点 3D 牌桌：复用俱乐部房间、牌桌、灯光、镜头、卡牌、筹码、动物与粒子；只有桌面标线、牌靴和座位布局不同。
 // 牌、下注、结果全部来自视图（服务器 / 本地控制器）；这里只负责画面。
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useSeason } from '../../store/seasonStore';
+import { CHRISTMAS_TABLE, CardSkinContext, ChipSkinContext, TABLE_THEMES } from '../skins';
 import { DEALER_ID, type BjSeatView, type BlackjackView } from '../../core/blackjack/types';
 import type { BjCard } from '../../core/blackjack/shoe';
 import { useBjCine } from '../../animation/blackjack/cineStore';
@@ -44,7 +46,7 @@ function Seat({ p, view, layout, all, index, paid }: { p: BjSeatView; view: Blac
     <group>
       <SeatEntrance layout={layout} species={p.profile.animal.species} playerId={p.id} order={index} chair={<Chair position={[layout.seat[0], 0, layout.seat[2]]} rotY={rotY} />}>
         <group position={layout.seat} rotation={[0, rotY, 0]}>
-          {!p.left && <AnimalModel config={p.profile.animal} animKey={p.id} seated thinking={thinking} seed={index} lookYaw={lookYaw} defeatLook={defeatLook} />}
+          {!p.left && <AnimalModel config={p.profile.animal} npc={p.isAI} animKey={p.id} seated thinking={thinking} seed={index} lookYaw={lookYaw} defeatLook={defeatLook} />}
         </group>
       </SeatEntrance>
       {p.id === view.viewerId ? <BubbleAnchor id={p.id} layout={layout} /> : <BjSeatPlate p={p} view={view} layout={layout} paid={paid} />}
@@ -87,6 +89,7 @@ interface Retired {
 }
 
 export function BlackjackScene({ view }: { view: BlackjackView }) {
+  const xmas = useSeason((st) => st.active === 'christmas');
   const quality = useSettings((s) => s.quality);
   const cameraMode = useGame((s) => s.cameraMode);
   const paidRound = useBjCine((s) => s.paidRound);
@@ -144,43 +147,46 @@ export function BlackjackScene({ view }: { view: BlackjackView }) {
   const current = view.currentPlayerId ? layout.get(view.currentPlayerId) : undefined;
   const used = view.shoe.size ? 1 - view.shoe.remaining / view.shoe.size : 0;
 
+  // 圣诞季：经典圣诞牌桌、雪花牌背、圣诞筹码（纯外观；牌的身份、规则与结果不变）
   return (
-    <>
-      <SceneLights quality={quality} />
-      <ClubEnvironment quality={quality} />
-      <PokerTableMesh />
-      <BlackjackMarkings rules={view.rules} layout={layout} seats={view.players.map((p) => p.id)} />
-      <ShoeAndDiscard used={used} />
-      <TurnGlow layout={current} mine={view.currentPlayerId === view.viewerId} />
-      <ChipPile amount={TRAY_CHIPS} position={TRAY_POS} layout="neat" />
+    <CardSkinContext.Provider value={xmas ? CHRISTMAS_TABLE.card : 'classic'}>
+      <ChipSkinContext.Provider value={xmas ? CHRISTMAS_TABLE.chip : 'classic'}>
+          <SceneLights quality={quality} />
+          <ClubEnvironment quality={quality} />
+          <PokerTableMesh {...(xmas ? { felt: TABLE_THEMES[CHRISTMAS_TABLE.table].felt, rail: TABLE_THEMES[CHRISTMAS_TABLE.table].rail } : {})} />
+          <BlackjackMarkings rules={view.rules} layout={layout} seats={view.players.map((p) => p.id)} />
+          <ShoeAndDiscard used={used} />
+          <TurnGlow layout={current} mine={view.currentPlayerId === view.viewerId} />
+          <ChipPile amount={TRAY_CHIPS} position={TRAY_POS} layout="neat" />
 
-      {/* 庄家：站在桌子对面 */}
-      <group position={DEALER_STAND} scale={DEALER_SCALE}>
-        <AnimalModel config={view.dealer.profile.animal} animKey={DEALER_ID} seed={17} thinking={view.phase === 'dealer-turn' && !view.dealer.revealed} lookYaw={0} defeatLook={dealerLook} />
-      </group>
-      <BubbleAnchor id={DEALER_ID} layout={dealerSeat} dy={0.35} />
+          {/* 庄家：站在桌子对面 */}
+          <group position={DEALER_STAND} scale={DEALER_SCALE}>
+            <AnimalModel config={view.dealer.profile.animal} npc animKey={DEALER_ID} seed={17} thinking={view.phase === 'dealer-turn' && !view.dealer.revealed} lookYaw={0} defeatLook={dealerLook} />
+          </group>
+          <BubbleAnchor id={DEALER_ID} layout={dealerSeat} dy={0.35} />
 
-      {view.players.map((p, i) => (
-        <Seat key={p.id} p={p} view={view} layout={layout.get(p.id)!} all={layout} index={i} paid={paid} />
-      ))}
+          {view.players.map((p, i) => (
+            <Seat key={p.id} p={p} view={view} layout={layout.get(p.id)!} all={layout} index={i} paid={paid} />
+          ))}
 
-      {/* 庄家的牌：暗牌没有点数（card = null），翻开时同一张牌原地翻面 */}
-      {view.dealer.cards.map((c, i) => {
-        const t = dealerCardTarget(i, n);
-        return <Card3D key={`${view.roundId}-d${i}`} card={c} from={SHOE_POS} target={t.pos} scale={t.scale} faceUp={!!c} delay={dealDelay(view, DEALER_ID, i)} revealPause={i >= 2 ? 180 : 80} highlight={paid && view.dealer.blackjack} flatShadow />;
-      })}
+          {/* 庄家的牌：暗牌没有点数（card = null），翻开时同一张牌原地翻面 */}
+          {view.dealer.cards.map((c, i) => {
+            const t = dealerCardTarget(i, n);
+            return <Card3D key={`${view.roundId}-d${i}`} card={c} from={SHOE_POS} target={t.pos} scale={t.scale} faceUp={!!c} delay={dealDelay(view, DEALER_ID, i)} revealPause={i >= 2 ? 180 : 80} highlight={paid && view.dealer.blackjack} flatShadow />;
+          })}
 
-      {retired.cards.map((rc, i) => (
-        <Card3D key={`r${retired.round}-${rc.key}`} card={rc.card} from={rc.pos} fromYaw={rc.yaw} fromFaceUp target={DISCARD_POS} yaw={0.5} faceUp={false} delay={i * STAGGER.retireCard} flightMs={DUR.cardRetire} arcHeight={0.3} vanishOnLand silent={i % 3 !== 0} scale={rc.scale} flatShadow />
-      ))}
+          {retired.cards.map((rc, i) => (
+            <Card3D key={`r${retired.round}-${rc.key}`} card={rc.card} from={rc.pos} fromYaw={rc.yaw} fromFaceUp target={DISCARD_POS} yaw={0.5} faceUp={false} delay={i * STAGGER.retireCard} flightMs={DUR.cardRetire} arcHeight={0.3} vanishOnLand silent={i % 3 !== 0} scale={rc.scale} flatShadow />
+          ))}
 
-      <ChipFlights />
-      <Bursts density={quality === 'low' ? 0.4 : quality === 'medium' ? 0.7 : 1} />
-      {/* 失败演出（与德州共用）：输家头顶的冷光、冲击的烟雾与粒子、处决时的头部 */}
-      <DefeatIsolationLight layout={layout} />
-      <DefeatFX layout={layout} />
-      <DefeatWarmup />
-      <CameraRig mode={cameraMode} layout={layout} preset="blackjack" />
-    </>
+          <ChipFlights />
+          <Bursts density={quality === 'low' ? 0.4 : quality === 'medium' ? 0.7 : 1} />
+          {/* 失败演出（与德州共用）：输家头顶的冷光、冲击的烟雾与粒子、处决时的头部 */}
+          <DefeatIsolationLight layout={layout} />
+          <DefeatFX layout={layout} />
+          <DefeatWarmup />
+          <CameraRig mode={cameraMode} layout={layout} preset="blackjack" />
+      </ChipSkinContext.Provider>
+    </CardSkinContext.Provider>
   );
 }

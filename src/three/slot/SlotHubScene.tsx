@@ -1,11 +1,12 @@
 // 老虎机大厅的 3D 场景：五台机器沿弧线排开，镜头缓缓滑向选中的那一台（灯光随之改变），机器的动物站在它旁边。
 // 只是展示：没有转动、没有结果。灯的数量固定，切换机器只改位置与颜色（不重新编译着色器）。
 import { useEffect, useMemo, useRef } from 'react';
+import { useSeason } from '../../store/seasonStore';
+import { machineLook } from '../../animation/slot/profiles';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { machineById } from '../../core/slot/machines';
 import { slotHostProfile } from '../../core/slot/hosts';
-import { LOOKS } from '../../animation/slot/profiles';
 import { resetSlotCine } from '../../animation/slot/cineStore';
 import { smoothDamp } from '../../animation/motion';
 import { useGame } from '../../store/gameStore';
@@ -88,10 +89,10 @@ function HubLights() {
     target.position.copy(at.current);
     const dir = at.current.clone().sub(CENTER).setY(0).normalize();
     spot.current.position.copy(at.current.clone().sub(dir.clone().multiplyScalar(4)).setY(7));
-    color.current.lerp(new THREE.Color(LOOKS[pick].lighting.key), Math.min(1, dt * 3));
+    color.current.lerp(new THREE.Color(machineLook(pick, useSeason.getState().active).lighting.key), Math.min(1, dt * 3));
     spot.current.color.copy(color.current);
     fill.current.position.copy(at.current.clone().sub(dir.clone().multiplyScalar(2.2)).setY(2.4));
-    fill.current.color.copy(new THREE.Color(LOOKS[pick].theme.glow));
+    fill.current.color.copy(new THREE.Color(machineLook(pick, useSeason.getState().active).theme.glow));
   });
   return (
     <>
@@ -127,7 +128,7 @@ export function SlotHubScene() {
       {spots.map((s) => {
         const m = machineById(s.id);
         const f = machineFrame(m);
-        const look = LOOKS[s.id];
+        const look = machineLook(s.id, useSeason.getState().active);
         return (
           <group key={s.id} position={s.pos} rotation={[0, s.yaw, 0]}>
             <Cabinet machine={m} look={look} />
@@ -138,10 +139,10 @@ export function SlotHubScene() {
         );
       })}
       <group key={pick} position={hostPos.p} rotation={[0, hostPos.yaw, 0]} scale={1.08}>
-        <AnimalModel config={host.profile.animal} animKey={`hub-${pick}`} seed={11} />
+        <AnimalModel config={host.profile.animal} npc animKey={`hub-${pick}`} seed={11} />
       </group>
       <group position={pickSpot.pos} rotation={[0, pickSpot.yaw, 0]}>
-        <AmbientParticles key={pick} vfx={LOOKS[pick].vfx} quality={quality === 'ultra' ? 'high' : quality} />
+        <AmbientParticles key={pick} vfx={machineLook(pick, useSeason.getState().active).vfx} quality={quality === 'ultra' ? 'high' : quality} />
       </group>
       <HubCamera />
     </>

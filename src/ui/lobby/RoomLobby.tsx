@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useGame } from '../../store/gameStore';
+import { useSeasonCopy } from '../season/SeasonUI';
 import { net } from '../../net/netClient';
 import { session } from '../../net/session';
 import { AIDifficulty, AIPersonality, DIFFICULTY_NAME, PERSONALITIES } from '../../core/ai/ai';
@@ -15,6 +16,7 @@ export function RoomLobby() {
   const room = useGame((s) => s.room);
   const me = useGame((s) => s.playerId);
   const toast = useGame((s) => s.toast);
+  const seasonCopy = useSeasonCopy();
   const [addOpen, setAddOpen] = useState(false);
   const [aiP, setAiP] = useState<AIPersonality>('smartCat');
   const [aiD, setAiD] = useState<AIDifficulty>('easy');
@@ -100,7 +102,7 @@ export function RoomLobby() {
       <div className="panel side-panel">
         <div className="panel-head">
           <div className="grow">
-            <div className="small muted">房间代码</div>
+            <div className="small muted">{seasonCopy ? `${seasonCopy.room} · 房间代码` : '房间代码'}</div>
             <div className="room-code" onClick={copy} style={{ cursor: 'pointer' }} title="点击复制">
               {room.code}
             </div>

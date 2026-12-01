@@ -54,7 +54,7 @@ function sprite(kind: string): THREE.CanvasTexture {
   return t;
 }
 
-const AMBIENT_COLOR: Record<ParticleKind, string> = { gold: '#ffd36a', wisps: '#9fd0ff', leaves: '#8ad08a', embers: '#ff7a2a', smoke: '#5a4a5a' };
+const AMBIENT_COLOR: Record<ParticleKind, string> = { gold: '#ffd36a', wisps: '#9fd0ff', leaves: '#8ad08a', embers: '#ff7a2a', smoke: '#5a4a5a', snow: '#f4f6ff' };
 
 /** 平时的氛围粒子：在机器周围缓慢飘动 */
 export function AmbientParticles({ vfx, quality }: { vfx: VFXProfile; quality: Quality }) {
@@ -69,7 +69,7 @@ export function AmbientParticles({ vfx, quality }: { vfx: VFXProfile; quality: Q
     const mat = new THREE.PointsMaterial({
       map: sprite(kind === 'leaves' ? 'leaves' : 'glow'),
       color: AMBIENT_COLOR[kind],
-      size: kind === 'smoke' ? 1.6 : kind === 'leaves' ? 0.22 : 0.09,
+      size: kind === 'smoke' ? 1.6 : kind === 'leaves' ? 0.22 : kind === 'snow' ? 0.07 : 0.09,
       transparent: true,
       opacity: kind === 'smoke' ? 0.22 : 0.85,
       depthWrite: false,
@@ -88,7 +88,8 @@ export function AmbientParticles({ vfx, quality }: { vfx: VFXProfile; quality: Q
   useFrame(() => {
     const t = performance.now() / 1000;
     const a = geo.attributes.position as THREE.BufferAttribute;
-    const rise = kind === 'embers' || kind === 'wisps' || kind === 'gold' ? 1 : kind === 'smoke' ? 0.3 : -1;
+    // 雪慢慢往下落；金粉、火星、光点往上飘
+    const rise = kind === 'embers' || kind === 'wisps' || kind === 'gold' ? 1 : kind === 'smoke' ? 0.3 : kind === 'snow' ? -0.8 : -1;
     seeds.forEach((s, i) => {
       const yy = (((s.y + rise * t * 0.25 * s.s) % 5) + 5) % 5;
       a.setXYZ(i, s.x + Math.sin(t * 0.4 * s.s + s.p) * 0.35, yy + 0.2, s.z + Math.cos(t * 0.3 * s.s + s.p) * 0.25);
@@ -112,12 +113,12 @@ export function WinShower({ vfx, quality }: { vfx: VFXProfile; quality: Quality 
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
     const mat = new THREE.PointsMaterial({
       map: sprite(kind === 'coins' ? 'coins' : kind === 'leaves' ? 'leaves' : kind === 'petals' ? 'petals' : 'glow'),
-      color: kind === 'embers' ? vfx.winColor : '#ffffff',
-      size: kind === 'coins' ? 0.2 : kind === 'embers' ? 0.12 : 0.24,
+      color: kind === 'embers' || kind === 'snowgold' ? vfx.winColor : '#ffffff',
+      size: kind === 'coins' ? 0.2 : kind === 'embers' ? 0.12 : kind === 'snowgold' ? 0.14 : 0.24,
       transparent: true,
       opacity: 0,
       depthWrite: false,
-      blending: kind === 'embers' ? THREE.AdditiveBlending : THREE.NormalBlending,
+      blending: kind === 'embers' || kind === 'snowgold' ? THREE.AdditiveBlending : THREE.NormalBlending,
     });
     const seeds = Array.from({ length: n }, () => ({ x: (Math.random() - 0.5) * 4.2, z: FRONT_Z + 0.3 + Math.random() * 1.6, d: Math.random() * 1.4, v: 1.6 + Math.random() * 1.8, w: (Math.random() - 0.5) * 1.2 }));
     return { geo, mat, seeds };

@@ -115,6 +115,9 @@ export const OUTFITS = [
   { id: 'police', name: '警察服' },
   { id: 'chef', name: '厨师服' },
   { id: 'racer', name: '赛车服' },
+  // 圣诞系列（纯装扮；只在节日季出现在随机动物身上，玩家可以全年自己选）
+  { id: 'xmasSweater', name: '🎄 圣诞毛衣' },
+  { id: 'velvet', name: '🎅 天鹅绒外套' },
 ] as const;
 
 export const HATS = [
@@ -146,7 +149,13 @@ export const ACCESSORIES = [
   { id: 'crown', name: '小皇冠' },
   { id: 'goldchain', name: '金链' },
   { id: 'wings', name: '小翅膀' },
+  { id: 'scarf', name: '🧣 圣诞围巾' },
+  { id: 'bell', name: '🔔 红结金铃' },
 ] as const;
+
+/** 圣诞系列的装扮（随机生成的动物平时不会穿；动物创建器里的“圣诞系列”） */
+export const CHRISTMAS_ITEMS = { outfits: ['xmasSweater', 'velvet'], hats: ['santa'], accessories: ['scarf', 'bell'] } as const;
+const isXmasItem = (id: string) => (CHRISTMAS_ITEMS.outfits as readonly string[]).includes(id) || (CHRISTMAS_ITEMS.hats as readonly string[]).includes(id) || (CHRISTMAS_ITEMS.accessories as readonly string[]).includes(id);
 
 export const OUTFIT_COLORS = ['#e84a5f', '#2a9d8f', '#264653', '#f4a261', '#6c5ce7', '#ffffff', '#1d1d24', '#f2c94c'];
 
@@ -253,10 +262,10 @@ export function randomAnimal(rng: () => number = Math.random, allowed?: Species[
     eyebrows: r(EYEBROWS).id,
     mouth: r(MOUTHS).id,
     face: r(FACE_SHAPES).id,
-    outfit: r(OUTFITS.slice(1)).id,
+    outfit: r(OUTFITS.slice(1).filter((o) => !isXmasItem(o.id))).id,
     outfitColor: r(OUTFIT_COLORS),
-    hat: rng() < 0.4 ? 'none' : r(HATS).id,
+    hat: rng() < 0.4 ? 'none' : r(HATS.filter((o) => !isXmasItem(o.id))).id,
     glasses: rng() < 0.55 ? 'none' : r(GLASSES).id,
-    accessory: rng() < 0.4 ? 'none' : r(ACCESSORIES).id,
+    accessory: rng() < 0.4 ? 'none' : r(ACCESSORIES.filter((o) => !isXmasItem(o.id))).id,
   };
 }

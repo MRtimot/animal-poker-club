@@ -7,6 +7,7 @@
 // 声音永远不会阻塞加载或游戏：没有声音时游戏照常进行，下一次点击再尝试解锁。
 // 用户手势的监听在 audioLifecycle.ts（只注册一次）。
 import { useSettings } from '../store/settingsStore';
+import { useSeason } from '../store/seasonStore';
 import type { Species } from '../core/player/profile';
 import type { AudioProfile } from '../animation/slot/profiles';
 import type { WinTier } from '../core/slot/types';
@@ -17,7 +18,9 @@ type SfxName =
   // 21 点：揭牌的一下、黑杰克、爆牌、平局
   | 'bjReveal' | 'bjNatural' | 'bjBust' | 'bjPush'
   /** 百家乐：停止下注、第三张牌、和局 */
-  | 'bacClose' | 'bacThird' | 'bacTie';
+  | 'bacClose' | 'bacThird' | 'bacTie'
+  /** 节日季：手摇铃、钢片琴的叮、远处低沉的钟声 */
+  | 'xmasBell' | 'xmasChime' | 'xmasToll';
 
 export type AudioStatus = 'uninitialized' | 'locked' | 'initializing' | 'ready' | 'suspended' | 'resuming' | 'error';
 
@@ -767,8 +770,64 @@ export class SoundEngine {
     }
     try {
       this.playInner(name, t);
+      if (this.christmas()) this.seasonLayer(name, t);
     } finally {
       this.out = null;
+    }
+  }
+
+  // ───────────── 节日季的声音层（同一个声音引擎、同一套音量与混音，不另建音频系统） ─────────────
+
+  /** 现在是否是圣诞季（全局季节状态；玩家关闭节日主题时就是普通声音） */
+  private christmas() {
+    return useSeason.getState().active === 'christmas';
+  }
+
+  /** 手摇铃：几个不成倍数的泛音叠在一起、慢慢衰减，加一下轻轻的敲击 */
+  private bell(f: number, t: number, vol: number, decay = 2.2) {
+    const partials: [number, number][] = [
+      [1, 1],
+      [2, 0.5],
+      [2.76, 0.32],
+      [5.4, 0.16],
+      [8.93, 0.07],
+    ];
+    for (const [k, v] of partials) this.tone(f * k, t, decay / Math.sqrt(k), { type: 'sine', vol: vol * v, attack: 0.003 });
+    this.noise(t, 0.03, { freq: 6000, q: 1.2, vol: vol * 0.4 });
+  }
+
+  /** 钢片琴的一声“叮”（明亮、短） */
+  private celesta(f: number, t: number, vol: number, dest?: AudioNode) {
+    this.tone(f, t, 0.9, { type: 'sine', vol, attack: 0.004, dest });
+    this.tone(f * 2, t, 0.35, { type: 'sine', vol: vol * 0.35, attack: 0.002, dest });
+    this.tone(f * 4.01, t, 0.12, { type: 'sine', vol: vol * 0.12, attack: 0.002, dest });
+  }
+
+  /** 已有的音效在圣诞季多一层节日的声音（牌、筹码等高频的声音不加，免得吵） */
+  private seasonLayer(name: SfxName, t: number) {
+    switch (name) {
+      case 'win':
+        [1046.5, 1318.5, 1568].forEach((f, i) => this.celesta(f, t + 0.06 + i * 0.09, 0.035));
+        break;
+      case 'royal':
+      case 'bjNatural':
+        this.bell(784, t + 0.05, 0.06);
+        this.bell(1046.5, t + 0.3, 0.045);
+        break;
+      // 和局 / 平局退回：柔和的一声铃，不是输的声音
+      case 'bacTie':
+      case 'bjPush':
+        this.bell(659.3, t + 0.05, 0.035, 1.6);
+        break;
+      // 揭牌：很轻的一声叮
+      case 'bjReveal':
+      case 'bacThird':
+        this.celesta(1568, t + 0.02, 0.018);
+        break;
+      case 'unlock':
+        this.celesta(1318.5, t, 0.03);
+        this.celesta(1760, t + 0.08, 0.025);
+        break;
     }
   }
 
@@ -908,6 +967,19 @@ export class SoundEngine {
         this.noise(t + 0.2, 0.9, { freq: 9000, q: 0.5, vol: 0.018, attack: 0.3, type: 'highpass' });
         break;
       }
+      case 'xmasBell':
+        this.bell(784, t, 0.07);
+        this.bell(1046.5, t + 0.22, 0.05);
+        this.bell(1318.5, t + 0.44, 0.04);
+        break;
+      case 'xmasChime':
+        [1318.5, 1568, 2093].forEach((f, i) => this.celesta(f, t + i * 0.07, 0.03));
+        break;
+      // 远处的钟：低、慢、只有一声（失败演出“DEFEATED”时的节日版）
+      case 'xmasToll':
+        this.bell(196, t, 0.11, 4.5);
+        this.tone(98, t, 3.5, { type: 'sine', vol: 0.05, attack: 0.01 });
+        break;
       case 'unlock': {
         [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, t + i * 0.07, 0.35, { type: 'sine', vol: 0.12 }));
         break;
@@ -1189,15 +1261,23 @@ export class SoundEngine {
 
   private scheduleMusic() {
     const ctx = this.ctx!;
-    const bpm = 84 + this.intensity * 10;
+    const xmas = this.christmas();
+    const bpm = (xmas ? 76 : 84) + this.intensity * 10;
     const eighth = 60 / bpm / 2;
-    // ii–V–I–vi 进行（F 大调）
-    const chords: [number, number[]][] = [
-      [98.0, [0, 3, 7, 10]], // Gm7
-      [130.81, [0, 4, 7, 10]], // C7
-      [87.31, [0, 4, 7, 11]], // Fmaj7
-      [146.83, [0, 3, 7, 10]], // Dm7
-    ];
+    // ii–V–I–vi 进行（F 大调）；圣诞季：I–vi–IV–V（更温暖），加上雪橇铃与钢片琴（原创旋律，不是任何现有的圣诞歌）
+    const chords: [number, number[]][] = xmas
+      ? [
+          [87.31, [0, 4, 7, 11]], // Fmaj7
+          [146.83, [0, 3, 7, 10]], // Dm7
+          [116.54, [0, 4, 7, 11]], // B♭maj7
+          [130.81, [0, 4, 7, 10, 14]], // C9
+        ]
+      : [
+          [98.0, [0, 3, 7, 10]], // Gm7
+          [130.81, [0, 4, 7, 10]], // C7
+          [87.31, [0, 4, 7, 11]], // Fmaj7
+          [146.83, [0, 3, 7, 10]], // Dm7
+        ];
     // 紧张度平滑变化
     if (this.intensityUntil && performance.now() > this.intensityUntil) {
       this.intensityTarget = 0;
@@ -1243,12 +1323,30 @@ export class SoundEngine {
         if (this.intensity > 0.6 && beat === 0) {
           this.tone(r * 0.5, t, eighth * 8, { type: 'sawtooth', vol: 0.012 * this.intensity, attack: 0.4, dest: this.musicIn });
         }
+        if (xmas) {
+          // 雪橇铃：反拍更响，像远处的马车
+          this.noise(t, 0.04, { freq: 9500, q: 0.6, vol: beat % 2 ? 0.014 : 0.007, type: 'highpass', dest: this.musicIn });
+          // 钢片琴：每小节一句的原创短旋律（F 大调五声音阶）
+          const MOTIF = [
+            [12, 16, 19, 16],
+            [14, 12, 9, 7],
+            [10, 14, 17, 19],
+            [16, 14, 12, -1],
+          ];
+          const slot = [0, 2, 4, 6].indexOf(beat);
+          const n = slot >= 0 ? MOTIF[bar][slot] : -1;
+          if (n >= 0) this.celesta(349.23 * 2 ** (n / 12), t, 0.022, this.musicIn);
+        }
         // 偶尔的旋律
-        if (beat === 3 && Math.random() < 0.5) {
+        if (!xmas && beat === 3 && Math.random() < 0.5) {
           const scale = [0, 2, 4, 7, 9, 12];
           const f = 349.2 * 2 ** (scale[Math.floor(Math.random() * scale.length)] / 12);
           this.tone(f, t, 0.5, { type: 'sine', vol: 0.03, attack: 0.02, dest: this.musicIn });
         }
+      }
+      // 圣诞季的环境声：壁炉里木柴偶尔噼啪一声（环境音量为 0 时不创建）
+      if (xmas && st.ambientVolume > 0.001 && !st.muted && Math.random() < 0.18) {
+        this.noise(t + Math.random() * eighth, 0.018 + Math.random() * 0.03, { freq: 2200 + Math.random() * 3000, q: 2.5, vol: 0.02 + Math.random() * 0.03, dest: this.ambientIn });
       }
       const swing = beat % 2 === 0 ? eighth * 1.18 : eighth * 0.82;
       this.nextNoteTime += swing;

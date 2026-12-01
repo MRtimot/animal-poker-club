@@ -146,4 +146,7 @@ export type ServerMessage =
   | { t: 'progress'; event: ProgressEvent; state: AccountState };
 
 export const EMOTES = ['😂', '😱', '😎', '🔥', '💀', '👏', '❤️', '🤣'];
+/** 圣诞季的表情（全年都是合法的表情；只在圣诞季显示在表情栏里） */
+export const CHRISTMAS_EMOTES = ['🎄', '🎁', '⛄', '🔔'];
+EMOTES.push(...CHRISTMAS_EMOTES);
 export const QUICK_CHATS = ['好牌！', '谢谢！', '哈哈哈哈！', '我觉得你在诈牌。', '全押！', '下一局！'];

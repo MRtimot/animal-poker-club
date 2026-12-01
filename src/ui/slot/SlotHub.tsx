@@ -2,11 +2,13 @@
 // 登录玩家在服务器上开始（押账号的虚拟筹码，由服务器裁决）；游客在本机开始（押本机金币）。
 // 手机：机器列表可以横向滑动，按钮足够大；电脑：← / → 切换，Enter 开始。
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useSeason } from '../../store/seasonStore';
+import { machineLook } from '../../animation/slot/profiles';
+import { useMachineLook } from '../../animation/slot/useMachineLook';
 import { MACHINES, MACHINE_VOLATILITY } from '../../core/slot/machines';
 import { machineTheory, VOLATILITY_NAME } from '../../core/slot/theory';
 import { SLOT_HOSTS } from '../../core/slot/hosts';
 import { BLIND_OPTIONS, CHIP_OPTIONS } from '../../core/protocol';
-import { LOOKS } from '../../animation/slot/profiles';
 import { startLocalSlot } from '../../net/localSlot';
 import { net } from '../../net/netClient';
 import { useAccount } from '../../store/accountStore';
@@ -38,7 +40,8 @@ export function SlotHub() {
   const lock = useRef(false);
   const listRef = useRef<HTMLDivElement>(null);
   const m = MACHINES[pick];
-  const look = LOOKS[pick];
+  const look = useMachineLook(pick);
+  const season = useSeason((s) => s.active);
   const host = SLOT_HOSTS[pick];
   const rtp = useMemo(() => machineTheory(m).rtp, [m]);
   const wallet = signedIn && !cached && accountChips !== null ? accountChips : chips;
@@ -118,7 +121,7 @@ export function SlotHub() {
       <div className="slot-hub-list" ref={listRef} role="listbox" aria-label="选择一台机器">
         {HUB_ORDER.map((id, i) => {
           const mm = MACHINES[id];
-          const lk = LOOKS[id];
+          const lk = machineLook(id, season);
           const h = SLOT_HOSTS[id];
           const wild = mm.symbols.find((s) => s.kind === 'wild')!;
           return (

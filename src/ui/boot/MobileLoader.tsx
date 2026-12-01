@@ -2,6 +2,7 @@
 // 与电脑版共用同一套流程（useLoaderFlow：真实启动进度、卡住检测、重试、先进入、揭幕），只是画面不同。
 // 结构与样式和 index.html 里的手机启动画面相同（样式内联在 index.html），React 启动后无缝接管。
 import type { CSSProperties } from 'react';
+import { SeasonLoaderBackdrop, SeasonLoaderBadge } from './SeasonLoaderLayer';
 import { useLoaderFlow } from './useLoaderFlow';
 
 /** 标题入场动画结束的时间（与 index.html 中 .apm-title 的延迟 + 时长一致），从页面打开算起 */
@@ -23,6 +24,7 @@ export function MobileLoader({ onReady }: { onReady: () => void }) {
       <div className="apm-layer apm-room" aria-hidden />
       <div className="apm-layer apm-lamp" aria-hidden />
       <div className="apm-layer apm-vignette" aria-hidden />
+      <SeasonLoaderBackdrop />
       <div className="apm-center">
         <div className="apm-emblem" aria-hidden>
           ♠
@@ -33,6 +35,7 @@ export function MobileLoader({ onReady }: { onReady: () => void }) {
         <h1 className="apm-title" onAnimationEnd={f.onTitleAnimationEnd}>
           动物扑克俱乐部
         </h1>
+        <SeasonLoaderBadge />
         <div className="apm-tagline">每一张牌，都有自己的故事。</div>
         <div className={`apm-meter${stalled ? ' wide' : ''}`}>
           <div

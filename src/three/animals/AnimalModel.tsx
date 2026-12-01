@@ -1,5 +1,7 @@
 import { createContext, memo, useContext, useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { useSeason } from '../../store/seasonStore';
+import { dressForSeason } from '../season/seasonalLook';
 import * as THREE from 'three';
 import { AnimalConfig, EYE_COLORS, FUR_COLORS, SPECIES_MAP } from '../../core/player/profile';
 import { GEO, GOLD, mat, shade, type Surface } from './materials';
@@ -351,6 +353,35 @@ function Outfit({ outfit, color }: { outfit: AnimalConfig['outfit']; color: stri
           <M g="box" c="#111" p={[-0.25, 0.72, 0.385]} s={[0.07, 0.04, 0.02]} r={[0, -0.5, 0]} />
         </>
       );
+    // 圣诞毛衣：针织纹的雪花与松树条纹（颜色跟随外衣颜色）
+    case 'xmasSweater':
+      return (
+        <>
+          {overlay(color, { rough: 0.98 })}
+          <M g="torus" c="#f4f1ea" p={[0, 1.0, 0.02]} s={[0.22, 0.22, 0.6]} r={[Math.PI / 2, 0, 0]} m={{ rough: 1 }} />
+          {[0.72, 0.38].map((y) => (
+            <M key={y} g="cylOpen" c="#f4f1ea" p={[0, y, 0]} s={[0.525, 0.045, 0.465]} m={{ rough: 1 }} />
+          ))}
+          {[-0.16, 0, 0.16].map((x, i) => (
+            <M key={x} g="cone" c={i === 1 ? '#173a2a' : '#f4f1ea'} p={[x, 0.55, 0.44]} s={[0.05, 0.1, 0.01]} r={[0.2, 0, 0]} m={{ rough: 1 }} />
+          ))}
+          <M c="#d9ad4a" p={[0, 0.62, 0.45]} s={0.018} m={GOLD} />
+        </>
+      );
+    // 天鹅绒外套：白色毛边、金色纽扣与腰带
+    case 'velvet':
+      return (
+        <>
+          {overlay(color, { rough: 0.62 })}
+          <M g="box" c="#f4f1ea" p={[0, 0.62, 0.44]} s={[0.1, 0.62, 0.04]} m={{ rough: 1 }} />
+          <M g="torus" c="#f4f1ea" p={[0, 1.0, 0.02]} s={[0.24, 0.24, 0.9]} r={[Math.PI / 2, 0, 0]} m={{ rough: 1 }} />
+          <M g="cylOpen" c="#1a1410" p={[0, 0.4, 0]} s={[0.53, 0.07, 0.47]} m={{ rough: 0.4 }} />
+          <M g="box" c="#d9ad4a" p={[0, 0.4, 0.46]} s={[0.09, 0.08, 0.02]} m={GOLD} />
+          {[0.78, 0.62, 0.5].map((y) => (
+            <M key={y} c="#d9ad4a" p={[0.07, y, 0.465]} s={0.02} m={GOLD} />
+          ))}
+        </>
+      );
     default:
       return null;
   }
@@ -399,6 +430,25 @@ function Accessory({ type, color }: { type: AnimalConfig['accessory']; color: st
           ))}
         </group>
       );
+    // 圣诞围巾：绕颈一圈，一端垂在胸前（流苏是白色的）
+    case 'scarf':
+      return (
+        <group position={[0, 0.96, 0.02]}>
+          <M g="torus" c={color} s={[0.27, 0.27, 1.25]} r={[Math.PI / 2 - 0.12, 0, 0]} m={{ rough: 1 }} />
+          <M g="box" c={color} p={[0.13, -0.2, 0.33]} s={[0.1, 0.34, 0.04]} r={[-0.25, 0, 0.12]} m={{ rough: 1 }} />
+          <M g="box" c="#f4f1ea" p={[0.15, -0.38, 0.37]} s={[0.1, 0.04, 0.04]} r={[-0.25, 0, 0.12]} m={{ rough: 1 }} />
+        </group>
+      );
+    // 红色蝴蝶结 + 金铃铛
+    case 'bell':
+      return (
+        <group position={[0, 0.95, 0.38]}>
+          <M g="cone" c="#b3202e" p={[0.07, 0, 0]} s={[0.055, 0.11, 0.04]} r={[0, 0, Math.PI / 2]} />
+          <M g="cone" c="#b3202e" p={[-0.07, 0, 0]} s={[0.055, 0.11, 0.04]} r={[0, 0, -Math.PI / 2]} />
+          <M c="#d9ad4a" p={[0, -0.08, 0.02]} s={0.05} m={GOLD} />
+          <M c="#3a2a10" p={[0, -0.11, 0.06]} s={0.012} />
+        </group>
+      );
     default:
       return null;
   }
@@ -443,9 +493,13 @@ export interface AnimalModelProps {
   lookYaw?: number | null;
   /** 失败演出：从 from（performance.now 毫秒）起转头看向某个方向（即使已弃牌也会看） */
   defeatLook?: { yaw: number; from: number } | null;
+  /** 非玩家角色（AI 对手、庄家、老虎机的动物）：节日季换上节日装扮；玩家自己的动物保持原样 */
+  npc?: boolean;
 }
 
-export const AnimalModel = memo(function AnimalModel({ config, animKey, anim, seated = false, folded = false, thinking = false, seed = 0, lookYaw = null, defeatLook = null }: AnimalModelProps) {
+export const AnimalModel = memo(function AnimalModel({ config: chosen, animKey, anim, seated = false, folded = false, thinking = false, seed = 0, lookYaw = null, defeatLook = null, npc = false }: AnimalModelProps) {
+  const season = useSeason((s) => s.active);
+  const config = npc ? dressForSeason(chosen, season) : chosen;
   const look = LOOKS[config.species];
   const sp = SPECIES_MAP[config.species];
   const furHex = FUR_COLORS.find((f) => f.id === config.furColor)?.hex || sp.color;

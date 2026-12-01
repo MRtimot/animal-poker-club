@@ -280,7 +280,7 @@ function SeatedAnimal({ k, config }: { k: number; config: AnimalConfig }) {
   return (
     <group position={seat} rotation={[0, a + Math.PI, 0]}>
       <group ref={ref}>
-        <AnimalModel config={config} animKey={key} seated seed={k + 3} />
+        <AnimalModel config={config} npc animKey={key} seated seed={k + 3} />
       </group>
     </group>
   );
@@ -342,7 +342,7 @@ function StageAnimal({ configs }: { configs: AnimalConfig[] }) {
   });
   return (
     <group ref={ref}>
-      <AnimalModel config={configs[idx]} animKey="home-stage" seed={idx + 11} />
+      <AnimalModel config={configs[idx]} npc animKey="home-stage" seed={idx + 11} />
     </group>
   );
 }

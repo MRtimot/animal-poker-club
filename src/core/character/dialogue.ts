@@ -8,6 +8,8 @@ import { BAC_DIALOGUE, BAC_DIALOGUE_NAME, BAC_DIALOGUE_PRIORITY, type BacDialogu
 import { SLOT_DIALOGUE, SLOT_DIALOGUE_NAME, SLOT_DIALOGUE_PRIORITY, type SlotDialogueEvent } from '../slot/dialogue';
 import { GOOD_EVENTS, PROFANITY_RANK, SETBACK_EVENTS, SILENCE_CHANCE, SILENCE_STREAK, SWEAR_PROFILES, effectiveLevel, renderSpicy, spicyChance, type ProfanityLevel, type SpicyText } from './profanity';
 import { SPICY_LINES } from './spicyLines';
+import { CHRISTMAS_LINES } from './christmasLines';
+import { dialogueSeason, type SeasonId } from '../season/season';
 
 export type DialogueEvent =
   | 'greet'
@@ -100,6 +102,8 @@ export interface DialogueLine {
   x?: SpicyText;
   /** 只有这些动物会说（同一种说话风格里区分性格，例如狮子与老虎） */
   only?: Species[];
+  /** 节日台词：只在这个季节说（见 core/season/season.ts） */
+  season?: Exclude<SeasonId, 'default'>;
 }
 
 type Table = Partial<Record<DialogueEvent, DialogueLine[]>>;
@@ -257,6 +261,8 @@ export const DIALOGUE: Record<SpeechStyle, Table> = Object.fromEntries(
     const t: Table = { ...HOLDEM_DIALOGUE[style], ...BJ_DIALOGUE[style], ...BAC_DIALOGUE[style], ...SLOT_DIALOGUE[style] };
     // 带劲的台词接在每个事件原有台词的后面（原有台词的编号不变）
     for (const [event, lines] of Object.entries(SPICY_LINES[style] ?? {}) as [DialogueEvent, DialogueLine[]][]) t[event] = [...(t[event] ?? []), ...lines];
+    // 节日台词接在最后（平时不会被选中，编号固定，服务器与客户端一致）
+    for (const [event, lines] of Object.entries(CHRISTMAS_LINES[style] ?? {}) as [DialogueEvent, DialogueLine[]][]) t[event] = [...(t[event] ?? []), ...lines];
     return [style, t];
   }),
 ) as Record<SpeechStyle, Table>;
@@ -322,7 +328,11 @@ export function pickLine(
   if (!list?.length) return null;
   const want: DialogueWhen | null = ctx.bluff ? 'bluff' : ctx.strength === 'strong' ? 'strong' : ctx.strength === 'weak' ? 'weak' : null;
   // 只属于别的动物的台词不选；按“想不想说带劲的话”分开（没有对应的台词时不强求）
-  const own = list.map((line, i) => ({ line, i })).filter((x) => !x.line.only || x.line.only.includes(speaker.species));
+  const season = dialogueSeason();
+  const eligible = list.map((line, i) => ({ line, i })).filter((x) => (!x.line.only || x.line.only.includes(speaker.species)) && (!x.line.season || x.line.season === season));
+  // 节日季：有节日台词时，大约一半的时候说节日的话（不是每句都“圣诞快乐”）
+  const seasonal = eligible.filter((x) => x.line.season && !avoid.includes(`${style}.${event}.${x.i}`));
+  const own = seasonal.length && rng() < 0.45 ? seasonal : eligible;
   const spicy = own.filter((x) => !!x.line.x);
   const plain = own.filter((x) => !x.line.x);
   // 带劲的台词最近都说过了：宁可换一句普通的，也不重复同一句脏话

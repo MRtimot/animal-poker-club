@@ -2,6 +2,8 @@
 // 只负责表现：结果在转动开始时就已经确定，演出可以随时跳过或打断；数字永远数到真实派彩为止。
 // 按事件序号去重：同一次转动不会演两次；刷新 / 重连后不重播已经结束的转动，正在转的接着转。
 import { useEffect, useRef } from 'react';
+import { useSeason } from '../../store/seasonStore';
+import { machineLook } from './profiles';
 import { useSettings } from '../../store/settingsStore';
 import { renderDialogue } from '../../core/character/dialogue';
 import { DialogueDirector } from '../../core/character/dialogue';
@@ -23,7 +25,7 @@ import { slotOutcome } from '../defeat/houseResult';
 import { dialogueAllowed, playDialogue } from '../dialoguePlayback';
 import { TimerBag } from '../timerBag';
 import { useSlotCine, resetSlotCine, slotCineBusy } from './cineStore';
-import { LOOKS, TIER_MS } from './profiles';
+import { TIER_MS } from './profiles';
 
 let skip: (() => void) | null = null;
 /** 跳过中奖演出（只跳过画面：派彩、余额都不变；数字直接显示真实派彩） */
@@ -85,7 +87,7 @@ export function useSlotDirector(view: SlotView | null) {
 
   const ensureAmbience = (v: SlotView) => {
     if (ambience.current) return;
-    const a = sound.slotAmbience(LOOKS[v.machineId].audio);
+    const a = sound.slotAmbience(machineLook(v.machineId, useSeason.getState().active).audio);
     // 声音还没解锁时返回的是空操作：下次再试
     if (sound.ctx && sound.ctx.state === 'running') ambience.current = a;
   };
@@ -100,7 +102,7 @@ export function useSlotDirector(view: SlotView | null) {
   const beginSpin = (v: SlotView, resume: boolean) => {
     const spin = v.spin;
     if (!spin) return;
-    const look = LOOKS[v.machineId];
+    const look = machineLook(v.machineId, useSeason.getState().active);
     cineTimers.cancelAll();
     stopSounds();
     clearCue();
@@ -127,7 +129,7 @@ export function useSlotDirector(view: SlotView | null) {
     if (!spin) return;
     spinTimers.cancelAll();
     const m = machineById(v.machineId);
-    const look = LOOKS[v.machineId];
+    const look = machineLook(v.machineId, useSeason.getState().active);
     const grid = gridAt(m, spin.stops);
     const at = stopTimesFor(m, spin);
     const now = serverNow();
@@ -184,7 +186,7 @@ export function useSlotDirector(view: SlotView | null) {
     revealed.current = spin.spinId;
     stopSounds();
     spinTimers.cancelAll();
-    const look = LOOKS[v.machineId];
+    const look = machineLook(v.machineId, useSeason.getState().active);
     const fx = useFx.getState();
     const reduced = prefersReducedMotion();
     // 净输得很重 / 输光（会接上全局失败演出）：不演“中奖”，按没中奖处理（中了的小奖照常入账、照常显示在余额里）

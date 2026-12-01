@@ -3,6 +3,7 @@
 // 入场动画按页面打开以来的时间继续播放，不会重新开始。
 // 进度只在真实的启动步骤完成时增加（见 boot.ts）；就绪后进度线走到 100%，标志淡出，背景褪去，露出 3D 俱乐部。
 import type { CSSProperties } from 'react';
+import { SeasonLoaderBackdrop, SeasonLoaderBadge } from './SeasonLoaderLayer';
 import { useLoaderFlow } from './useLoaderFlow';
 
 export { releaseHomeIntro } from './useLoaderFlow';
@@ -28,6 +29,7 @@ export function PremiumLoader({ onReady }: { onReady: () => void }) {
       <div className="apl-layer apl-sweep" aria-hidden />
       <div className="apl-layer apl-dust" aria-hidden />
       <div className="apl-layer apl-vignette" aria-hidden />
+      <SeasonLoaderBackdrop />
       <div className="apl-center">
         <div className="apl-eyebrow" aria-hidden>
           <i />
@@ -37,6 +39,7 @@ export function PremiumLoader({ onReady }: { onReady: () => void }) {
         <h1 className="apl-title" onAnimationEnd={f.onTitleAnimationEnd}>
           动物扑克俱乐部
         </h1>
+        <SeasonLoaderBadge />
         <div className="apl-suit" aria-hidden>
           ♠
         </div>

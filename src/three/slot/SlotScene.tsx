@@ -1,11 +1,11 @@
 // 老虎机 3D 场景：复用俱乐部房间、灯光、动物、镜头、气泡与失败演出；机器本身、转轮、粒子是老虎机自己的。
 // 结果、余额、停止位置全部来自视图（服务器 / 本地控制器）；这里只负责画面。
 import { useEffect, useMemo, useRef } from 'react';
+import { useMachineLook } from '../../animation/slot/useMachineLook';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { machineById } from '../../core/slot/machines';
 import { SLOT_HOST_ID, type SlotView } from '../../core/slot/types';
-import { LOOKS } from '../../animation/slot/profiles';
 import { useSlotCine } from '../../animation/slot/cineStore';
 import { useDefeat } from '../../animation/defeat/defeatStore';
 import { damp } from '../../animation/motion';
@@ -33,7 +33,7 @@ const restOf = (strips: readonly (readonly string[])[]) => strips.map((s, i) => 
 
 /** 机器的补光（数量固定，只改亮度与颜色：显示 / 隐藏灯光会让所有材质重新编译） */
 function MachineLights({ view }: { view: SlotView }) {
-  const look = LOOKS[view.machineId];
+  const look = useMachineLook(view.machineId);
   const key = useRef<THREE.SpotLight>(null!);
   const win = useRef<THREE.PointLight>(null!);
   const rim = useRef<THREE.PointLight>(null!);
@@ -78,7 +78,7 @@ function MachineLights({ view }: { view: SlotView }) {
 function WinLine({ view, geomZ }: { view: SlotView; geomZ: number }) {
   const m = machineById(view.machineId);
   const f = machineFrame(m);
-  const look = LOOKS[view.machineId];
+  const look = useMachineLook(view.machineId);
   const segs = useRef<(THREE.Mesh | null)[]>([]);
   const material = useMemo(() => new THREE.MeshBasicMaterial({ color: look.theme.glow, transparent: true, opacity: 0.9, depthWrite: false }), [look.theme.glow]);
   useEffect(() => () => material.dispose(), [material]);
@@ -146,7 +146,7 @@ export function SlotScene({ view }: { view: SlotView }) {
   const quality = useSettings((s) => s.quality);
   const cameraMode = useGame((s) => s.cameraMode);
   const m = machineById(view.machineId);
-  const look = LOOKS[view.machineId];
+  const look = useMachineLook(view.machineId);
   const f = machineFrame(m);
   const layout = useMemo(() => slotLayout(view.viewerId), [view.viewerId]);
   const me = layout.get(view.viewerId)!;
@@ -185,7 +185,7 @@ export function SlotScene({ view }: { view: SlotView }) {
 
       {/* 机器的动物：站在右前方，面向中心（与牌桌的庄家一样） */}
       <group position={host.seat} rotation={[0, host.angle + Math.PI, 0]} scale={HOST_SCALE}>
-        <AnimalModel config={view.host.profile.animal} animKey={SLOT_HOST_ID} seed={31} thinking={spinning} lookYaw={spinning ? hostYaw : null} defeatLook={hostLook} />
+        <AnimalModel config={view.host.profile.animal} npc animKey={SLOT_HOST_ID} seed={31} thinking={spinning} lookYaw={spinning ? hostYaw : null} defeatLook={hostLook} />
       </group>
       <BubbleAnchor id={SLOT_HOST_ID} layout={host} dy={0.3} />
 

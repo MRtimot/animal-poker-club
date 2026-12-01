@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { DEFAULT_PROFANITY, isProfanityLevel, type ProfanityLevel } from '../core/character/profanity';
+import { isSeasonPreference, type SeasonPreference } from '../core/season/season';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { onConsentChange, preferencesAllowed } from '../privacy/consent';
 import { isCardSkin, isChipSkin, isTableTheme, type CardSkinId, type ChipSkinId, type TableThemeId } from '../three/skins';
@@ -45,6 +46,10 @@ export interface SettingsState {
   trashTalk: boolean;
   /** AI 动物的脏话强度（关闭时换成同样意思的干净说法，不是静音）；只影响台词，不影响牌局 */
   profanity: ProfanityLevel;
+  /** 节日主题：自动（按日期）/ 一直开 / 关闭。纯外观，不影响牌局 */
+  seasonTheme: SeasonPreference;
+  /** 已经看过哪一季的节日欢迎页（例如 christmas-2026；明年会再显示一次） */
+  seasonIntroSeen: string;
   /** 台词字幕（气泡） */
   subtitles: boolean;
   /** 手机 / 平板全屏偏好（只保存在这台设备，不同步到其他设备：每台设备的浏览器能力不同） */
@@ -125,6 +130,8 @@ export const useSettings = create<SettingsState>()(
       aiTalk: true,
       trashTalk: true,
       profanity: DEFAULT_PROFANITY,
+      seasonTheme: 'auto',
+      seasonIntroSeen: '',
       subtitles: true,
       fullscreenPreference: 'auto',
       haptics: true,
@@ -165,6 +172,8 @@ export const useSettings = create<SettingsState>()(
           aiTalk: bool(p.aiTalk, current.aiTalk),
           trashTalk: bool(p.trashTalk, current.trashTalk),
           profanity: isProfanityLevel(p.profanity) ? p.profanity : current.profanity,
+          seasonTheme: isSeasonPreference(p.seasonTheme) ? p.seasonTheme : current.seasonTheme,
+          seasonIntroSeen: typeof p.seasonIntroSeen === 'string' ? p.seasonIntroSeen.slice(0, 40) : current.seasonIntroSeen,
           subtitles: bool(p.subtitles, current.subtitles),
           fullscreenPreference: (['auto', 'on', 'off'] as const).includes(p.fullscreenPreference) ? p.fullscreenPreference : current.fullscreenPreference,
           haptics: bool(p.haptics, current.haptics),
