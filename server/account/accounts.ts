@@ -122,6 +122,9 @@ export function cleanSettings(input: unknown): Partial<AccountSettings> {
   return out;
 }
 
+/** 防重复结算记录保留多久（远长于任何房间可能重放同一次结算的时间） */
+export const EVENT_RETENTION_MS = 7 * 24 * 3600_000;
+
 export class AccountService {
   constructor(private db: DB) {}
 
@@ -516,6 +519,15 @@ export class AccountService {
       const { stats, xp } = applySlotSpin(this.readStats(userId), f);
       return this.applyRewards(userId, xp, 0, stats, useWallet ? f.profit : 0);
     });
+  }
+
+  /**
+   * 清理旧的“已结算”记录（防重复结算用）。记录的键都带房间实例编号与递增的局号 / 手数 / 转数，
+   * 同一个键只会在几秒到几小时内被重放（重试、重连、换服务器），过了保留期不可能再出现。
+   * 返回删除的条数。
+   */
+  pruneEvents(now = Date.now(), keepMs = EVENT_RETENTION_MS): number {
+    return Number(this.db.prepare('DELETE FROM processed_events WHERE created_at < ?').run(now - keepMs).changes);
   }
 
   /** 虚拟筹码余额 */

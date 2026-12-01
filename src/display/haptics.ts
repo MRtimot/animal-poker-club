@@ -18,8 +18,14 @@ export function hapticsSupported(): boolean {
   return typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
 }
 
+/** 页面还没有被点过（例如刷新后直接重连回牌桌）：浏览器会拦下震动并在控制台报错，这时不调用 */
+function activated(): boolean {
+  const ua = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation;
+  return !ua || ua.hasBeenActive;
+}
+
 export function haptic(kind: HapticKind) {
-  if (!hapticsSupported() || isPC() || !useSettings.getState().haptics) return;
+  if (!hapticsSupported() || isPC() || !useSettings.getState().haptics || !activated()) return;
   try {
     navigator.vibrate(prefersReducedMotion() && kind !== 'tap' ? 10 : PATTERN[kind]);
   } catch {

@@ -164,6 +164,11 @@ const MIGRATIONS: { version: number; sql: string }[] = [
     version: 5,
     sql: `ALTER TABLE player_statistics ADD COLUMN slot TEXT NOT NULL DEFAULT '{}';`,
   },
+  {
+    // 防重复结算的记录按时间定期清理（老虎机每转一条，不清理会一直变大）：按时间删除需要索引
+    version: 6,
+    sql: `CREATE INDEX IF NOT EXISTS idx_events_created ON processed_events(created_at);`,
+  },
 ];
 
 export function openDatabase(file: string): DB {

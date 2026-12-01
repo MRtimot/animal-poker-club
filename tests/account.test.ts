@@ -193,19 +193,22 @@ describe('Google 登录与玩家档案', () => {
   });
 
   it('测试 8：修改动物外观 → 保存；未解锁的动物被拒绝', async () => {
+    // 用一个全新的账号：共用账号在前面的测试里打过真正随机的牌局，偶尔会把所有动物都解锁（以前这里因此偶发失败）
     const b = new Browser(srv.port);
-    await b.googleLogin();
-    const fox = { ...DEFAULT_ANIMAL, species: 'fox', furColor: 'gold', hat: 'crown', glasses: 'shades', outfit: 'suit' };
+    const fresh = (await b.googleLogin({ sub: 'animal-editor' })).body.state as AccountState;
+    // 新账号已经解锁的动物（尽量选一只不是默认的，确认真的保存了）
+    const species = fresh.unlockedAnimals.find((id) => id !== DEFAULT_ANIMAL.species) ?? fresh.unlockedAnimals[0];
+    const fox = { ...DEFAULT_ANIMAL, species, furColor: 'gold', hat: 'crown', glasses: 'shades', outfit: 'suit' };
     expect((await b.req('PATCH', '/api/player/profile', { animal: fox })).status).toBe(200);
-    // 选一只这个账号确实还没解锁的动物（前面的测试打过真正随机的牌局，偶尔会解锁龙等稀有动物）
+    // 选一只这个账号还没解锁的动物
     const me = (await b.req('GET', '/api/player/me')).body.state as AccountState;
     const locked = SPECIES.map((x) => x.id).find((id) => !me.unlockedAnimals.includes(id));
     expect(locked).toBeTruthy();
     const denied = await b.req('PATCH', '/api/player/profile', { animal: { ...DEFAULT_ANIMAL, species: locked } });
     expect(denied.status).toBe(403);
     const other = new Browser(srv.port);
-    const s = (await other.googleLogin()).body.state as AccountState;
-    expect(s.animal.species).toBe('fox');
+    const s = (await other.googleLogin({ sub: 'animal-editor' })).body.state as AccountState;
+    expect(s.animal.species).toBe(species);
     expect(s.animal.hat).toBe('crown');
     expect(s.animal.furColor).toBe('gold');
   });

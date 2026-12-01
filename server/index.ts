@@ -91,7 +91,17 @@ export function createServer(port: number, opts: ServerOptions = {}) {
           },
         })
       : guestOnlyApi;
-  const sessionSweep = setInterval(() => sessions?.sweep(), 3600_000);
+  // 每小时：删除过期的登录会话、清理一周以前的防重复结算记录（启动时先清理一次）
+  const sweep = () => {
+    try {
+      sessions?.sweep();
+      accounts?.pruneEvents();
+    } catch (err) {
+      console.error('[服务器] 清理过期记录失败', err);
+    }
+  };
+  sweep();
+  const sessionSweep = setInterval(sweep, 3600_000);
 
   const server = http.createServer((req, res) => {
     // 任何请求出错都只影响这一个请求，绝不能让整个服务器（所有房间）崩溃
