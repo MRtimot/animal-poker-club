@@ -23,6 +23,8 @@ const ACCENT_INLAY = new THREE.Color('#c0182a');
 const ROOM_R = 15;
 // 天花板要高于竖屏俯视镜头（约 15），房间本身保持昏暗，视线集中在牌桌
 const ROOM_H = 16;
+/** 小木屋的天花板横梁高度（中心）：底面约 15.18，高于所有自动镜头 */
+export const BEAM_Y = ROOM_H - 0.6;
 /** 吊灯高度：横屏俯视镜头看不到它，电影镜头中会出现在画面上方 */
 export const LAMP_Y = 8.6;
 
@@ -410,8 +412,10 @@ export function ClubEnvironment({ quality }: { quality: Quality }) {
         <>
           <WindowWall from={Math.PI * 0.7} to={Math.PI * 1.0} theme="cabin" snow={snow} xmas={xmas} />
           <Fireplace angle={Math.PI * 1.22} />
+          {/* 天花板横梁：贴在天花板下方（BEAM_Y），高于所有俯视镜头（电脑窄窗口 12.4、手机竖屏 13.6、进场镜头 15），
+              以前在 11 的高度会横在镜头与牌桌之间，挡住画面中间 */}
           {[0, 1, 2, 3].map((i) => (
-            <mesh key={i} geometry={GEO.box} material={lacqueredWood('beam', '#3a2414', [4, 1])} position={[0, 11, 0]} rotation={[0, (i * Math.PI) / 4, 0]} scale={[ROOM_R * 2, 0.45, 0.5]} />
+            <mesh key={i} geometry={GEO.box} material={lacqueredWood('beam', '#3a2414', [4, 1])} position={[0, BEAM_Y, 0]} rotation={[0, (i * Math.PI) / 4, 0]} scale={[ROOM_R * 2, 0.45, 0.5]} />
           ))}
         </>
       )}
