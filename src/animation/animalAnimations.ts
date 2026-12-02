@@ -1,6 +1,8 @@
 // 动物程序化动画：根据动画名称与时间计算骨骼姿态（与渲染无关的纯数学）
 import { ANIM_DURATION, AnimName } from '../store/fxStore';
 import type { Species } from '../core/player/profile';
+import { isXmasAnim, xmasAnimPose } from './season/christmasAnimals';
+import { XMAS_EMOTE_ANIM } from '../core/season/christmasEmotes';
 
 export interface Pose {
   y: number; // 身体整体抬升
@@ -144,7 +146,7 @@ export function basePose(time: number, seed: number, seated: boolean, folded: bo
 }
 
 /** 在基础姿态上叠加一次性动画 */
-export function animatePose(base: Pose, name: AnimName, t: number, seated: boolean): Pose {
+export function animatePose(base: Pose, name: AnimName, t: number, seated: boolean, species?: Species): Pose {
   const d = ANIM_DURATION[name] || 0;
   if (!d || t < 0 || t > d) return base;
   const p = t / d;
@@ -153,7 +155,8 @@ export function animatePose(base: Pose, name: AnimName, t: number, seated: boole
   const o: Pose = { ...base };
   const restX = seated ? -1.05 : -0.12;
 
-  switch (name) {
+  if (isXmasAnim(name)) xmasAnimPose(o, base, name, t, d, seated, species);
+  else switch (name) {
     case 'talk':
       o.mouth = Math.abs(Math.sin(t * 13)) * 0.7;
       o.headX = base.headX + Math.sin(t * 6) * 0.08;
@@ -940,11 +943,8 @@ export const EMOTE_ANIM: Record<string, AnimName> = {
   '👏': 'clap',
   '❤️': 'love',
   '🤣': 'laugh',
-  // 圣诞表情：圣诞快乐（开心地摇摆）、拆礼物（惊喜）、打雪仗（大笑）、摇铃（鼓掌）
-  '🎄': 'happy',
-  '🎁': 'surprised',
-  '⛄': 'laugh',
-  '🔔': 'clap',
+  // 圣诞表情（core/season/christmasEmotes）：每个表情有自己的圣诞动作
+  ...XMAS_EMOTE_ANIM,
 };
 
 // ───────────── 说话动画（角色语音） ─────────────

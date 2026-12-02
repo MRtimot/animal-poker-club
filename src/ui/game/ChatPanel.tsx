@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useGame } from '../../store/gameStore';
 import { ITEM_BY_ID } from '../../core/season/collection';
-import { useCollection, ownedAll } from '../../store/collectionStore';
+import { useCollection, ownedAll, equipped } from '../../store/collectionStore';
+import { XMAS_EMOTE_BY_EMOJI } from '../../core/season/christmasEmotes';
 import { useSettings } from '../../store/settingsStore';
 import { renderDialogue } from '../../core/character/dialogue';
 import { CHRISTMAS_EMOTES, EMOTES, QUICK_CHATS } from '../../core/protocol';
@@ -39,6 +40,21 @@ export function ChatPanel({ side = 'right' }: { side?: 'left' | 'right' }) {
       ),
     [collectionSave],
   );
+  // 装备的圣诞表情排在第一个；圣诞表情各有冷却（连点不会刷屏，也不会让动物一直重复同一个动作）
+  const equippedEmote = useCollection((st) => equipped(st.save).emote);
+  const emoteBar = useMemo(() => {
+    const list = EMOTES.filter((e) => !CHRISTMAS_EMOTES.includes(e) || (xmas && ownedEmotes.has(e)));
+    const fav = equippedEmote ? (ITEM_BY_ID.get(equippedEmote)?.effect as { emoji?: string } | undefined)?.emoji : undefined;
+    return fav && list.includes(fav) ? [fav, ...list.filter((e) => e !== fav)] : list;
+  }, [xmas, ownedEmotes, equippedEmote]);
+  const emoteSent = useRef(new Map<string, number>());
+  const sendEmote = (e: string) => {
+    const cd = XMAS_EMOTE_BY_EMOJI.get(e)?.cooldownMs ?? 0;
+    const now = performance.now();
+    if (cd && now - (emoteSent.current.get(e) ?? -1e9) < cd) return;
+    emoteSent.current.set(e, now);
+    session.emote(e);
+  };
   // 默认展开：电脑版在 1600 宽以上才展开（更窄时会挡住右侧座位）；其他设备保持原来的规则
   const [open, setOpen] = useState(typeof window !== 'undefined' && window.innerWidth > (side === 'left' ? 1400 : isPC() ? 1599 : 1280));
   const [text, setText] = useState('');
@@ -114,8 +130,8 @@ export function ChatPanel({ side = 'right' }: { side?: 'left' | 'right' }) {
         ))}
       </div>
       <div className="emotes">
-        {EMOTES.filter((e) => !CHRISTMAS_EMOTES.includes(e) || (xmas && ownedEmotes.has(e))).map((e) => (
-          <button key={e} onClick={() => session.emote(e)} title="发送表情">
+        {emoteBar.map((e) => (
+          <button key={e} onClick={() => sendEmote(e)} title={XMAS_EMOTE_BY_EMOJI.get(e)?.name ?? '发送表情'}>
             {e}
           </button>
         ))}

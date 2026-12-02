@@ -1,4 +1,4 @@
-// 收藏的 3D 预览（只在打开动物 / 装扮物品时才加载）：自己的动物穿上这件圣诞装（或换成这只圣诞动物），
+// 收藏的 3D 预览（只在打开动物 / 装扮 / 表情物品时才加载）：自己的动物穿上这件圣诞装（或换成这只圣诞动物），
 // 可以拖动旋转、缩放，播放待机 / 胜利 / 圣诞动作；背景是小小的雪夜。关闭时整个画布一起释放。
 import { useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
@@ -10,6 +10,7 @@ import { useProfile } from '../../store/profileStore';
 import type { ItemEffect } from '../../core/season/collection';
 import type { AnimName } from '../../store/fxStore';
 import { prefersReducedMotion } from '../../utils/reducedMotion';
+import { XMAS_EMOTE_BY_EMOJI } from '../../core/season/christmasEmotes';
 
 function Snow() {
   const ref = useRef<THREE.Points>(null);
@@ -47,7 +48,9 @@ export default function CollectionViewer({ effect }: { effect: ItemEffect }) {
     return mine;
   }, [effect, mine]);
   const [anim, setAnim] = useState<{ name: AnimName; start: number } | null>(null);
-  const play = (name: AnimName) => setAnim({ name, start: performance.now() });
+  // 动画的开始时间是秒（与 AnimalModel 读取的 performance.now() / 1000 一致）
+  const play = (name: AnimName) => setAnim({ name, start: performance.now() / 1000 });
+  const emoteAnim = effect.kind === 'emote' ? XMAS_EMOTE_BY_EMOJI.get(effect.emoji)?.animation : undefined;
   return (
     <div className="xc-viewer">
       <Canvas dpr={[1, 1.5]} camera={{ position: [0, 1.3, 3.4], fov: 38 }} gl={{ antialias: true, powerPreference: 'low-power' }}>
@@ -68,12 +71,17 @@ export default function CollectionViewer({ effect }: { effect: ItemEffect }) {
         <button type="button" onClick={() => setAnim(null)}>
           待机
         </button>
-        <button type="button" onClick={() => play('happy')}>
+        <button type="button" onClick={() => play('xmasVictory')}>
           胜利
         </button>
-        <button type="button" onClick={() => play('clap')}>
-          圣诞动作
+        <button type="button" onClick={() => play('xmasGreet')}>
+          圣诞问候
         </button>
+        {emoteAnim && (
+          <button type="button" onClick={() => play(emoteAnim)}>
+            播放表情
+          </button>
+        )}
       </div>
     </div>
   );

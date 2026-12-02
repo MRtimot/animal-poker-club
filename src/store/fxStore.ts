@@ -1,5 +1,6 @@
 // 视觉效果状态：动物动画、筹码飞行、表情气泡、镜头提示、粒子
 import { create } from 'zustand';
+import { XMAS_ANIM_DURATION, type XmasAnimName } from '../animation/season/christmasAnimals';
 
 export type AnimName =
   | 'idle' | 'talk' | 'happy' | 'sad' | 'nervous' | 'angry' | 'surprised'
@@ -12,7 +13,9 @@ export type AnimName =
   | 'dread' | 'defeatRecoil' | 'stackChips' | 'leanBack' | 'gatherCards' | 'stare' | 'lookAway' | 'whisper' | 'shrug' | 'uneasy' | 'flinch'
   // 出局处决（完整版）：失去头部的身体先被震得一挺、摇晃，然后失去支撑倒下；旁观者按性格僵住 / 后退 / 低头
   | 'headlessJolt' | 'headlessSlump' | 'headlessTopple' | 'headlessToppleR'
-  | 'composedShock' | 'fearFrozen' | 'backAway' | 'lookDown' | 'freeze' | 'gravePause';
+  | 'composedShock' | 'fearFrozen' | 'backAway' | 'lookDown' | 'freeze' | 'gravePause'
+  // 圣诞动作与圣诞表情（animation/season/christmasAnimals）：问候、挥手、圣诞老人式问候、欢呼、接雪花、拆礼物、大笑、跳舞、举杯、可爱欢呼、冷得发抖、平静的胜利
+  | XmasAnimName;
 
 export const ANIM_DURATION: Record<AnimName, number> = {
   idle: 0, talk: 1.6, happy: 1.6, sad: 2.2, nervous: 2, angry: 1.8, surprised: 1.4,
@@ -26,6 +29,7 @@ export const ANIM_DURATION: Record<AnimName, number> = {
   // 处决后的姿势保持到演出结束（结束时播放 settle 恢复）
   headlessJolt: 40, headlessSlump: 40, headlessTopple: 40, headlessToppleR: 40,
   composedShock: 7, fearFrozen: 7, backAway: 7, lookDown: 7, freeze: 7, gravePause: 7,
+  ...XMAS_ANIM_DURATION,
 };
 
 /** 表情（情绪系统）：会改变动物脸部，并在头顶短暂显示 */

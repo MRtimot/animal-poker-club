@@ -14,6 +14,8 @@ import type { Quality } from '../../store/settingsStore';
 import { prefersReducedMotion } from '../../utils/reducedMotion';
 import { environment, LIGHT_BUDGET } from '../../season/environment/environment';
 import { useEnvQuality } from './ChristmasEnvironment';
+import { XMAS_TREE_ANGLE } from './christmasTargets';
+import { christmasAnimals } from '../../animation/season/christmasAnimalRuntime';
 
 const ROOM_R = 15;
 
@@ -314,8 +316,15 @@ export function ChristmasDecor({ quality, theme }: { quality: Quality; theme: 'c
   const rich = quality === 'high' || quality === 'ultra';
   const envQ = useEnvQuality(quality);
   // 圣诞树在主镜头的背景里（牌桌后方偏右），不挡牌桌、座位与老虎机
-  const a = Math.PI * 0.78;
+  const a = XMAS_TREE_ANGLE;
   const tree: [number, number, number] = [Math.sin(a) * 12.3, 0, Math.cos(a) * 12.3];
+  // 告诉圣诞动物动画：这个画面里有圣诞树 / 壁炉 / 雪窗可以看
+  useEffect(() => {
+    christmasAnimals.decorScenes++;
+    return () => {
+      christmasAnimals.decorScenes--;
+    };
+  }, []);
   useFrame((_, dt) => {
     if (seasonGlow.boost > 0) seasonGlow.boost = Math.max(0, seasonGlow.boost - dt * 0.35);
   });

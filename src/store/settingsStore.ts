@@ -56,6 +56,8 @@ export interface SettingsState {
   seasonFx: 'full' | 'calm';
   /** 🎄 圣诞声音（音乐、环境声、铃声）：关闭后是原来的音乐；牌局音效与角色语音不受影响 */
   christmasAudio: boolean;
+  /** 节日动物动画（圣诞季：物种特色待机、问候、看圣诞树、配饰晃动与铃铛）；关闭后是原来的动物动画 */
+  christmasAnimals: boolean;
   /** 演出（失败演出等）的音量 */
   cineVolume: number;
   /** 界面音效（按钮、菜单、收藏）的音量 */
@@ -145,6 +147,7 @@ export const useSettings = create<SettingsState>()(
       snowEffects: true,
       seasonFx: 'full',
       christmasAudio: true,
+      christmasAnimals: true,
       cineVolume: 0.8,
       uiVolume: 0.7,
       subtitles: true,
@@ -192,6 +195,7 @@ export const useSettings = create<SettingsState>()(
           snowEffects: bool(p.snowEffects, current.snowEffects),
           seasonFx: p.seasonFx === 'calm' || p.seasonFx === 'full' ? p.seasonFx : current.seasonFx,
           christmasAudio: bool(p.christmasAudio, current.christmasAudio),
+          christmasAnimals: bool(p.christmasAnimals, current.christmasAnimals),
           cineVolume: vol(p.cineVolume, current.cineVolume),
           uiVolume: vol(p.uiVolume, current.uiVolume),
           subtitles: bool(p.subtitles, current.subtitles),

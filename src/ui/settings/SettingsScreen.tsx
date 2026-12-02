@@ -106,6 +106,10 @@ export function QuickSettings() {
       </label>
       <VoiceSettings />
       <label className="toggle">
+        <span>🐾 节日动物动画（圣诞季：每种动物自己的待机、问候、看圣诞树、围巾 / 帽子 / 铃铛跟着动）</span>
+        <input type="checkbox" checked={s.christmasAnimals} onChange={(e) => s.set({ christmasAnimals: e.target.checked })} />
+      </label>
+      <label className="toggle">
         <span>🎥 自动镜头（下注、全押、摊牌、获胜时自动移动）</span>
         <input type="checkbox" checked={s.autoCamera} onChange={(e) => s.set({ autoCamera: e.target.checked })} />
       </label>

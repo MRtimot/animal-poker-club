@@ -148,10 +148,17 @@ export const CHRISTMAS_COLLECTION: CollectionItem[] = [
   I('xmas-vfx-snow', 'VFX', '雪花迸发', 'UNCOMMON', '❄', { type: 'WIN_COUNT', n: 10, mode: 'slot' }, { kind: 'vfx', color: '#eef4ff' }, '大奖时一阵纯白的雪。'),
   I('xmas-vfx-gift', 'VFX', '礼物缎带', 'RARE', '🎁', { type: 'STAT', key: 'bigWins', n: 1, label: '老虎机大奖' }, { kind: 'vfx', color: '#ff5a6a' }, '大奖时落下红色缎带般的光。'),
   // 💬 表情（解锁后出现在表情栏）
-  I('xmas-emote-tree', 'EMOTE', '圣诞快乐', 'COMMON', '🎄', { type: 'PLAY_COUNT', n: 1 }, { kind: 'emote', emoji: '🎄' }, '开心地摇摆。'),
-  I('xmas-emote-gift', 'EMOTE', '拆礼物', 'COMMON', '🎁', { type: 'WIN_COUNT', n: 1 }, { kind: 'emote', emoji: '🎁' }, '惊喜的表情。'),
-  I('xmas-emote-snow', 'EMOTE', '打雪仗', 'UNCOMMON', '⛄', { type: 'GAME_MODES', n: 2 }, { kind: 'emote', emoji: '⛄' }, '哈哈大笑。'),
+  I('xmas-emote-tree', 'EMOTE', '圣诞快乐', 'COMMON', '🎄', { type: 'PLAY_COUNT', n: 1 }, { kind: 'emote', emoji: '🎄' }, '双手举起、开心地跳两下。'),
+  I('xmas-emote-gift', 'EMOTE', '拆礼物', 'COMMON', '🎁', { type: 'WIN_COUNT', n: 1 }, { kind: 'emote', emoji: '🎁' }, '低头看礼物，吃了一惊，然后开心起来。'),
+  I('xmas-emote-snow', 'EMOTE', '下雪啦', 'UNCOMMON', '⛄', { type: 'GAME_MODES', n: 2 }, { kind: 'emote', emoji: '⛄' }, '抬头伸手接雪花。'),
   I('xmas-emote-bell', 'EMOTE', '摇铃', 'UNCOMMON', '🔔', { type: 'PLAY_COUNT', n: 20 }, { kind: 'emote', emoji: '🔔' }, '鼓掌庆祝。'),
+  I('xmas-emote-wave', 'EMOTE', '圣诞挥手', 'COMMON', '🧤', { type: 'PLAY_COUNT', n: 2 }, { kind: 'emote', emoji: '🧤' }, '戴着手套用力挥手。'),
+  I('xmas-emote-shiver', 'EMOTE', '好冷', 'COMMON', '🥶', { type: 'PLAY_COUNT', n: 8 }, { kind: 'emote', emoji: '🥶' }, '抱住自己，冷得发抖。'),
+  I('xmas-emote-santa', 'EMOTE', '吼吼吼', 'UNCOMMON', '🎅', { type: 'WIN_COUNT', n: 3 }, { kind: 'emote', emoji: '🎅' }, '一手扶肚子、一手挥，像圣诞老人一样笑。'),
+  I('xmas-emote-laugh', 'EMOTE', '圣诞大笑', 'UNCOMMON', '🤶', { type: 'PLAY_COUNT', n: 15 }, { kind: 'emote', emoji: '🤶' }, '仰头大笑，肩膀一抖一抖。'),
+  I('xmas-emote-cute', 'EMOTE', '可爱欢呼', 'UNCOMMON', '🍪', { type: 'MACHINE_SPINS', machine: 'panda-bamboo', n: 10 }, { kind: 'emote', emoji: '🍪' }, '双手放在脸边，小小地跳。'),
+  I('xmas-emote-dance', 'EMOTE', '圣诞舞', 'RARE', '🎶', { type: 'WIN_COUNT', n: 20 }, { kind: 'emote', emoji: '🎶' }, '跟着节拍左右摇摆。'),
+  I('xmas-emote-toast', 'EMOTE', '皇家举杯', 'EPIC', '🥂', { type: 'MACHINE_SPINS', machine: 'royal-lion', n: 25 }, { kind: 'emote', emoji: '🥂' }, '优雅地举杯致意。'),
   // 🖼️ 头像框
   I('xmas-frame-snow', 'FRAME', '雪花框', 'COMMON', '❄', { type: 'PLAY_COUNT', n: 5 }, { kind: 'frame', frame: 'snow' }, '一圈细细的雪花。'),
   I('xmas-frame-tree', 'FRAME', '圣诞树框', 'UNCOMMON', '🎄', { type: 'COLLECTION_PROGRESS', pct: 25 }, { kind: 'frame', frame: 'tree' }, '常青绿与金色小灯。'),
@@ -327,6 +334,8 @@ export interface EquippedCosmetics {
   vfx: string | null;
   frame: string | null;
   title: string | null;
+  /** 装备的圣诞表情：排在表情栏第一个、动物创建器里预览（没有时为 null） */
+  emote: string | null;
 }
 
 export interface OwnerCollectionSave {
@@ -340,7 +349,7 @@ export interface CollectionSave {
   owners: Record<string, OwnerCollectionSave>;
 }
 
-export const EMPTY_EQUIPPED: EquippedCosmetics = { cardBack: null, chip: null, table: null, vfx: null, frame: null, title: null };
+export const EMPTY_EQUIPPED: EquippedCosmetics = { cardBack: null, chip: null, table: null, vfx: null, frame: null, title: null, emote: null };
 export const emptySave = (): CollectionSave => ({ v: COLLECTION_SAVE_VERSION, owners: {} });
 
 const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -370,7 +379,7 @@ const cleanEquipped = (x: unknown): EquippedCosmetics => {
   const e = isObj(x) ? x : {};
   const ok = (id: unknown, cat: CollectionCategory) => (typeof id === 'string' && ITEM_BY_ID.get(id)?.category === cat ? id : null);
   const title = typeof e.title === 'string' && /^milestone-\d+$/.test(e.title) && MILESTONES.some((m) => `milestone-${m.pct}` === e.title) ? e.title : ok(e.title, 'TITLE');
-  return { cardBack: ok(e.cardBack, 'CARD_BACK'), chip: ok(e.chip, 'CHIP'), table: ok(e.table, 'TABLE'), vfx: ok(e.vfx, 'VFX'), frame: ok(e.frame, 'FRAME'), title };
+  return { cardBack: ok(e.cardBack, 'CARD_BACK'), chip: ok(e.chip, 'CHIP'), table: ok(e.table, 'TABLE'), vfx: ok(e.vfx, 'VFX'), frame: ok(e.frame, 'FRAME'), title, emote: ok(e.emote, 'EMOTE') };
 };
 const cleanSeason = (x: unknown): SeasonCollectionSave => {
   const s = isObj(x) ? x : {};

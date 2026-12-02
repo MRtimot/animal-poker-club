@@ -135,8 +135,9 @@ export const useCollection = create<CollectionState>()(
           case 'table':
           case 'vfx':
           case 'frame':
-          case 'title': {
-            const slot = ({ cardBack: 'cardBack', chip: 'chip', table: 'table', vfx: 'vfx', frame: 'frame', title: 'title' } as const)[e.kind];
+          case 'title':
+          case 'emote': {
+            const slot = ({ cardBack: 'cardBack', chip: 'chip', table: 'table', vfx: 'vfx', frame: 'frame', title: 'title', emote: 'emote' } as const)[e.kind];
             set({ save: withOwner(get().save, (x) => ({ ...x, equipped: { ...x.equipped, [slot]: id } })) });
             return null;
           }

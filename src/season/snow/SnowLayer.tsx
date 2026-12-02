@@ -10,6 +10,10 @@ import { sound } from '../../audio/sound';
 import { MACHINE_SNOW, SNOW_PROFILES } from './snowProfiles';
 import type { SnowProfile } from './snowSim';
 import { ENV_PROFILES, environment, type EnvToggles } from '../environment/environment';
+import { christmasAnimals } from '../../animation/season/christmasAnimalRuntime';
+import { useFx, type AnimName } from '../../store/fxStore';
+import { XMAS_EMOTE_BY_ID } from '../../core/season/christmasEmotes';
+import { equipped } from '../../store/collectionStore';
 
 /** 现在这个画面应该下什么样的雪（不是圣诞季、玩家关闭了雪、或系统出错时为 null） */
 export function useSnowProfile(): SnowProfile | null {
@@ -114,6 +118,7 @@ export function SnowDebug() {
             Big win
           </button>
           <AudioDebug />
+          <AnimalDebug />
         </div>
       )}
     </div>
@@ -173,6 +178,96 @@ function AudioDebug() {
             }}
           >
             Reset audio
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** 🐾 Christmas Animal Animation Debug：每只动物的圣诞动画状态（任何时候可看）与测试按钮（仅开发模式） */
+function AnimalDebug() {
+  const [pick, setPick] = useState(0);
+  const st = christmasAnimals.stats();
+  const dev = import.meta.env.DEV;
+  const rigs = st.rigs;
+  const cur = rigs.length ? rigs[pick % rigs.length] : null;
+  const fx = useFx.getState();
+  const id = cur?.id ?? '';
+  const a = fx.anims[id];
+  const mood = fx.moods[id];
+  const sp = fx.speech[id];
+  const nowMs = performance.now();
+  const g = useGame.getState();
+  const gameState = g.slot ? `slot` : g.bj ? `bj:${g.bj.phase}` : g.bac ? `bac:${g.bac.phase}` : g.view ? `texas:${g.view.phase}` : g.screen;
+  const t = christmasAnimals.toggles;
+  // 调试按钮只播放动画 / 标记圣诞层的状态，不会触发任何牌局、派彩或失败演出
+  const play = (name: AnimName) => id && fx.play(id, name);
+  const emoteAnim = (): AnimName => {
+    const e = equipped().emote;
+    const em = e ? [...XMAS_EMOTE_BY_ID.values()].find((x) => x.unlockItem === e) : undefined;
+    return em?.animation ?? 'xmasWave';
+  };
+  return (
+    <div style={{ marginTop: 8, borderTop: '1px solid rgba(255,255,255,0.12)', paddingTop: 6 }}>
+      <div>
+        🐾 Christmas Animals: {t.layer ? 'ON' : 'OFF'} · rigs {st.count} · active {st.active} · quality {st.quality} (detailed ≤ {st.maxDetailed}) · decor scenes {christmasAnimals.decorScenes} · errors {st.errors}
+      </div>
+      {cur ? (
+        <>
+          <div>
+            Current Animal: {cur.id} · Animation {a ? `${a.name} (${(nowMs / 1000 - a.start).toFixed(1)}s)` : 'idle'} · State {cur.state} · Layer {cur.layer} · Emotion {mood && mood.until > nowMs ? mood.face : 'normal'}
+          </div>
+          <div>
+            Game {gameState} · Voice {sp && nowMs <= sp.until ? sp.phase : 'silent'} · Queue {cur.greetAt !== null ? `greet @${cur.greetAt.toFixed(1)}s` : '—'} · Action {cur.action ?? '—'} · Mark {cur.mark ?? '—'} · Interrupt{' '}
+            {cur.interrupt ? `${cur.interrupt.from}→${cur.interrupt.to}` : '—'} · FPS {cur.fps} · LOD {rigs.indexOf(cur) < st.maxDetailed ? 'detailed' : 'basic'}
+          </div>
+        </>
+      ) : (
+        <div>（这个画面没有登记的动物；圣诞季关闭或“节日动物动画”关闭时也没有）</div>
+      )}
+      <div>
+        Bells: rung {st.bells.rung} · blocked cooldown {st.bells.blockedCooldown} · blocked concurrency {st.bells.blockedConcurrency}
+      </div>
+      {dev && (
+        <div>
+          <button type="button" onClick={() => setPick((p) => p + 1)}>
+            Next animal
+          </button>
+          <button type="button" onClick={() => christmasAnimals.rigs.get(id)?.greetNow(performance.now() / 1000)}>
+            Play Greeting
+          </button>
+          <button type="button" onClick={() => play('win')}>
+            Play Win
+          </button>
+          <button type="button" onClick={() => (play('win'), christmasAnimals.mark(id, 'CHRISTMAS_BIG_WIN', 4))}>
+            Play Big Win
+          </button>
+          <button type="button" onClick={() => play('lose')}>
+            Play Loss
+          </button>
+          <button type="button" onClick={() => (play('realizeDeflate'), christmasAnimals.mark(id, 'CHRISTMAS_DEFEAT', 3.2))}>
+            Play Defeat (pose only)
+          </button>
+          <button type="button" onClick={() => (play('xmasVictory'), christmasAnimals.mark(id, 'CHRISTMAS_VICTORY', 3.4))}>
+            Play Victory
+          </button>
+          <button type="button" onClick={() => play(emoteAnim())}>
+            Play Christmas Emote
+          </button>
+          <button type="button" onClick={() => christmasAnimals.rigs.get(id)?.reset()}>
+            Reset Animation
+          </button>
+          <button type="button" onClick={() => (play('idle'), christmasAnimals.rigs.get(id)?.reset())}>
+            Force Idle
+          </button>
+          {(['layer', 'idle', 'greeting', 'interactions', 'secondary', 'bells'] as const).map((k) => (
+            <button key={k} type="button" onClick={() => (christmasAnimals.toggles[k] = !christmasAnimals.toggles[k])}>
+              {k} {t[k] ? 'ON' : 'OFF'}
+            </button>
+          ))}
+          <button type="button" onClick={() => christmasAnimals.resetAll()}>
+            Reset all (cooldowns)
           </button>
         </div>
       )}

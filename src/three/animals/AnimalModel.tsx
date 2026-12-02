@@ -11,6 +11,15 @@ import { animatePose, basePose, speechMotion } from '../../animation/animalAnima
 import { AnimName, useFx } from '../../store/fxStore';
 import { damp, ease } from '../../animation/motion';
 import { registerHead, unregisterHead } from '../../animation/defeat/decapitation';
+import { ANIM_DURATION } from '../../store/fxStore';
+import { useSettings } from '../../store/settingsStore';
+import { christmasAnimals } from '../../animation/season/christmasAnimalRuntime';
+import { XMAS_QUALITY, type ChristmasAnimalRig, type InteractionTarget } from '../../animation/season/christmasAnimals';
+import { environment } from '../../season/environment/environment';
+import { snowSystem } from '../../season/snow/snowSystem';
+import { prefersReducedMotion } from '../../utils/reducedMotion';
+import { sound } from '../../audio/sound';
+import { XMAS_TARGETS } from '../season/christmasTargets';
 
 type V3 = [number, number, number];
 type GeoKey = keyof typeof GEO;
@@ -27,6 +36,14 @@ function M({ g = 'sphere', c, p, s, r, m, cast }: { g?: GeoKey; c: string; p?: V
   const plain = !m || (!m.metal && !m.emissive && (m.opacity ?? 1) >= 1);
   const surface: Surface | undefined = m?.surface ?? (plain ? (ctx.fabric ?? (ctx.fur.has(c) ? 'fur' : undefined)) : undefined);
   return <mesh geometry={GEO[g]} material={mat(c, surface ? { ...m, surface } : m)} position={p} scale={scale} rotation={r} castShadow={cast} />;
+}
+
+const _yawV = new THREE.Vector3();
+/** 世界坐标里的一个点相对这只动物身体正前方的偏航角（弧度，+ = 向左手边转头，与 pose.headY 同向） */
+function yawTo(parent: THREE.Object3D, world: THREE.Vector3): number {
+  _yawV.copy(world);
+  parent.worldToLocal(_yawV);
+  return Math.atan2(_yawV.x, _yawV.z);
 }
 
 const FABRIC: Record<string, Surface> = { suit: 'twill', hoodie: 'knit', tshirt: 'knit', denim: 'twill', gown: 'canvas', police: 'twill', chef: 'canvas', racer: 'leather' };
@@ -128,7 +145,14 @@ function Tail({ type, fur, inner, look }: { type: TailType; fur: string; inner: 
 
 // ───────────── 头部配件 ─────────────
 
-function Hat({ hat, color }: { hat: AnimalConfig['hat']; color: string }) {
+/** 会动的配饰挂点（圣诞层每帧转动它们：帽尖、围巾垂下的一端、铃铛）；没有圣诞层时保持静止 */
+interface DynParts {
+  hatTip: THREE.Group | null;
+  scarfEnd: THREE.Group | null;
+  bell: THREE.Group | null;
+}
+
+function Hat({ hat, color, dyn }: { hat: AnimalConfig['hat']; color: string; dyn?: DynParts }) {
   switch (hat) {
     case 'tophat':
       return (
@@ -181,9 +205,12 @@ function Hat({ hat, color }: { hat: AnimalConfig['hat']; color: string }) {
     case 'santa':
       return (
         <group position={[0, 0.36, 0]} rotation={[0, 0, -0.3]}>
-          <M g="cone" c="#d62828" p={[0, 0.25, 0]} s={[0.29, 0.5, 0.29]} cast />
+          {/* 帽身以帽檐为支点：头动时帽尖跟着晃、再慢慢停下 */}
+          <group ref={(r) => dyn && (dyn.hatTip = r)} position={[0, 0.02, 0]}>
+            <M g="cone" c="#d62828" p={[0, 0.23, 0]} s={[0.29, 0.5, 0.29]} cast />
+            <M c="#ffffff" p={[0, 0.5, 0]} s={0.07} m={{ rough: 1 }} />
+          </group>
           <M g="torus" c="#ffffff" p={[0, 0.02, 0]} s={[0.29, 0.29, 0.6]} r={[Math.PI / 2, 0, 0]} m={{ rough: 1 }} />
-          <M c="#ffffff" p={[0, 0.52, 0]} s={0.07} m={{ rough: 1 }} />
         </group>
       );
     default:
@@ -387,7 +414,7 @@ function Outfit({ outfit, color }: { outfit: AnimalConfig['outfit']; color: stri
   }
 }
 
-function Accessory({ type, color }: { type: AnimalConfig['accessory']; color: string }) {
+function Accessory({ type, color, dyn }: { type: AnimalConfig['accessory']; color: string; dyn?: DynParts }) {
   switch (type) {
     case 'necklace':
       return (
@@ -435,8 +462,11 @@ function Accessory({ type, color }: { type: AnimalConfig['accessory']; color: st
       return (
         <group position={[0, 0.96, 0.02]}>
           <M g="torus" c={color} s={[0.27, 0.27, 1.25]} r={[Math.PI / 2 - 0.12, 0, 0]} m={{ rough: 1 }} />
-          <M g="box" c={color} p={[0.13, -0.2, 0.33]} s={[0.1, 0.34, 0.04]} r={[-0.25, 0, 0.12]} m={{ rough: 1 }} />
-          <M g="box" c="#f4f1ea" p={[0.15, -0.38, 0.37]} s={[0.1, 0.04, 0.04]} r={[-0.25, 0, 0.12]} m={{ rough: 1 }} />
+          {/* 垂下的一端以颈部为支点：转头、走动、风大时跟着摆，再慢慢停下 */}
+          <group ref={(r) => dyn && (dyn.scarfEnd = r)} position={[0.13, -0.03, 0.31]}>
+            <M g="box" c={color} p={[0, -0.17, 0.02]} s={[0.1, 0.34, 0.04]} r={[-0.25, 0, 0.12]} m={{ rough: 1 }} />
+            <M g="box" c="#f4f1ea" p={[0.02, -0.35, 0.06]} s={[0.1, 0.04, 0.04]} r={[-0.25, 0, 0.12]} m={{ rough: 1 }} />
+          </group>
         </group>
       );
     // 红色蝴蝶结 + 金铃铛
@@ -445,8 +475,11 @@ function Accessory({ type, color }: { type: AnimalConfig['accessory']; color: st
         <group position={[0, 0.95, 0.38]}>
           <M g="cone" c="#b3202e" p={[0.07, 0, 0]} s={[0.055, 0.11, 0.04]} r={[0, 0, Math.PI / 2]} />
           <M g="cone" c="#b3202e" p={[-0.07, 0, 0]} s={[0.055, 0.11, 0.04]} r={[0, 0, -Math.PI / 2]} />
-          <M c="#d9ad4a" p={[0, -0.08, 0.02]} s={0.05} m={GOLD} />
-          <M c="#3a2a10" p={[0, -0.11, 0.06]} s={0.012} />
+          {/* 铃铛挂在蝴蝶结下：跟着身体晃，晃得够大才会响 */}
+          <group ref={(r) => dyn && (dyn.bell = r)} position={[0, -0.03, 0.02]}>
+            <M c="#d9ad4a" p={[0, -0.05, 0]} s={0.05} m={GOLD} />
+            <M c="#3a2a10" p={[0, -0.08, 0.04]} s={0.012} />
+          </group>
         </group>
       );
     default:
@@ -563,6 +596,26 @@ export const AnimalModel = memo(function AnimalModel({ config: chosen, animKey, 
       h.visible = true;
     };
   }, [animKey]);
+  // ── 圣诞动物动画层：圣诞季（且设置里没关）时登记一个控制器，离开时注销 ──
+  const xmasAnimals = useSettings((s) => s.christmasAnimals);
+  const xmasOn = season === 'christmas' && xmasAnimals;
+  const dyn = useRef<DynParts>({ hatTip: null, scarfEnd: null, bell: null });
+  const rigRef = useRef<ChristmasAnimalRig | null>(null);
+  const hasBell = config.accessory === 'bell';
+  useEffect(() => {
+    if (!xmasOn) return;
+    const rig = christmasAnimals.register(animKey, seed);
+    rigRef.current = rig;
+    // 进入画面时的圣诞问候（同一只动物两分钟内只问候一次；展示用的模型不问候）
+    if (animKey && christmasAnimals.toggles.greeting && christmasAnimals.greetings.take(`${animKey}:${config.species}`, Date.now())) {
+      rig.scheduleGreeting(performance.now() / 1000, 0.8 + Math.random() * 1.6);
+    }
+    return () => {
+      christmasAnimals.unregister(rig);
+      rigRef.current = null;
+      for (const g of [dyn.current.hatTip, dyn.current.scarfEnd, dyn.current.bell]) g?.rotation.set(0, 0, 0);
+    };
+  }, [xmasOn, animKey, seed, config.species]);
   const hatDrop = useRef(-10);
   const firstHat = useRef(true);
   useEffect(() => {
@@ -584,12 +637,53 @@ export const AnimalModel = memo(function AnimalModel({ config: chosen, animKey, 
   const lidAmount = config.expression === 'cool' ? 0.55 : config.expression === 'sleepy' ? 0.95 : 0;
   const baseHappy = config.expression === 'happy';
 
+  /** 每帧的圣诞层（只在登记了控制器时调用） */
+  const christmasLayer = (rig: ChristmasAnimalRig, pose: ReturnType<typeof basePose>, camera: THREE.Camera, dt: number, a: { name: AnimName; start: number } | null, speaking: boolean, species: AnimalConfig['species'], bell: boolean) => {
+    const now = performance.now() / 1000;
+    const q = XMAS_QUALITY[christmasAnimals.quality];
+    const detailed = christmasAnimals.isDetailed(rig);
+    const tg = christmasAnimals.toggles;
+    const parent = root.current.parent;
+    // 只有在需要时才算方向（问候时看镜头；该检查互动时看圣诞树 / 壁炉 / 雪窗）
+    let cameraYaw: number | null = null;
+    let targets: Partial<Record<InteractionTarget, number | null>> | undefined;
+    if (parent && rig.greetAt !== null && now >= rig.greetAt) cameraYaw = yawTo(parent, camera.position);
+    if (parent && tg.interactions && christmasAnimals.decorScenes > 0 && !rig.action && rig.layer === 'IDLE' && now >= rig.nextCheck) {
+      targets = { tree: yawTo(parent, XMAS_TARGETS.tree), fireplace: yawTo(parent, XMAS_TARGETS.fireplace), window: yawTo(parent, XMAS_TARGETS.window) };
+    }
+    const gust = snowSystem.sim?.gusting ? 1.5 : 1;
+    const out = rig.apply(pose, {
+      now,
+      dt,
+      species,
+      envProfile: environment.profile,
+      anim: a ? { name: a.name, age: now - a.start, duration: ANIM_DURATION[a.name] || 0 } : null,
+      speaking,
+      quality: tg.secondary ? q : { ...q, secondary: 'basic' },
+      detailed: detailed && tg.idle,
+      reduced: prefersReducedMotion(),
+      wind: Math.min(1.5, environment.now.wind * gust),
+      targets,
+      cameraYaw,
+      rand: Math.random,
+    });
+    const d = dyn.current;
+    const on = tg.secondary ? 1 : 0;
+    d.hatTip?.rotation.set(out.hat.x * on, 0, out.hat.z * on);
+    d.scarfEnd?.rotation.set(out.scarf.x * on, 0, out.scarf.z * on);
+    d.bell?.rotation.set(out.bell.x * on, 0, out.bell.z * on);
+    // 铃铛：晃得够大才响（每只动物有冷却，所有动物一起有间隔与同时数量上限；声音引擎还有自己的冷却与上限）
+    if (bell && tg.bells && christmasAnimals.bells.check(rig.id, out.bellSpeed, performance.now())) {
+      sound.bell(out.layer === 'BIG_WIN' || out.layer === 'VICTORY' ? 'bright' : 'soft');
+    }
+  };
+
   useFrame((state, dt) => {
     const time = state.clock.elapsedTime;
     let a = anim ?? null;
     if (animKey) a = useFx.getState().anims[animKey] ?? a;
     let pose = basePose(time, seed, seated, folded, thinking, config.species);
-    if (a) pose = animatePose(pose, a.name, performance.now() / 1000 - a.start, seated);
+    if (a) pose = animatePose(pose, a.name, performance.now() / 1000 - a.start, seated, config.species);
     // 情绪系统：没有一次性动画改变脸部时，显示当前情绪
     const nowMs = performance.now();
     const mood = animKey ? useFx.getState().moods[animKey] : undefined;
@@ -637,6 +731,17 @@ export const AnimalModel = memo(function AnimalModel({ config: chosen, animKey, 
     gz.x = damp(gz.x, wantX, 22, dt);
     gz.y = damp(gz.y, wantY, 22, dt);
     for (const g of gazeRefs.current) if (g) g.rotation.set(gz.x, gz.y, 0);
+    // 圣诞层：物种特色、问候、看圣诞树 / 壁炉 / 雪窗、大奖特色、配饰二次运动与铃铛（出错时关掉这一层，不影响游戏）
+    const rig = rigRef.current;
+    if (rig && christmasAnimals.toggles.layer) {
+      try {
+        christmasLayer(rig, pose, state.camera, dt, a, !!sp && nowMs <= sp.until, config.species, hasBell);
+      } catch (err) {
+        christmasAnimals.errors++;
+        christmasAnimals.toggles.layer = false;
+        console.warn('[christmas-animals] 圣诞动物动画出错，已退回原来的动画', err);
+      }
+    }
     if (earsRef.current) {
       earsRef.current.rotation.x = -pose.ear * 0.2;
       earsRef.current.scale.y = 1 + pose.ear * 0.08;
@@ -869,7 +974,7 @@ export const AnimalModel = memo(function AnimalModel({ config: chosen, animKey, 
             <SurfaceCtx.Provider value={{ fur: furSet, fabric: FABRIC[config.outfit] ?? 'canvas' }}>
               <Outfit outfit={config.outfit} color={outfitColor} />
             </SurfaceCtx.Provider>
-            <Accessory type={config.accessory} color={outfitColor} />
+            <Accessory type={config.accessory} color={outfitColor} dyn={dyn.current} />
           </group>
 
           {/* 腿 */}
@@ -972,7 +1077,7 @@ export const AnimalModel = memo(function AnimalModel({ config: chosen, animKey, 
               {mouth}
               <group ref={earsRef}>{ears}</group>
               <group ref={hatRef}>
-                <Hat hat={config.hat} color={outfitColor} />
+                <Hat hat={config.hat} color={outfitColor} dyn={dyn.current} />
               </group>
               <Glasses type={config.glasses} eyeX={eyeX} eyeY={eyeY} />
               {config.glasses !== 'shades' && (

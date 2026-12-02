@@ -42,7 +42,7 @@ const stars = (r: CollectionItem['rarity']) => '★'.repeat(RARITY_INFO[r].stars
 const seasonYear = (key: string) => key.replace(/^christmas-/, '');
 
 /** 装备槽（哪些类别可以装备到哪里） */
-const SLOT_OF: Partial<Record<CollectionCategory, keyof EquippedCosmetics>> = { CARD_BACK: 'cardBack', CHIP: 'chip', TABLE: 'table', VFX: 'vfx', FRAME: 'frame', TITLE: 'title' };
+const SLOT_OF: Partial<Record<CollectionCategory, keyof EquippedCosmetics>> = { CARD_BACK: 'cardBack', CHIP: 'chip', TABLE: 'table', VFX: 'vfx', FRAME: 'frame', TITLE: 'title', EMOTE: 'emote' };
 
 export function ChristmasCollection() {
   const save = useCollection((s) => s.save);
@@ -323,7 +323,7 @@ function ItemDetail({ item, have, counters, collectedSet, showcase, onClose }: {
                   </Btn>
                 ))}
               {fx.kind === 'auto' && <span className="muted small">圣诞季在这台机器自动使用</span>}
-              {fx.kind === 'emote' && <span className="muted small">已出现在牌桌的表情栏里</span>}
+              {fx.kind === 'emote' && <span className="muted small">已出现在牌桌的表情栏里；装备后排在第一个，并可在动物创建器里预览</span>}
               <Btn kind="ghost" onClick={toggleShow}>
                 {inShow ? '移出展示柜' : '加入展示柜'}
               </Btn>
@@ -349,7 +349,7 @@ function Preview({ item }: { item: CollectionItem }) {
       setUrl(null);
     }
   }, [fx]);
-  if (fx.kind === 'animal' || fx.kind === 'outfit')
+  if (fx.kind === 'animal' || fx.kind === 'outfit' || fx.kind === 'emote')
     return (
       <Suspense fallback={<span className="xc-big">{item.icon}</span>}>
         <CollectionViewer effect={fx} />

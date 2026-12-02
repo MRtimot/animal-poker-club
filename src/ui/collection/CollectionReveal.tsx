@@ -5,6 +5,9 @@ import { sound } from '../../audio/sound';
 import { useCollection } from '../../store/collectionStore';
 import { CATEGORY_INFO, ITEM_BY_ID, RARITY_INFO } from '../../core/season/collection';
 import { useGame } from '../../store/gameStore';
+import { christmasAnimals } from '../../animation/season/christmasAnimalRuntime';
+import { useSettings } from '../../store/settingsStore';
+import { useSeason } from '../../store/seasonStore';
 
 export const COLLECTION_TAB_KEY = 'apc-collection-tab';
 
@@ -16,6 +19,8 @@ export function CollectionReveal() {
     if (!id) return;
     // 揭晓的声音：按稀有度（普通一声叮 → 传说：铃声 + 低沉的一下 + 温暖的长音）；不是开箱式的赌博音效
     if (item) sound.rarityReveal(item.rarity);
+    // 自己的动物（在牌桌上时）看一眼礼物、开心起来——只在它没有更重要的动作时（不打断牌局反应或失败演出）
+    if (item && useSeason.getState().active === 'christmas' && useSettings.getState().christmasAnimals) christmasAnimals.playIfFree(useGame.getState().playerId, 'giftReact');
     const ms = item?.rarity === 'LEGENDARY' ? 4200 : item?.rarity === 'EPIC' ? 3400 : 2600;
     const t = window.setTimeout(() => useCollection.getState().shiftReveal(), ms);
     return () => window.clearTimeout(t);

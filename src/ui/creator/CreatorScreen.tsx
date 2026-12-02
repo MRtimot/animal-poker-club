@@ -19,6 +19,9 @@ import { PROFANITY_LEVELS, PROFANITY_NAME, SWEAR_PROFILES, type ProfanityLevel }
 import { useSettings } from '../../store/settingsStore';
 import { planSpeech } from '../../core/character/prosody';
 import { playDialogue } from '../../animation/dialoguePlayback';
+import { christmasAnimals } from '../../animation/season/christmasAnimalRuntime';
+import { CHRISTMAS_EMOTE_LIST } from '../../core/season/christmasEmotes';
+import { useCollection, equipped } from '../../store/collectionStore';
 import { voice } from '../../audio/voice';
 import { CREATOR_SPEAKER } from '../../three/scenes/ShowcaseScenes';
 import { nicknameError } from '../../core/account/types';
@@ -74,6 +77,9 @@ export function CreatorScreen({ onAnim }: { onAnim: (a: { name: AnimName; start:
   );
 
   const play = (n: AnimName) => onAnim({ name: n, start: performance.now() / 1000 });
+  // 装备的圣诞表情（圣诞收藏里装备；没有装备时不显示）
+  const equippedEmote = useCollection((st) => equipped(st.save).emote);
+  const xmasEmote = equippedEmote ? CHRISTMAS_EMOTE_LIST.find((e) => e.unlockItem === equippedEmote) : undefined;
 
   return (
     <>
@@ -245,6 +251,34 @@ export function CreatorScreen({ onAnim }: { onAnim: (a: { name: AnimName; start:
               </button>
             ))}
           </div>
+          {xmas && (
+            <>
+              <div className="small muted hide-sm">圣诞动作：</div>
+              <div className="anim-buttons">
+                <button className="btn btn-ghost btn-sm" onClick={() => play('xmasGreet')}>
+                  🎅 圣诞问候
+                </button>
+                <button className="btn btn-ghost btn-sm" onClick={() => play('xmasVictory')}>
+                  🏆 圣诞胜利
+                </button>
+                <button
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => {
+                    play('win');
+                    // 只是预览：标记这个预览模型的“大奖”庆祝（每种动物不同），不涉及任何牌局
+                    christmasAnimals.mark(CREATOR_SPEAKER, 'CHRISTMAS_BIG_WIN', 4);
+                  }}
+                >
+                  ✨ 大奖庆祝
+                </button>
+                {xmasEmote && (
+                  <button className="btn btn-ghost btn-sm" onClick={() => play(xmasEmote.animation)}>
+                    {xmasEmote.emoji} {xmasEmote.name}
+                  </button>
+                )}
+              </div>
+            </>
+          )}
           <div className="row">
             <Btn
               kind="ghost"

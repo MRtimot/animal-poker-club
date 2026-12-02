@@ -15,6 +15,7 @@ import { sound } from '../audio/sound';
 import { dialogueAllowed, playDialogue } from './dialoguePlayback';
 import { useGame } from '../store/gameStore';
 import { EMOTE_ANIM } from './animalAnimations';
+import { XMAS_EMOTE_BY_EMOJI } from '../core/season/christmasEmotes';
 import type { ChatMessage } from '../core/protocol';
 import { DEALER_ID, type BlackjackView } from '../core/blackjack/types';
 import { computeBlackjackLayout } from '../three/blackjack/layout';
@@ -420,12 +421,16 @@ export function useChatReactions(view: TableView | null, bj: BlackjackView | nul
       if (m.kind === 'emote') {
         const a = EMOTE_ANIM[m.text];
         if (a) fx.play(m.from, a);
+        // 圣诞表情：每个表情自己的声音（铃声有冷却与同时数量上限；关闭圣诞声音时不响）
+        const xe = XMAS_EMOTE_BY_EMOJI.get(m.text);
+        if (xe?.audio.bell) sound.bell(xe.audio.bell, 0.12);
+        if (xe?.audio.sfx) sound.play(xe.audio.sfx, 0.12);
         if (m.text === '😎') fx.setCool(m.from, 3600);
         if (view || bj || bac) {
           const l = (bj ? computeBlackjackLayout(bj) : bac ? computeBaccaratLayout(bac) : computeLayout(view!)).get(m.from);
           if (l && m.text === '❤️') fx.burst(l.head, 'hearts');
           if (l && m.text === '🔥') fx.burst(l.head, 'fire');
-          if (l && (m.text === '👏' || m.text === '😂' || m.text === '🤣')) fx.burst(l.head, 'sparkle');
+          if (l && (m.text === '👏' || m.text === '😂' || m.text === '🤣' || (xe && xe.category === 'CELEBRATION'))) fx.burst(l.head, 'sparkle');
         }
       } else {
         fx.play(m.from, 'talk');
