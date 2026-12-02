@@ -3,6 +3,8 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { forestWindowTexture, snowNightTexture } from '../textures';
 import { ChristmasDecor, WindowSnow, XMAS_FIREPLACE_ANGLE } from '../season/ChristmasDecor';
+import { CandleSystem, EnvironmentDriver, FireplaceFX, WindowSkyPane, useEnvQuality } from '../season/ChristmasEnvironment';
+import { environment, LIGHT_BUDGET } from '../../season/environment/environment';
 import { useSeason } from '../../store/seasonStore';
 import { isTouchPrimary } from '../../audio/sound';
 import { GEO, mat } from '../animals/materials';
@@ -188,10 +190,15 @@ function WindowWall({ from, to, theme, snow = 0, xmas = false, panes: paneCount 
         const tex = theme === 'penthouse' ? skylineTexture(i) : xmas ? snowNightTexture(i) : forestWindowTexture(i);
         return (
           <group key={i} position={[Math.sin(a) * r, y, Math.cos(a) * r]} rotation={[0, a + Math.PI, 0]}>
-            <mesh position={[0, 0, 0.02]}>
-              <planeGeometry args={[w - 0.12, h]} />
-              <meshBasicMaterial map={tex} color={theme === 'penthouse' ? '#c8c8d0' : '#9a9aa4'} toneMapped={false} />
-            </mesh>
+            {xmas && theme === 'cabin' ? (
+              // 圣诞季：窗外是动态的冬夜（夜空、月亮、云、雾、窗框的霜），每面窗墙只有第一扇看得到月亮
+              <WindowSkyPane w={w - 0.12} h={h} seed={i} moon={i === 0} />
+            ) : (
+              <mesh position={[0, 0, 0.02]}>
+                <planeGeometry args={[w - 0.12, h]} />
+                <meshBasicMaterial map={tex} color={theme === 'penthouse' ? '#c8c8d0' : '#9a9aa4'} toneMapped={false} />
+              </mesh>
+            )}
             {snow > 0 && <WindowSnow w={w - 0.2} h={h - 0.1} count={snow} seed={i} />}
             {/* 玻璃反射层 */}
             <mesh position={[0, 0, 0.06]}>
@@ -209,15 +216,17 @@ function WindowWall({ from, to, theme, snow = 0, xmas = false, panes: paneCount 
 }
 
 /** 壁炉（森林小屋）：火光会轻微闪烁 */
-function Fireplace({ angle }: { angle: number }) {
+function Fireplace({ angle, light: withLight = true }: { angle: number; light?: boolean }) {
   const light = useRef<THREE.PointLight>(null!);
   const flame = useRef<THREE.Mesh>(null!);
   const r = ROOM_R - 0.5;
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
     const f = 0.85 + Math.sin(t * 7.3) * 0.06 + Math.sin(t * 13.1) * 0.05 + Math.sin(t * 2.1) * 0.04;
-    if (light.current) light.current.intensity = 26 * f;
-    if (flame.current) flame.current.scale.y = 0.55 * f;
+    // 节日环境：壁炉的暖意随环境变化（平时倍率是 1，与原来一样）
+    const env = environment.now.fireplace;
+    if (light.current) light.current.intensity = 26 * f * env;
+    if (flame.current) flame.current.scale.y = 0.55 * f * Math.max(0.3, Math.min(1.3, env));
   });
   return (
     <group position={[Math.sin(angle) * r, 0, Math.cos(angle) * r]} rotation={[0, angle + Math.PI, 0]}>
@@ -225,7 +234,7 @@ function Fireplace({ angle }: { angle: number }) {
       <mesh geometry={GEO.box} material={mat('#100c0a', { rough: 1 })} position={[0, 0.85, 0.2]} scale={[1.8, 1.2, 0.3]} />
       <mesh ref={flame} geometry={GEO.cone} material={mat('#ff9a3a', { emissive: '#ff7a20', ei: 3 })} position={[0, 0.72, 0.25]} scale={[0.5, 0.55, 0.2]} />
       <mesh geometry={GEO.box} material={lacqueredWood('mantel', '#3a2212', [1, 1])} position={[0, 3.25, 0.15]} scale={[3.8, 0.16, 0.7]} />
-      <pointLight ref={light} position={[0, 1, 1.2]} color="#ff9a50" intensity={26} distance={12} decay={2} />
+      {withLight && <pointLight ref={light} position={[0, 1, 1.2]} color="#ff9a50" intensity={26} distance={12} decay={2} />}
     </group>
   );
 }
@@ -295,6 +304,25 @@ function PendantLamp() {
 }
 
 /** 扑克房间：根据设置切换 豪华会所 / 夜景高层 / 森林小屋 */
+/** 蜡烛的位置：壁炉台上一排、圣诞窗的窗台上各一支（都在墙边，不在牌桌上，不会挡住牌与筹码） */
+function candleSpots(theme: 'casino' | 'penthouse' | 'cabin', max: number): [number, number, number][] {
+  const out: [number, number, number][] = [];
+  const toWorld = (angle: number, r: number, lx: number, y: number, lz: number): [number, number, number] => {
+    const rot = angle + Math.PI;
+    const cx = Math.sin(angle) * r;
+    const cz = Math.cos(angle) * r;
+    return [cx + Math.cos(rot) * lx + Math.sin(rot) * lz, y, cz - Math.sin(rot) * lx + Math.cos(rot) * lz];
+  };
+  if (theme !== 'penthouse') for (const lx of [-1.5, -0.6, 0.6, 1.5]) out.push(toWorld(XMAS_FIREPLACE_ANGLE, ROOM_R - 0.5, lx, 3.33, 0.25));
+  if (theme === 'casino')
+    for (const a of [0.44, 0.56, 1.44, 1.56]) {
+      const ang = Math.PI * a;
+      // 窗框下沿的上面（窗框在墙内侧约 0.1，下沿高 1.5 + 0.06）
+      out.push(toWorld(ang, ROOM_R - 0.14, 0, 1.56, 0));
+    }
+  return out.slice(0, max);
+}
+
 export function ClubEnvironment({ quality }: { quality: Quality }) {
   const theme = useSettings((s) => s.room);
   // 节日季：所有场景共用这一处（首页、四种牌桌、老虎机大厅与机器），保证整个俱乐部的节日感一致
@@ -302,6 +330,9 @@ export function ClubEnvironment({ quality }: { quality: Quality }) {
   const xmas = season?.id === 'christmas';
   const snow = xmas ? Math.round(season.snow.perWindow[quality] * (isTouchPrimary() ? 0.5 : 1)) : 0;
   // 豪华会所本来没有窗：圣诞季在左右两侧开两扇雪夜的窗（这两段墙上的壁灯让位）
+  const envQ = useEnvQuality(quality);
+  const budget = LIGHT_BUDGET[envQ];
+  const candles = useMemo(() => (xmas ? candleSpots(theme, budget.candles) : []), [xmas, theme, budget.candles]);
   const xmasWindow = (a: number) => xmas && theme === 'casino' && ((a > Math.PI * 0.36 && a < Math.PI * 0.64) || (a > Math.PI * 1.36 && a < Math.PI * 1.64));
   const T = THEME[theme];
   const floor = useMemo(() => plankFloorMaps(T.floor), [T.floor]);
@@ -405,12 +436,18 @@ export function ClubEnvironment({ quality }: { quality: Quality }) {
             <>
               <WindowWall from={Math.PI * 0.38} to={Math.PI * 0.62} theme="cabin" panes={2} snow={snow} xmas />
               <WindowWall from={Math.PI * 1.38} to={Math.PI * 1.62} theme="cabin" panes={2} snow={snow} xmas />
-              <Fireplace angle={XMAS_FIREPLACE_ANGLE} />
+              <Fireplace angle={XMAS_FIREPLACE_ANGLE} light={budget.fireplace} />
             </>
           )}
+          {theme !== 'penthouse' && <FireplaceFX angle={XMAS_FIREPLACE_ANGLE} roomR={ROOM_R} embers={budget.embers} />}
+          {candles.length > 0 && <CandleSystem spots={candles} />}
+          {/* 最高画质：窗边一盏很淡的冷色“月光”（灯光预算的最低优先级） */}
+          {budget.moon && theme !== 'penthouse' && <pointLight position={[Math.sin(Math.PI * 0.5) * 12.5, 4.5, 0]} color="#9fb4ff" intensity={4} distance={9} decay={2} />}
           <ChristmasDecor quality={quality} theme={theme} />
         </>
       )}
+      {/* 节日环境的驱动（平时是“不改变任何东西”）：选档案、平滑过渡、交给雪 / 声音 / 雾 / 室内暖光 */}
+      <EnvironmentDriver />
       <PendantLamp />
       {rich && <Dust count={quality === 'ultra' ? 140 : 80} />}
     </group>

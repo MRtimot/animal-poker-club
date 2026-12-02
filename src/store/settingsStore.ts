@@ -52,6 +52,8 @@ export interface SettingsState {
   seasonIntroSeen: string;
   /** 节日季的下雪动画（关闭后只是不下雪，节日主题其他部分不变） */
   snowEffects: boolean;
+  /** 节日环境特效：完整 / 简化（简化：没有雾、灯不闪烁也不同步闪光、雪更少；节日主题仍在） */
+  seasonFx: 'full' | 'calm';
   /** 台词字幕（气泡） */
   subtitles: boolean;
   /** 手机 / 平板全屏偏好（只保存在这台设备，不同步到其他设备：每台设备的浏览器能力不同） */
@@ -135,6 +137,7 @@ export const useSettings = create<SettingsState>()(
       seasonTheme: 'auto',
       seasonIntroSeen: '',
       snowEffects: true,
+      seasonFx: 'full',
       subtitles: true,
       fullscreenPreference: 'auto',
       haptics: true,
@@ -178,6 +181,7 @@ export const useSettings = create<SettingsState>()(
           seasonTheme: isSeasonPreference(p.seasonTheme) ? p.seasonTheme : current.seasonTheme,
           seasonIntroSeen: typeof p.seasonIntroSeen === 'string' ? p.seasonIntroSeen.slice(0, 40) : current.seasonIntroSeen,
           snowEffects: bool(p.snowEffects, current.snowEffects),
+          seasonFx: p.seasonFx === 'calm' || p.seasonFx === 'full' ? p.seasonFx : current.seasonFx,
           subtitles: bool(p.subtitles, current.subtitles),
           fullscreenPreference: (['auto', 'on', 'off'] as const).includes(p.fullscreenPreference) ? p.fullscreenPreference : current.fullscreenPreference,
           haptics: bool(p.haptics, current.haptics),

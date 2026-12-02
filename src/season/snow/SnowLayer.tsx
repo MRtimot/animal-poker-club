@@ -8,6 +8,7 @@ import { useGameNotice } from '../../privacy/gameNotice';
 import { snowSystem, useSnowStatus } from './snowSystem';
 import { MACHINE_SNOW, SNOW_PROFILES } from './snowProfiles';
 import type { SnowProfile } from './snowSim';
+import { ENV_PROFILES, environment, type EnvToggles } from '../environment/environment';
 
 /** 现在这个画面应该下什么样的雪（不是圣诞季、玩家关闭了雪、或系统出错时为 null） */
 export function useSnowProfile(): SnowProfile | null {
@@ -49,7 +50,7 @@ export function SnowLayer() {
   return <canvas ref={ref} className="snow-canvas" aria-hidden />;
 }
 
-/** 开发调试：?snowdebug（或开发模式）显示雪的状态，可以开 / 关 */
+/** 开发调试（Christmas Environment Debug）：?snowdebug（或开发模式）显示环境与雪的状态，可以单独开 / 关每一项 */
 export function SnowDebug() {
   const show = import.meta.env.DEV || (typeof location !== 'undefined' && new URLSearchParams(location.search).has('snowdebug'));
   const profile = useSnowProfile();
@@ -62,32 +63,54 @@ export function SnowDebug() {
   }, [show, open]);
   if (!show || !profile) return null;
   const st = snowSystem.stats();
+  const e = environment.now;
+  const n = (x: number) => x.toFixed(2);
+  const toggle = (k: keyof EnvToggles) => {
+    environment.toggles = { ...environment.toggles, [k]: !environment.toggles[k] };
+    tick((x) => x + 1);
+  };
   return (
     <div className="snow-debug">
       <button type="button" onClick={() => setOpen((o) => !o)}>
-        ❄ Snow Debug
+        🎄 Environment Debug
       </button>
       {open && st && (
         <div className="snow-debug-body">
-          <div>Snow: {snowSystem.forceOff ? 'OFF' : 'ON'} · profile {st.profile ?? '—'}</div>
           <div>
-            particles {st.active} / target {st.target} / pool {st.capacity}
+            Environment: {environment.state} · profile {ENV_PROFILES[environment.profile].name} ({environment.profile})
           </div>
           <div>
-            FPS {st.fps} · quality {st.quality} · layers {st.layers}
+            Sky {n(e.sky)} · Moon {n(e.moon)} (phase {n(e.moonPhase)}) · Clouds {n(e.clouds)} · Fog {n(e.fog)}
           </div>
           <div>
-            wind {st.wind}
+            Snow {n(e.snow)} · Wind {n(e.wind)} · Fireplace {n(e.fireplace)} · Lights {n(e.lights)} · Celebrate {n(e.celebrate)} · Dark tree {n(e.darkTree)}
+          </div>
+          <div>
+            Snow particles {st.active} / target {st.target} / pool {st.capacity} · profile {st.profile ?? '—'}
+          </div>
+          <div>
+            FPS {st.fps} · snow quality {st.quality} · wind {st.wind}
             {st.gusting ? ' (gust)' : ''} · boost {st.boost}
           </div>
           <div>
-            reduced motion {st.reducedMotion ? 'yes' : 'no'} · mobile {st.mobile ? 'yes' : 'no'} · running {st.running ? 'yes' : 'no'}
+            Reduced motion {st.reducedMotion ? 'yes' : 'no'} · mobile {st.mobile ? 'yes' : 'no'} · calm {environment.calm ? 'yes' : 'no'} · running {st.running ? 'yes' : 'no'}
           </div>
+          {(Object.keys(environment.toggles) as (keyof EnvToggles)[]).map((k) => (
+            <button key={k} type="button" onClick={() => toggle(k)}>
+              {k} {environment.toggles[k] ? 'ON' : 'OFF'}
+            </button>
+          ))}
           <button type="button" onClick={() => snowSystem.setForceOff(!snowSystem.forceOff, profile)}>
-            Snow {snowSystem.forceOff ? 'ON' : 'OFF'}
+            Snow layer {snowSystem.forceOff ? 'OFF' : 'ON'}
           </button>
-          <button type="button" onClick={() => snowSystem.boost(1)}>
-            Boost
+          <button
+            type="button"
+            onClick={() => {
+              snowSystem.boost(1);
+              environment.triggerBigWin(1);
+            }}
+          >
+            Big win
           </button>
         </div>
       )}

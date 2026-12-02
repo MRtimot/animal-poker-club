@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { environment } from '../../season/environment/environment';
 import { Environment, Lightformer } from '@react-three/drei';
 import * as THREE from 'three';
 import { useSettings, type Quality } from '../../store/settingsStore';
@@ -121,7 +122,7 @@ export function SceneLights({ quality }: { quality: Quality }) {
     const l = fx.light;
     const lt = (now - l.start) / l.duration;
     const pulse = l.duration > 0 && lt >= 0 && lt < 1 ? l.level * Math.min(1, lt * 5) * (1 - ease.inQuad(lt)) : 0;
-    lv.current.env = damp(lv.current.env, envW * (1 - t * 0.18) * (1 - Math.min(0.85, sceneDim.value)), 1.6, dt);
+    lv.current.env = damp(lv.current.env, envW * (1 - t * 0.18) * (1 - Math.min(0.85, sceneDim.value)) * environment.now.ambient, 1.6, dt);
     lv.current.key = damp(lv.current.key, keyW * (1 + t * 0.08) * (1 + pulse * 0.12), 1.8, dt);
     const env = lv.current.env * intro;
     // 失败演出：轮廓光慢慢变成克制的暗红（危险信号），冲击瞬间所有灯光短暂增亮（闪光）

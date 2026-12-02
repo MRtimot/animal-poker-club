@@ -74,8 +74,11 @@ export function simulateSlot(machineId: SlotMachineId, spins: number, rng: RNG =
 }
 
 /** 卡方的粗略上限（p ≈ 0.001；Wilson–Hilferty 近似） */
-export function chiLimit(df: number): number {
-  const z = 3.09;
+/**
+ * 卡方的上限（Wilson–Hilferty 近似）。z = 3.09：单次检验的显著性 0.1%。
+ * 同时检验很多列时要用更大的 z（多重比较校正），否则公平的随机数也会偶尔“不通过”。
+ */
+export function chiLimit(df: number, z = 3.09): number {
   return df * Math.pow(1 - 2 / (9 * df) + z * Math.sqrt(2 / (9 * df)), 3);
 }
 

@@ -146,6 +146,13 @@ class ChristmasSnowSystem {
     this.kick();
   }
 
+  /** 环境系统给的雪量与风（倍率，1 = 原来的量）；同时调整窗外 3D 雪的密度感 */
+  setEnvironment(snow: number, wind: number) {
+    if (!this.sim) return;
+    this.sim.envSnow = snow;
+    this.sim.envWind = wind;
+  }
+
   /** 大奖等时刻让雪大一点（只是画面，自动恢复） */
   boost(level: number) {
     if (this.sim) this.sim.boost = Math.max(this.sim.boost, Math.min(1, level));

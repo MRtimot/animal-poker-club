@@ -597,3 +597,61 @@ export function snowNightTexture(seed = 0) {
     g.fillRect(0, h - 30, w, 30);
   });
 }
+
+/** 窗外的雪地、松树、小屋暖光与窗框（天空透明：由窗外的天空着色器画动态的夜空、月亮与云） */
+export function winterLandscapeTexture(seed = 0) {
+  return canvasTex('winter-land-' + seed, 384, 512, (g, w, h) => {
+    let s = 9301 + seed * 49297;
+    const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+    g.clearRect(0, 0, w, h);
+    const hills = ['#3d5476', '#6d84a6', '#c9d5e6'];
+    hills.forEach((col, i) => {
+      g.fillStyle = col;
+      g.beginPath();
+      const base = h * (0.6 + i * 0.12);
+      g.moveTo(0, h);
+      for (let x = 0; x <= w; x += 16) g.lineTo(x, base + Math.sin(x * 0.018 + seed + i * 2) * 18 - i * 4);
+      g.lineTo(w, h);
+      g.fill();
+    });
+    for (let i = 0; i < 7; i++) {
+      const x = rnd() * w;
+      const base = h * (0.7 + rnd() * 0.12);
+      const th = 70 + rnd() * 80;
+      g.fillStyle = '#0d1a22';
+      g.beginPath();
+      g.moveTo(x - th * 0.32, base);
+      g.lineTo(x, base - th);
+      g.lineTo(x + th * 0.32, base);
+      g.fill();
+      g.fillStyle = 'rgba(235,242,255,0.75)';
+      g.beginPath();
+      g.moveTo(x - th * 0.09, base - th * 0.72);
+      g.lineTo(x, base - th);
+      g.lineTo(x + th * 0.09, base - th * 0.72);
+      g.fill();
+    }
+    for (let i = 0; i < 3; i++) {
+      g.fillStyle = 'rgba(255,190,110,0.95)';
+      g.shadowColor = '#ffb060';
+      g.shadowBlur = 14;
+      g.fillRect(w * (0.15 + rnd() * 0.7), h * (0.74 + rnd() * 0.08), 6, 5);
+    }
+    g.shadowBlur = 0;
+    g.strokeStyle = '#2a1a12';
+    g.lineWidth = 14;
+    g.strokeRect(0, 0, w, h);
+    g.lineWidth = 8;
+    g.beginPath();
+    g.moveTo(w / 2, 0);
+    g.lineTo(w / 2, h);
+    g.moveTo(0, h * 0.45);
+    g.lineTo(w, h * 0.45);
+    g.stroke();
+    const sill = g.createLinearGradient(0, h - 30, 0, h);
+    sill.addColorStop(0, 'rgba(255,255,255,0)');
+    sill.addColorStop(1, 'rgba(255,255,255,0.85)');
+    g.fillStyle = sill;
+    g.fillRect(0, h - 30, w, 30);
+  });
+}

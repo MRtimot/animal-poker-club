@@ -848,6 +848,12 @@ export class SoundEngine {
     this.baseIntensity = Math.max(0, Math.min(0.6, level));
   }
 
+  /** 节日环境的声音（由环境系统每帧给出；null = 没有节日环境）：风声跟着雪与风，噼啪声跟着壁炉 */
+  private envAudio: { wind: number; fire: number } | null = null;
+  setEnvironment(e: { wind: number; fire: number } | null) {
+    this.envAudio = e;
+  }
+
   private playInner(name: SfxName, t: number) {
     switch (name) {
       case 'card':
@@ -1344,9 +1350,17 @@ export class SoundEngine {
           this.tone(f, t, 0.5, { type: 'sine', vol: 0.03, attack: 0.02, dest: this.musicIn });
         }
       }
-      // 圣诞季的环境声：壁炉里木柴偶尔噼啪一声（环境音量为 0 时不创建）
-      if (xmas && st.ambientVolume > 0.001 && !st.muted && Math.random() < 0.18) {
-        this.noise(t + Math.random() * eighth, 0.018 + Math.random() * 0.03, { freq: 2200 + Math.random() * 3000, q: 2.5, vol: 0.02 + Math.random() * 0.03, dest: this.ambientIn });
+      // 圣诞季的环境声（环境音量为 0 时不创建）：壁炉里木柴偶尔噼啪一声（跟着火的强弱）、窗外偶尔一阵风（跟着风与雪）
+      const ea = this.envAudio;
+      if (xmas && st.ambientVolume > 0.001 && !st.muted) {
+        const fire = ea ? ea.fire : 0.8;
+        if (Math.random() < 0.22 * Math.min(1.4, fire)) {
+          this.noise(t + Math.random() * eighth, 0.018 + Math.random() * 0.03, { freq: 2200 + Math.random() * 3000, q: 2.5, vol: 0.02 + Math.random() * 0.03, dest: this.ambientIn });
+        }
+        const wind = ea ? ea.wind : 0.6;
+        if (Math.random() < 0.01 * wind) {
+          this.noise(t, 2.2 + Math.random() * 1.8, { freq: 320 + Math.random() * 260, q: 0.8, vol: 0.012 * Math.min(1.6, wind), attack: 0.9, type: 'bandpass', dest: this.ambientIn });
+        }
       }
       const swing = beat % 2 === 0 ? eighth * 1.18 : eighth * 0.82;
       this.nextNoteTime += swing;

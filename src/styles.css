@@ -5214,3 +5214,6 @@ html::backdrop {
   background: rgba(8, 12, 24, 0.88);
   border: 1px solid rgba(255, 255, 255, 0.14);
 }
+.snow-debug-body {
+  max-width: min(560px, calc(100vw - 24px));
+}

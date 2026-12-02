@@ -74,7 +74,9 @@ describe('老虎机公平性', () => {
       const r = simulateSlot(id, 60_000, cryptoRandom);
       expect(r.problems, id).toEqual([]);
       expect(Math.abs(r.z), `${id} z=${r.z}`).toBeLessThan(4.5);
-      r.chi.forEach((c, k) => expect(c, `${id} 第 ${k + 1} 列`).toBeLessThan(chiLimit(r.chiDf[k])));
+      // 五台机器一共 23 列同时检验：用 Bonferroni 校正（整组的误报率 0.1%，每列 0.1% ÷ 23 → z ≈ 3.93）。
+      // 以前每列单独用 0.1%，公平的加密随机数也有约 2% 的机会让整个测试偶尔失败。
+      r.chi.forEach((c, k) => expect(c, `${id} 第 ${k + 1} 列`).toBeLessThan(chiLimit(r.chiDf[k], 3.93)));
     }
   }, 120_000);
 
@@ -98,5 +100,11 @@ describe('老虎机公平性', () => {
       expect(sig(quick)).toBe(sig(normal));
       expect(sig(restored)).toBe(sig(normal));
     }
+  });
+
+  it('SLOTF-06 校正后的卡方上限仍然抓得到不公平的随机数：稍微偏向小数字的随机源，停止位置检验一定不通过', () => {
+    const skewed = () => Math.pow(cryptoRandom(), 1.25);
+    const r = simulateSlot('panda-bamboo', 60_000, skewed);
+    expect(r.chi.some((c, k) => c > chiLimit(r.chiDf[k], 3.93))).toBe(true);
   });
 });

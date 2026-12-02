@@ -56,6 +56,18 @@ export function QuickSettings() {
         <input type="checkbox" checked={s.snowEffects} onChange={(e) => s.set({ snowEffects: e.target.checked })} />
       </label>
       <div className="field">
+        <label>节日环境特效</label>
+        <Seg
+          options={[
+            { value: 'full', label: '完整' },
+            { value: 'calm', label: '简化' },
+          ]}
+          value={s.seasonFx}
+          onChange={(v) => s.set({ seasonFx: v as 'full' | 'calm' })}
+        />
+        <p className="muted small">简化：没有雾，圣诞灯不闪烁、不同步闪光，雪更少。节日主题与装饰仍然保留。</p>
+      </div>
+      <div className="field">
         <label>画质</label>
         <Seg options={(Object.keys(QUALITY_NAME) as Quality[]).map((q) => ({ value: q, label: QUALITY_NAME[q] }))} value={s.quality} onChange={(q) => s.set({ quality: q, autoQuality: false })} />
         <div className="small muted" style={{ marginTop: 6 }}>

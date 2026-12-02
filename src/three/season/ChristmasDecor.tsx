@@ -12,6 +12,8 @@ import { GEO, mat } from '../animals/materials';
 import { defeatAccent } from '../effects/DefeatFX';
 import type { Quality } from '../../store/settingsStore';
 import { prefersReducedMotion } from '../../utils/reducedMotion';
+import { environment, LIGHT_BUDGET } from '../../season/environment/environment';
+import { useEnvQuality } from './ChristmasEnvironment';
 
 const ROOM_R = 15;
 
@@ -19,11 +21,20 @@ const ROOM_R = 15;
 export const seasonGlow = { boost: 0 };
 
 const WARM = new THREE.Color('#ffd79a');
+const NEEDLE = new THREE.Color('#163626');
+const NEEDLE_DARK = new THREE.Color('#0b0b10');
+const ORN_RED = new THREE.Color('#9e1424');
+const ORN_GOLD = new THREE.Color('#d9ad4a');
+const SILVER = new THREE.Color('#c8ccd6');
 const GOLD = new THREE.Color('#ffc45a');
 const BERRY = new THREE.Color('#ff4a4a');
 const DEFEAT_RED = new THREE.Color('#8a0f18');
 
-type Bulb = { pos: THREE.Vector3; color: THREE.Color; phase: number; speed: number };
+/** group：灯串分成三组轮流亮（不是全部一起闪） */
+type Bulb = { pos: THREE.Vector3; color: THREE.Color; phase: number; speed: number; group?: number };
+const DARK_RED = new THREE.Color('#ff1a2c');
+const RED_BULB = new THREE.Color('#ff3b3b');
+const GREEN_BULB = new THREE.Color('#4cff8a');
 
 /** 每个灯泡：基础颜色 × 缓慢呼吸；少数灯泡偶尔单独闪一下（不是高频闪烁） */
 function useBulbs(bulbs: Bulb[], size: number) {
@@ -60,11 +71,20 @@ function useBulbs(bulbs: Bulb[], size: number) {
     // 失败演出：偶尔整串暗一下（像电压不稳），平时没有
     const flicker = red > 0.3 && Math.sin(t * 23.7) > 0.93 ? 0.35 : 1;
     const boost = 1 + seasonGlow.boost * 0.9;
+    const e = environment.now;
+    const steady = reduced || environment.calm;
+    const cel = e.celebrate;
+    // 大奖：所有灯一起有节奏地亮（同步庆祝）
+    const sync = 0.65 + 0.35 * Math.sin(t * 6);
     for (let i = 0; i < bulbs.length; i++) {
       const b = bulbs[i];
-      const breath = reduced ? 0.9 : 0.72 + 0.28 * Math.sin(t * b.speed + b.phase);
-      const k = breath * (0.25 + 0.75 * env) * flicker * boost;
-      tmp.copy(b.color).lerp(DEFEAT_RED, red * 0.85).multiplyScalar(k);
+      // 三组轮流：每组相差 1/3 个周期，组里每颗灯再有一点自己的相位（不是整齐划一地闪）
+      const g = b.group ?? 0;
+      const groupWave = 0.62 + 0.38 * Math.sin(t * 1.4 + g * 2.094 + b.phase * 0.25);
+      const twinkle = 0.88 + 0.12 * Math.sin(t * b.speed * 2 + b.phase);
+      const breath = steady ? 0.9 : (groupWave * twinkle) * (1 - cel) + sync * cel;
+      const k = breath * (0.25 + 0.75 * env) * flicker * boost * e.lights;
+      tmp.copy(b.color).lerp(DARK_RED, e.darkTree * 0.75).lerp(DEFEAT_RED, red * 0.85).multiplyScalar(k);
       mesh.setColorAt(i, tmp);
     }
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -111,7 +131,7 @@ function starGeometry() {
   return g;
 }
 
-function ChristmasTree({ position, rich }: { position: [number, number, number]; rich: boolean }) {
+function ChristmasTree({ position, rich, glowLight }: { position: [number, number, number]; rich: boolean; glowLight: boolean }) {
   const lights = useMemo(() => {
     const rnd = seeded(7);
     const n = rich ? 110 : 70;
@@ -121,7 +141,9 @@ function ChristmasTree({ position, rich }: { position: [number, number, number];
       const y = 0.55 + t * (TOP - 0.85);
       const a = t * Math.PI * 2 * 7 + rnd() * 0.3;
       const r = treeRadius(y) + 0.04;
-      out.push({ pos: new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r), color: (rnd() < 0.8 ? WARM : GOLD).clone(), phase: rnd() * 6.28, speed: 0.6 + rnd() * 0.9 });
+      const pick = rnd();
+      const color = pick < 0.5 ? WARM : pick < 0.67 ? RED_BULB : pick < 0.82 ? GREEN_BULB : GOLD;
+      out.push({ pos: new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r), color: color.clone(), phase: rnd() * 6.28, speed: 0.6 + rnd() * 0.9, group: i % 3 });
     }
     return out;
   }, [rich]);
@@ -156,6 +178,9 @@ function ChristmasTree({ position, rich }: { position: [number, number, number];
     };
   }, []);
   const star = useMemo(() => starGeometry(), []);
+  // 自己的针叶材质（暗月时变成黑色的树）
+  const needle = useMemo(() => new THREE.MeshStandardMaterial({ color: '#163626', roughness: 0.88 }), []);
+  useEffect(() => () => needle.dispose(), [needle]);
   const starMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#f3d27a', emissive: '#ffcf6a', emissiveIntensity: 1.6, metalness: 0.8, roughness: 0.3 }), []);
   useEffect(
     () => () => {
@@ -175,10 +200,14 @@ function ChristmasTree({ position, rich }: { position: [number, number, number];
     if (starRef.current) starRef.current.rotation.y = t * 0.35;
     const env = 0.25 + 0.75 * defeatAccent.env;
     starMat.emissiveIntensity = (1.4 + 0.3 * Math.sin(t * 1.3)) * env * (1 + seasonGlow.boost);
-    if (glow.current) glow.current.intensity = 7 * env * (1 + seasonGlow.boost * 0.8);
+    if (glow.current) glow.current.intensity = 7 * env * (1 + seasonGlow.boost * 0.8) * environment.now.lights;
+    // 黑暗圣诞：黑色的针叶、银色的挂球
+    const dk = environment.now.darkTree;
+    needle.color.copy(NEEDLE).lerp(NEEDLE_DARK, dk);
+    (ornaments.red.material as THREE.MeshStandardMaterial).color.copy(ORN_RED).lerp(SILVER, dk);
+    (ornaments.gold.material as THREE.MeshStandardMaterial).color.copy(ORN_GOLD).lerp(SILVER, dk);
   });
 
-  const needle = mat('#163626', { rough: 0.88 });
   const trunk = mat('#3a2414', { rough: 0.9 });
   return (
     <group position={position}>
@@ -193,7 +222,7 @@ function ChristmasTree({ position, rich }: { position: [number, number, number];
       <primitive object={ornaments.gold} />
       <primitive object={bulbs} />
       <mesh ref={starRef} geometry={star} material={starMat} position={[0, TOP + 0.22, 0]} />
-      {rich && <pointLight ref={glow} position={[0, 2.6, 1.2]} color="#ffbe78" intensity={7} distance={7} decay={2} />}
+      {glowLight && <pointLight ref={glow} position={[0, 2.6, 1.2]} color="#ffbe78" intensity={7} distance={7} decay={2} />}
       <Gifts />
     </group>
   );
@@ -234,7 +263,7 @@ function WallGarland({ rich }: { rich: boolean }) {
       const seg = ((a / (Math.PI * 0.2)) % 1 + 1) % 1;
       const y = 6.0 - 0.42 * Math.sin(seg * Math.PI);
       const c = i % 5 === 0 ? BERRY : i % 3 === 0 ? GOLD : WARM;
-      out.push({ pos: new THREE.Vector3(Math.sin(a) * r, y, Math.cos(a) * r), color: c.clone(), phase: rnd() * 6.28, speed: 0.4 + rnd() * 0.6 });
+      out.push({ pos: new THREE.Vector3(Math.sin(a) * r, y, Math.cos(a) * r), color: c.clone(), phase: rnd() * 6.28, speed: 0.4 + rnd() * 0.6, group: Math.floor(i / 6) % 3 });
     }
     return out;
   }, [rich]);
@@ -283,6 +312,7 @@ export const XMAS_FIREPLACE_ANGLE = Math.PI * 1.22;
 
 export function ChristmasDecor({ quality, theme }: { quality: Quality; theme: 'casino' | 'penthouse' | 'cabin' }) {
   const rich = quality === 'high' || quality === 'ultra';
+  const envQ = useEnvQuality(quality);
   // 圣诞树在主镜头的背景里（牌桌后方偏右），不挡牌桌、座位与老虎机
   const a = Math.PI * 0.78;
   const tree: [number, number, number] = [Math.sin(a) * 12.3, 0, Math.cos(a) * 12.3];
@@ -291,7 +321,7 @@ export function ChristmasDecor({ quality, theme }: { quality: Quality; theme: 'c
   });
   return (
     <group>
-      <ChristmasTree position={tree} rich={rich} />
+      <ChristmasTree position={tree} rich={rich} glowLight={LIGHT_BUDGET[envQ].tree} />
       <WallGarland rich={rich} />
       {theme === 'casino' && (
         <>
@@ -319,7 +349,7 @@ function snowMaterial() {
   snowMat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    uniforms: { uTime: { value: 0 }, uSpeed: { value: 0.55 }, uSize: { value: 0.05 }, uScale: { value: 600 }, uWind: { value: 0.18 } },
+    uniforms: { uTime: { value: 0 }, uSpeed: { value: 0.55 }, uSize: { value: 0.05 }, uScale: { value: 600 }, uWind: { value: 0.18 }, uAlpha: { value: 1 } },
     vertexShader: /* glsl */ `
       uniform float uTime, uSpeed, uSize, uScale, uWind;
       attribute float seed;
@@ -339,10 +369,11 @@ function snowMaterial() {
         vA = (0.5 + 0.5 * seed) * smoothstep(h * 0.5, h * 0.4, abs(y));
       }`,
     fragmentShader: /* glsl */ `
+      uniform float uAlpha;
       varying float vA;
       void main() {
         float d = length(gl_PointCoord - 0.5);
-        float a = smoothstep(0.5, 0.12, d) * vA;
+        float a = smoothstep(0.5, 0.12, d) * vA * uAlpha;
         if (a < 0.01) discard;
         gl_FragColor = vec4(vec3(0.97, 0.98, 1.0), a);
       }`,
@@ -383,7 +414,11 @@ export function WindowSnow({ w, h, count, seed }: { w: number; h: number; count:
   const reduced = useMemo(() => prefersReducedMotion(), []);
   useFrame(({ clock, camera, size, gl }) => {
     m.uniforms.uTime.value = clock.elapsedTime;
-    m.uniforms.uSpeed.value = reduced ? 0.12 : 0.55;
+    // 环境的雪量与风：窗外的雪更密 / 更稀（透明度）、风更大时斜着飘
+    const env = environment.now;
+    m.uniforms.uSpeed.value = (reduced ? 0.12 : 0.55) * (0.7 + 0.5 * Math.min(1.5, env.snow / 0.6));
+    m.uniforms.uWind.value = 0.18 * env.wind;
+    m.uniforms.uAlpha.value = Math.min(1, 0.25 + env.snow * 1.1);
     const fov = (camera as THREE.PerspectiveCamera).fov ?? 45;
     m.uniforms.uScale.value = (size.height * gl.getPixelRatio()) / (2 * Math.tan((fov * Math.PI) / 360));
   });

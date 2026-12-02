@@ -93,6 +93,9 @@ export class SnowSim {
   quality = 1;
   /** 大奖时的临时加强（0 ~ 1，自动衰减；只是画面） */
   boost = 0;
+  /** 环境系统给的强度与风的倍率（1 = 原来的量；环境只决定强度，粒子、物理与画质仍由这里负责） */
+  envSnow = 1;
+  envWind = 1;
   private fpsEma = 60;
   private lowFor = 0;
   private highFor = 0;
@@ -154,7 +157,7 @@ export class SnowSim {
     if (!p) return 0;
     const reduced = this.reduced ? 0.25 : 1;
     const boost = 1 + this.boost * 0.6;
-    return Math.min(this.capacity, Math.round(this.maxCount * p.density * this.quality * reduced * boost));
+    return Math.min(this.capacity, Math.round(this.maxCount * p.density * this.quality * reduced * boost * Math.max(0, Math.min(1.8, this.envSnow))));
   }
 
   /** 现在看得见的雪（不算正在淡出的） */
@@ -244,7 +247,7 @@ export class SnowSim {
     }
     // 阵风：起、停都是平滑的（正弦包络）
     const g = this.gustLeft > 0 ? Math.sin((1 - this.gustLeft / this.gustDur) * Math.PI) * this.gustPower : 0;
-    this.windNow = breeze + g;
+    this.windNow = (breeze + g) * Math.max(0, Math.min(2.5, this.envWind));
     return g;
   }
 
