@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useGame } from '../../store/gameStore';
+import { ITEM_BY_ID } from '../../core/season/collection';
+import { useCollection, ownedAll } from '../../store/collectionStore';
 import { useSettings } from '../../store/settingsStore';
 import { renderDialogue } from '../../core/character/dialogue';
 import { CHRISTMAS_EMOTES, EMOTES, QUICK_CHATS } from '../../core/protocol';
@@ -25,6 +27,18 @@ export function ChatPanel({ side = 'right' }: { side?: 'left' | 'right' }) {
   const me = useGame((s) => s.playerId);
   const profanity = useSettings((s) => s.profanity);
   const xmas = useSeason((s) => s.active === 'christmas');
+  // 圣诞表情：在圣诞收藏里解锁后才出现在表情栏
+  const collectionSave = useCollection((s) => s.save);
+  const ownedEmotes = useMemo(
+    () =>
+      new Set(
+        [...ownedAll(collectionSave)].flatMap((id) => {
+          const fx = ITEM_BY_ID.get(id)?.effect;
+          return fx?.kind === 'emote' ? [fx.emoji] : [];
+        }),
+      ),
+    [collectionSave],
+  );
   // 默认展开：电脑版在 1600 宽以上才展开（更窄时会挡住右侧座位）；其他设备保持原来的规则
   const [open, setOpen] = useState(typeof window !== 'undefined' && window.innerWidth > (side === 'left' ? 1400 : isPC() ? 1599 : 1280));
   const [text, setText] = useState('');
@@ -100,7 +114,7 @@ export function ChatPanel({ side = 'right' }: { side?: 'left' | 'right' }) {
         ))}
       </div>
       <div className="emotes">
-        {EMOTES.filter((e) => xmas || !CHRISTMAS_EMOTES.includes(e)).map((e) => (
+        {EMOTES.filter((e) => !CHRISTMAS_EMOTES.includes(e) || (xmas && ownedEmotes.has(e))).map((e) => (
           <button key={e} onClick={() => session.emote(e)} title="发送表情">
             {e}
           </button>

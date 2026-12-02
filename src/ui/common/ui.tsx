@@ -189,17 +189,19 @@ export function useBusy(resetKey?: unknown, timeoutMs = 6000) {
   return [busy, begin] as const;
 }
 
-export function Avatar({ animal, size, src }: { animal: AnimalConfig; size?: 'sm' | 'lg'; src?: string | null }) {
+/** frame：圣诞收藏的头像框（纯装扮） */
+export function Avatar({ animal, size, src, frame }: { animal: AnimalConfig; size?: 'sm' | 'lg'; src?: string | null; frame?: string | null }) {
   const [broken, setBroken] = useState(false);
   useEffect(() => setBroken(false), [src]);
+  const fr = frame ? ` avatar-frame frame-${frame}` : '';
   if (src && !broken)
     return (
-      <div className={`avatar avatar-img ${size ?? ''}`}>
+      <div className={`avatar avatar-img ${size ?? ''}${fr}`}>
         <img src={src} alt="" referrerPolicy="no-referrer" draggable={false} onError={() => setBroken(true)} />
       </div>
     );
   return (
-    <div className={`avatar ${size ?? ''}`} style={{ background: `radial-gradient(circle at 35% 30%, #ffffff55, ${furHex(animal)})` }}>
+    <div className={`avatar ${size ?? ''}${fr}`} style={{ background: `radial-gradient(circle at 35% 30%, #ffffff55, ${furHex(animal)})` }}>
       {SPECIES_MAP[animal.species].emoji}
     </div>
   );

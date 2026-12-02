@@ -138,10 +138,11 @@ export function RoomLobby() {
         <div style={{ flex: 1, overflowY: 'auto' }}>
           {room.members.map((m, i) => (
             <div className="member" key={m.id}>
-              <Avatar animal={m.profile.animal} src={m.profile.avatar} />
+              <Avatar animal={m.profile.animal} src={m.profile.avatar} frame={m.profile.flair?.frame} />
               <div className="info">
                 <div className="name">
                   {m.profile.name} {m.id === me && <span className="gold small">（你）</span>}
+                  {m.profile.flair?.title && <span className="flair-title">{m.profile.flair.title}</span>}
                 </div>
                 <div className="sub">
                   {!m.isAI && !m.connected && <span className="conn-lost">🟡 连接中断 · </span>}

@@ -1,0 +1,53 @@
+// 收集到新物品时的揭晓提示：屏幕上方一张小卡片（不挡游戏、不需要点、几秒后自己消失），
+// 稀有度越高光越多（普通轻微发光 → 传说完整的金光）。这是确定的进度，不是随机抽奖，也不做“开箱”式的演出。
+import { useEffect } from 'react';
+import { useCollection } from '../../store/collectionStore';
+import { CATEGORY_INFO, ITEM_BY_ID, RARITY_INFO } from '../../core/season/collection';
+import { useGame } from '../../store/gameStore';
+
+export const COLLECTION_TAB_KEY = 'apc-collection-tab';
+
+export function CollectionReveal() {
+  const id = useCollection((s) => s.reveal[0] ?? null);
+  const more = useCollection((s) => s.revealMore[0] ?? 0);
+  const item = id ? ITEM_BY_ID.get(id) : null;
+  useEffect(() => {
+    if (!id) return;
+    const ms = item?.rarity === 'LEGENDARY' ? 4200 : item?.rarity === 'EPIC' ? 3400 : 2600;
+    const t = window.setTimeout(() => useCollection.getState().shiftReveal(), ms);
+    return () => window.clearTimeout(t);
+  }, [id, item?.rarity]);
+  if (!item) return null;
+  const view = () => {
+    try {
+      sessionStorage.setItem(COLLECTION_TAB_KEY, 'xmas');
+      sessionStorage.setItem('apc-collection-selected', item.id);
+    } catch {
+      /* 忽略 */
+    }
+    useCollection.getState().shiftReveal();
+    // 牌局进行中不打断：只在不在牌桌时直接打开收藏
+    if (useGame.getState().screen !== 'game') useGame.getState().setScreen('collection');
+    else useGame.getState().toast(`「${item.name}」已收藏，离开牌桌后在「我的收藏」里查看`, 'unlock');
+  };
+  return (
+    <div className={`xc-reveal r-${item.rarity.toLowerCase()}`} role="status" aria-live="polite" key={item.id}>
+      <div className="xc-reveal-glow" aria-hidden />
+      <div className="xc-reveal-eyebrow">🎁 新的圣诞收藏{more > 0 ? ` · 还有 ${more} 件` : ''}</div>
+      <div className="xc-reveal-main">
+        <span className="xc-reveal-icon" aria-hidden>
+          {item.icon}
+        </span>
+        <div>
+          <b>{item.name}</b>
+          <small style={{ color: RARITY_INFO[item.rarity].color }}>
+            {'★'.repeat(RARITY_INFO[item.rarity].stars)} {RARITY_INFO[item.rarity].zh} · {CATEGORY_INFO[item.category].zh} · 已收集
+          </small>
+        </div>
+        <button type="button" onClick={view}>
+          查看
+        </button>
+      </div>
+    </div>
+  );
+}

@@ -1,6 +1,7 @@
 // 老虎机 3D 场景：复用俱乐部房间、灯光、动物、镜头、气泡与失败演出；机器本身、转轮、粒子是老虎机自己的。
 // 结果、余额、停止位置全部来自视图（服务器 / 本地控制器）；这里只负责画面。
 import { useEffect, useMemo, useRef } from 'react';
+import { useWinVfxColor } from '../season/tableCosmetics';
 import { useMachineLook } from '../../animation/slot/useMachineLook';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -147,6 +148,7 @@ export function SlotScene({ view }: { view: SlotView }) {
   const cameraMode = useGame((s) => s.cameraMode);
   const m = machineById(view.machineId);
   const look = useMachineLook(view.machineId);
+  const vfxColor = useWinVfxColor();
   const f = machineFrame(m);
   const layout = useMemo(() => slotLayout(view.viewerId), [view.viewerId]);
   const me = layout.get(view.viewerId)!;
@@ -198,7 +200,7 @@ export function SlotScene({ view }: { view: SlotView }) {
 
       <group position={[0, 0, MACHINE_Z]}>
         <AmbientParticles vfx={look.vfx} quality={quality} />
-        <WinShower vfx={look.vfx} quality={quality} />
+        <WinShower vfx={vfxColor ? { ...look.vfx, winColor: vfxColor } : look.vfx} quality={quality} />
       </group>
       <Bursts density={quality === 'low' ? 0.4 : quality === 'medium' ? 0.7 : 1} />
       {/* 失败演出（与所有模式共用）：输家头顶的冷光、冲击的烟雾与粒子、处决时的头部 */}

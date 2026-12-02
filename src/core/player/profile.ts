@@ -186,6 +186,8 @@ export interface PlayerProfile {
   level?: number;
   /** 登录玩家的公开头像（仅限 Google 公开头像地址，由服务器填写） */
   avatar?: string;
+  /** 收藏的称号与头像框（纯装扮；服务器只接受登记表里的值） */
+  flair?: { title?: string; frame?: 'snow' | 'tree' | 'royal' | 'dark' };
 }
 
 export const DEFAULT_ANIMAL: AnimalConfig = {

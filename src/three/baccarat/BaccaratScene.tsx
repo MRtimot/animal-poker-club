@@ -23,7 +23,9 @@ import { DefeatIsolationLight, useDefeatLook } from '../scenes/defeatStage';
 import { DefeatFX, DefeatWarmup } from '../effects/DefeatFX';
 import { ShoeAndDiscard } from '../blackjack/Markings';
 import { BubbleAnchor } from '../blackjack/SeatPlates';
-import { CARD_SKINS, CHRISTMAS_TABLE, CardSkinContext, ChipSkinContext, TABLE_THEMES } from '../skins';
+import { CARD_SKINS, CHRISTMAS_TABLE, CardSkinContext, ChipSkinContext, TABLE_THEMES, isCardSkin, isChipSkin, isTableTheme } from '../skins';
+import { useCollection, equipped } from '../../store/collectionStore';
+import { ITEM_BY_ID } from '../../core/season/collection';
 import { useSeason } from '../../store/seasonStore';
 import { BaccaratMarkings } from './Markings';
 import { BacSeatPlate } from './SeatPlates';
@@ -74,9 +76,15 @@ export function BaccaratScene({ view }: { view: BaccaratView }) {
   // 圣诞季：外观还是默认值时换上圣诞外观；玩家自己选过的外观保持不变
   const xmas = useSeason((st) => st.active === 'christmas');
   const untouched = chosenTable === 'royal' && chosenCards === 'premium' && chosenChips === 'classic';
-  const themeId = xmas && untouched ? CHRISTMAS_TABLE.table : chosenTable;
-  const cardSkin = xmas && untouched ? CHRISTMAS_TABLE.card : chosenCards;
-  const chipSkin = xmas && untouched ? CHRISTMAS_TABLE.chip : chosenChips;
+  // 收藏里装备的外观优先；否则圣诞季且百家乐外观还是默认值时用经典圣诞；其余用玩家在百家乐里选的
+  const eq = equipped(useCollection((st) => st.save));
+  const own = (id: string | null) => (id ? ITEM_BY_ID.get(id)?.effect : undefined);
+  const et = own(eq.table);
+  const ec = own(eq.cardBack);
+  const ech = own(eq.chip);
+  const themeId = et?.kind === 'table' && isTableTheme(et.theme) ? et.theme : xmas && untouched ? CHRISTMAS_TABLE.table : chosenTable;
+  const cardSkin = ec?.kind === 'cardBack' && isCardSkin(ec.skin) ? ec.skin : xmas && untouched ? CHRISTMAS_TABLE.card : chosenCards;
+  const chipSkin = ech?.kind === 'chip' && isChipSkin(ech.skin) ? ech.skin : xmas && untouched ? CHRISTMAS_TABLE.chip : chosenChips;
   const theme = TABLE_THEMES[themeId];
   const cameraMode = useGame((s) => s.cameraMode);
   const paid = useBacCine((s) => s.paidRound === view.roundId);

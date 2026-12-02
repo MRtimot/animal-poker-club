@@ -6,6 +6,7 @@
 // - 每台服务器收到事件后，只把更新发给“连在自己身上”的玩家
 // - 牌局计时（发牌、AI 思考、行动超时）由有玩家在线的服务器到点推进，任何一台都可以接手
 import { GameController } from '../src/core/game/controller';
+import { cleanFlair } from '../src/core/season/collection';
 import type { SeatConfig, TableView } from '../src/core/game/view';
 import type { ControllerState } from '../src/core/game/controller';
 import { BlackjackController, type BlackjackState } from '../src/core/blackjack/controller';
@@ -1011,7 +1012,9 @@ export class RoomServer {
   private profileFor(userId: string | null, p: any, seed?: string): PlayerProfile {
     if (userId && this.accounts) {
       try {
-        return this.accounts.publicProfile(userId);
+        // 账号资料来自数据库；收藏的称号 / 头像框是纯装扮，按登记表白名单接受
+        const flair = cleanFlair(p?.flair);
+        return { ...this.accounts.publicProfile(userId), ...(flair ? { flair } : {}) };
       } catch {
         /* 回落到客户端资料（仅用于显示，不影响结算） */
       }
@@ -1025,10 +1028,12 @@ export class RoomServer {
   }
 
   private cleanProfile(p: any): PlayerProfile {
+    const flair = cleanFlair(p?.flair);
     return {
       name: sanitizeName(p?.name),
       animal: sanitizeAnimal(p?.animal),
       level: typeof p?.level === 'number' ? Math.max(1, Math.min(999, Math.floor(p.level))) : 1,
+      ...(flair ? { flair } : {}),
     };
   }
 

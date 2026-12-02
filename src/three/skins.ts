@@ -33,7 +33,7 @@ export const TABLE_THEMES: Record<TableThemeId, TableTheme> = {
   xmasDark: { name: '🌙 黑暗圣诞', felt: '#241016', rail: '#0e0608', accent: '#d8dcff', light: '#ffc8c8' },
 };
 
-export type CardSkinId = 'classic' | 'premium' | 'dark' | 'gold' | 'animal' | 'minimal' | 'xmas' | 'xmasTree';
+export type CardSkinId = 'classic' | 'premium' | 'dark' | 'gold' | 'animal' | 'minimal' | 'xmas' | 'xmasTree' | 'xmasGold' | 'xmasNight' | 'xmasDark';
 export interface CardSkin {
   name: string;
   /** 牌面纸色、边框、黑色花色、红色花色 */
@@ -57,9 +57,12 @@ export const CARD_SKINS: Record<CardSkinId, CardSkin> = {
   // 圣诞牌背：牌面与经典牌完全相同（点数、花色一样清楚），只有背面换成节日图案
   xmas: { name: '❄ 雪花', paper: '#fbf8f0', frame: 'rgba(184,144,47,0.55)', black: '#121216', red: '#c0152f', back: '#5c1420', pattern: 'snowflakes', mark: '❄' },
   xmasTree: { name: '🎄 圣诞树', paper: '#fbf8f0', frame: 'rgba(184,144,47,0.55)', black: '#121216', red: '#c0152f', back: '#173a2a', pattern: 'snowflakes', mark: '🎄' },
+  xmasGold: { name: '🔶 金色挂球', paper: '#fbf8f0', frame: 'rgba(184,144,47,0.55)', black: '#121216', red: '#c0152f', back: '#3a2a0e', pattern: 'sunburst', mark: '◆' },
+  xmasNight: { name: '🌌 冬夜', paper: '#fbf8f0', frame: 'rgba(184,144,47,0.55)', black: '#121216', red: '#c0152f', back: '#13203c', pattern: 'snowflakes', mark: '❄' },
+  xmasDark: { name: '🌙 黑暗圣诞', paper: '#fbf8f0', frame: 'rgba(184,144,47,0.55)', black: '#121216', red: '#c0152f', back: '#0c0b10', pattern: 'lines', mark: '☾' },
 };
 
-export type ChipSkinId = 'classic' | 'gold' | 'black' | 'royal' | 'animal' | 'xmas';
+export type ChipSkinId = 'classic' | 'gold' | 'black' | 'royal' | 'animal' | 'xmas' | 'xmasGold' | 'xmasMidnight' | 'xmasDark';
 export interface ChipSkin {
   name: string;
   /** 按面额换色（classic 返回原色） */
@@ -74,6 +77,9 @@ export const CHIP_SKINS: Record<ChipSkinId, ChipSkin> = {
   animal: { name: '动物', colors: { 1: '#fff3e0', 5: '#ff9e80', 25: '#8bd3a8', 100: '#5a4636', 500: '#b39ddb', 1000: '#ffd54f', 5000: '#f48fb1', 25000: '#81d4fa', 100000: '#a1887f' } },
   // 圣诞红、常青绿、金、雪白（只是颜色：仍然是没有现实价值的虚拟筹码）
   xmas: { name: '🎄 圣诞', colors: { 1: '#f4f1ea', 5: '#b3202e', 25: '#1f5a32', 100: '#c9a23e', 500: '#5c1420', 1000: '#e9cf86', 5000: '#173a2a', 25000: '#9e1424', 100000: '#0e1630' } },
+  xmasGold: { name: '🟡 金色圣诞', colors: { 1: '#fff2cc', 5: '#e9cf86', 25: '#d9b45a', 100: '#c9a23e', 500: '#b08a2e', 1000: '#f4dc98', 5000: '#8a6a1e', 25000: '#6e5212', 100000: '#4e3a0c' } },
+  xmasMidnight: { name: '🔵 午夜雪', colors: { 1: '#f4f6ff', 5: '#9fb4e8', 25: '#5a74b8', 100: '#1d2a4a', 500: '#2a3a6a', 1000: '#e8eef8', 5000: '#0e1630', 25000: '#3a4a7a', 100000: '#0a0f22' } },
+  xmasDark: { name: '⚫ 暗月', colors: { 1: '#d8dce8', 5: '#8a0f18', 25: '#3a3a44', 100: '#141018', 500: '#5a0a12', 1000: '#c8ccd6', 5000: '#0c0b10', 25000: '#2a0508', 100000: '#050407' } },
 };
 
 /** 圣诞季时德州 / 21 点（以及外观还是默认值的百家乐）自动使用的节日外观 */

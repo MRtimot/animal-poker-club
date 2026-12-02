@@ -247,7 +247,21 @@ export function clearGuestSave() {
   safeStorage()?.removeItem(GUEST_KEY);
 }
 
+/** 收藏装备的称号 / 头像框（由收藏系统注册；避免存档模块之间互相引用） */
+let flairSource: () => PlayerProfile['flair'] | undefined = () => undefined;
+export function setFlairSource(fn: () => PlayerProfile['flair'] | undefined) {
+  flairSource = fn;
+}
+const myFlair = () => {
+  try {
+    return flairSource();
+  } catch {
+    return undefined;
+  }
+};
+
 export function currentProfile(): PlayerProfile {
   const s = useProfile.getState();
-  return { name: sanitizeName(s.name), animal: s.animal, level: levelFromXp(s.xp) };
+  const flair = myFlair();
+  return { name: sanitizeName(s.name), animal: s.animal, level: levelFromXp(s.xp), ...(flair ? { flair } : {}) };
 }

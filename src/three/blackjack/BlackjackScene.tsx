@@ -1,8 +1,8 @@
 // 21 点 3D 牌桌：复用俱乐部房间、牌桌、灯光、镜头、卡牌、筹码、动物与粒子；只有桌面标线、牌靴和座位布局不同。
 // 牌、下注、结果全部来自视图（服务器 / 本地控制器）；这里只负责画面。
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useSeason } from '../../store/seasonStore';
-import { CHRISTMAS_TABLE, CardSkinContext, ChipSkinContext, TABLE_THEMES } from '../skins';
+import { CardSkinContext, ChipSkinContext, TABLE_THEMES } from '../skins';
+import { useTableCosmetics } from '../season/tableCosmetics';
 import { DEALER_ID, type BjSeatView, type BlackjackView } from '../../core/blackjack/types';
 import type { BjCard } from '../../core/blackjack/shoe';
 import { useBjCine } from '../../animation/blackjack/cineStore';
@@ -89,7 +89,7 @@ interface Retired {
 }
 
 export function BlackjackScene({ view }: { view: BlackjackView }) {
-  const xmas = useSeason((st) => st.active === 'christmas');
+  const cos = useTableCosmetics();
   const quality = useSettings((s) => s.quality);
   const cameraMode = useGame((s) => s.cameraMode);
   const paidRound = useBjCine((s) => s.paidRound);
@@ -147,13 +147,13 @@ export function BlackjackScene({ view }: { view: BlackjackView }) {
   const current = view.currentPlayerId ? layout.get(view.currentPlayerId) : undefined;
   const used = view.shoe.size ? 1 - view.shoe.remaining / view.shoe.size : 0;
 
-  // 圣诞季：经典圣诞牌桌、雪花牌背、圣诞筹码（纯外观；牌的身份、规则与结果不变）
+  // 收藏装备的牌桌 / 牌背 / 筹码（没装备时圣诞季用经典圣诞；纯外观，牌的身份、规则与结果不变）
   return (
-    <CardSkinContext.Provider value={xmas ? CHRISTMAS_TABLE.card : 'classic'}>
-      <ChipSkinContext.Provider value={xmas ? CHRISTMAS_TABLE.chip : 'classic'}>
+    <CardSkinContext.Provider value={cos.card ?? 'classic'}>
+      <ChipSkinContext.Provider value={cos.chip ?? 'classic'}>
           <SceneLights quality={quality} />
           <ClubEnvironment quality={quality} />
-          <PokerTableMesh {...(xmas ? { felt: TABLE_THEMES[CHRISTMAS_TABLE.table].felt, rail: TABLE_THEMES[CHRISTMAS_TABLE.table].rail } : {})} />
+          <PokerTableMesh {...(cos.table ? { felt: TABLE_THEMES[cos.table].felt, rail: TABLE_THEMES[cos.table].rail } : {})} />
           <BlackjackMarkings rules={view.rules} layout={layout} seats={view.players.map((p) => p.id)} />
           <ShoeAndDiscard used={used} />
           <TurnGlow layout={current} mine={view.currentPlayerId === view.viewerId} />

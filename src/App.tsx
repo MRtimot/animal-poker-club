@@ -1,5 +1,7 @@
 import { Component, Fragment, ReactNode, Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType, type ErrorInfo, type LazyExoticComponent } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
+import { CollectionReveal } from './ui/collection/CollectionReveal';
+import { useCollectionTracker } from './animation/season/useCollectionTracker';
 import { SnowDebug, SnowLayer } from './season/snow/SnowLayer';
 import { SeasonIntroLayer } from './ui/season/SeasonUI';
 import { SeasonSnow } from './ui/season/SeasonSnow';
@@ -399,6 +401,8 @@ function Directors() {
   useSlotDirector(activeSlot);
   // 节日季：在现有演出上加一层节日的声音与灯光（不改变任何结果）
   useSeasonDirector();
+  // 圣诞收藏：统计变化时检查解锁（确定的进度，不是随机掉落）
+  useCollectionTracker();
   useChatReactions(active, activeBj, activeBac);
   useProgressTracker(view, mode);
   useBlackjackProgress(bj, mode);
@@ -588,6 +592,7 @@ function AppContent() {
       {/* 游戏说明：加载页退场后、第一次在首页 / 模式选择时出现一次 */}
       <GameNoticeLayer />
       <SeasonIntroLayer />
+      <CollectionReveal />
       <SeasonSnow />
       <SnowLayer />
       <SnowDebug />

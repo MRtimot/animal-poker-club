@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { useSeason } from '../../store/seasonStore';
-import { CHRISTMAS_TABLE, CardSkinContext, ChipSkinContext, TABLE_THEMES } from '../skins';
+import { CardSkinContext, ChipSkinContext, TABLE_THEMES } from '../skins';
+import { useTableCosmetics } from '../season/tableCosmetics';
 import * as THREE from 'three';
 import type { SeatView, TableView } from '../../core/game/view';
 import type { Card } from '../../core/cards/card';
@@ -251,7 +251,7 @@ function WinnerLight({ layout }: { layout: Map<string, SeatLayout> }) {
 }
 
 export function GameScene({ view }: { view: TableView }) {
-  const xmas = useSeason((st) => st.active === 'christmas');
+  const cos = useTableCosmetics();
   const quality = useSettings((s) => s.quality);
   const cameraMode = useGame((s) => s.cameraMode);
   const ids = view.players.map((p) => p.id).join(',');
@@ -327,13 +327,13 @@ export function GameScene({ view }: { view: TableView }) {
   }, [view]);
   const dealDelay = retiring.hand === view.handNumber && retiring.cards.length ? 260 + retiring.cards.length * STAGGER.retireCard : 0;
 
-  // 圣诞季：经典圣诞牌桌、雪花牌背、圣诞筹码（纯外观；牌的身份、规则与结果不变）
+  // 收藏装备的牌桌 / 牌背 / 筹码（没装备时圣诞季用经典圣诞；纯外观，牌的身份、规则与结果不变）
   return (
-    <CardSkinContext.Provider value={xmas ? CHRISTMAS_TABLE.card : 'classic'}>
-      <ChipSkinContext.Provider value={xmas ? CHRISTMAS_TABLE.chip : 'classic'}>
+    <CardSkinContext.Provider value={cos.card ?? 'classic'}>
+      <ChipSkinContext.Provider value={cos.chip ?? 'classic'}>
           <SceneLights quality={quality} />
           <ClubEnvironment quality={quality} />
-          <PokerTableMesh {...(xmas ? { felt: TABLE_THEMES[CHRISTMAS_TABLE.table].felt, rail: TABLE_THEMES[CHRISTMAS_TABLE.table].rail } : {})} />
+          <PokerTableMesh {...(cos.table ? { felt: TABLE_THEMES[cos.table].felt, rail: TABLE_THEMES[cos.table].rail } : {})} />
           <TableMarkings />
           <TurnGlow layout={view.currentPlayerId ? layout.get(view.currentPlayerId) : undefined} mine={view.currentPlayerId === view.viewerId} />
           <Deck />

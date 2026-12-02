@@ -1,5 +1,9 @@
 import { useState } from 'react';
 import { useGame } from '../../store/gameStore';
+import { useSeason } from '../../store/seasonStore';
+import { useCollection, ownedAll, TOTAL_ITEMS } from '../../store/collectionStore';
+import { COLLECTION_TAB_KEY } from './CollectionReveal';
+import { ChristmasCollection } from './ChristmasCollection';
 import { useProfile } from '../../store/profileStore';
 import { RARITY_COLOR, RARITY_NAME, SPECIES, SPECIES_MAP } from '../../core/player/profile';
 import { ACHIEVEMENTS, isSpeciesUnlocked, levelFromXp, unlockText } from '../../progress/progression';
@@ -10,14 +14,33 @@ import { BlackjackStatsGrid } from '../blackjack/BlackjackStats';
 import { BaccaratStatsGrid } from '../baccarat/BaccaratStats';
 import { SlotStatsGrid } from '../slot/SlotStats';
 
-type Tab = 'dex' | 'chars' | 'ach' | 'stats';
+type Tab = 'xmas' | 'dex' | 'chars' | 'ach' | 'stats';
+const TABS: Tab[] = ['xmas', 'dex', 'chars', 'ach', 'stats'];
 
 export function CollectionScreen() {
   const setScreen = useGame((s) => s.setScreen);
   const toast = useGame((s) => s.toast);
   const p = useProfile();
   const level = levelFromXp(p.xp);
-  const [tab, setTab] = useState<Tab>('dex');
+  // 刷新后回到同一个标签（圣诞收藏有记录时默认打开它）
+  const xcCount = useCollection((s) => ownedAll(s.save).size);
+  const [tab, setTabState] = useState<Tab>(() => {
+    try {
+      const t = sessionStorage.getItem(COLLECTION_TAB_KEY) as Tab | null;
+      if (t && TABS.includes(t)) return t;
+    } catch {
+      /* 忽略 */
+    }
+    return useSeason.getState().active === 'christmas' ? 'xmas' : 'dex';
+  });
+  const setTab = (t: Tab) => {
+    setTabState(t);
+    try {
+      sessionStorage.setItem(COLLECTION_TAB_KEY, t);
+    } catch {
+      /* 忽略 */
+    }
+  };
   const unlocked = SPECIES.filter((s) => isSpeciesUnlocked(s.id, level, p.achievements)).length;
 
   return (
@@ -33,6 +56,7 @@ export function CollectionScreen() {
           </div>
           <Seg
             options={[
+              { value: 'xmas', label: `🎄 圣诞收藏 ${xcCount}/${TOTAL_ITEMS}` },
               { value: 'dex', label: `动物图鉴 ${unlocked}/${SPECIES.length}` },
               { value: 'chars', label: `我的角色 ${p.characters.length}` },
               { value: 'ach', label: `成就 ${Object.keys(p.achievements).length}/${ACHIEVEMENTS.length}` },
@@ -43,6 +67,7 @@ export function CollectionScreen() {
           />
         </div>
         <div style={{ padding: 18, overflowY: 'auto', flex: 1 }}>
+          {tab === 'xmas' && <ChristmasCollection />}
           {tab === 'dex' && (
             <>
               {(['common', 'rare', 'epic', 'legendary'] as const).map((r) => (

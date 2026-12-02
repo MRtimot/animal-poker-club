@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { useGame } from '../../store/gameStore';
+import { useMyFlair } from '../season/collectionFlair';
 import { SeasonBadge } from '../season/SeasonUI';
 import { useProfile } from '../../store/profileStore';
 import { AIDifficulty, AIPersonality, DIFFICULTY_NAME, PERSONALITIES } from '../../core/ai/ai';
@@ -56,6 +57,7 @@ function ModeSelect() {
 
 /** 扑克大厅：与 AI 对战 / 在线房间 / 个人数据 */
 export function HubScreen() {
+  const flair = useMyFlair();
   const setScreen = useGame((s) => s.setScreen);
   const set = useGame((s) => s.set);
   const toast = useGame((s) => s.toast);
@@ -121,9 +123,10 @@ export function HubScreen() {
       <BackButton onClick={() => setScreen('home')} label="首页" />
       <div className="panel side-panel">
         <div className="panel-head">
-          <Avatar animal={animal} />
+          <Avatar animal={animal} frame={flair?.frame} />
           <div className="grow">
             <h2>扑克大厅</h2>
+            {flair?.title && <span className="flair-title">{flair.title}</span>}
             <div className="small muted">
               {name} · {SPECIES_MAP[animal.species].name}
             </div>
