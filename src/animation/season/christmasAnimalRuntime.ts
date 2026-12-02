@@ -49,8 +49,13 @@ class ChristmasAnimalRuntime {
   }
 
   unregister(rig: ChristmasAnimalRig) {
-    if (this.rigs.get(rig.id) === rig) this.rigs.delete(rig.id);
+    if (this.rigs.get(rig.id) !== rig) return;
+    this.rigs.delete(rig.id);
     this.bells.forget(rig.id);
+    // 同一个座位的模型重新挂载（例如出局时先卸载、失败演出需要时再挂回来）：还没结束的标记交给下一次登记，
+    // 否则失败演出期间新的模型会丢掉“失败”状态
+    const m = rig.mark;
+    if (m && m.until > performance.now() / 1000) this.pending.set(rig.id, { state: m.state, at: m.start, seconds: m.until - m.start });
   }
 
   /** 前 maxDetailed 只动物做完整动画（登记顺序；玩家自己、庄家、老虎机的动物通常先挂载） */
@@ -80,7 +85,7 @@ class ChristmasAnimalRuntime {
   /** 失败演出结束 / 离开牌桌：清掉所有临时状态，回到待机 */
   clearMarks(state?: XmasMark['state']) {
     for (const r of this.rigs.values()) if (r.mark && (!state || r.mark.state === state)) r.mark = null;
-    this.pending.clear();
+    for (const [k, p] of this.pending) if (!state || p.state === state) this.pending.delete(k);
   }
 
   /**

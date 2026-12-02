@@ -422,6 +422,29 @@ describe('圣诞动物动画', () => {
     expect(christmasAnimals.playIfFree(null, 'giftReact')).toBe(false);
   });
 
+  it('XAN-16 同一个座位的模型重新挂载（出局时先卸载、失败演出时再挂回来）：失败标记不会丢；清除失败标记不影响别的暂存标记', () => {
+    const a = christmasAnimals.register('remount-me', 1);
+    christmasAnimals.mark('remount-me', 'CHRISTMAS_DEFEAT', 40);
+    christmasAnimals.unregister(a);
+    const b = christmasAnimals.register('remount-me', 1);
+    expect(b).not.toBe(a);
+    expect(b.mark?.state).toBe('CHRISTMAS_DEFEAT');
+    // 演出结束：清掉失败标记（已登记的与暂存的都清）
+    christmasAnimals.unregister(b);
+    christmasAnimals.mark('late-bigwin', 'CHRISTMAS_BIG_WIN', 5);
+    christmasAnimals.clearMarks('CHRISTMAS_DEFEAT');
+    expect(christmasAnimals.register('remount-me', 1).mark).toBeNull();
+    const late = christmasAnimals.register('late-bigwin', 1);
+    expect(late.mark?.state).toBe('CHRISTMAS_BIG_WIN');
+    christmasAnimals.unregister(late);
+    christmasAnimals.unregister(christmasAnimals.rigs.get('remount-me')!);
+    christmasAnimals.clearMarks();
+    // 没有标记的模型卸载不会留下任何暂存
+    christmasAnimals.unregister(christmasAnimals.register('plain', 1));
+    expect(christmasAnimals.register('plain', 1).mark).toBeNull();
+    christmasAnimals.unregister(christmasAnimals.rigs.get('plain')!);
+  });
+
   it('XAN-15 与牌局完全分开：圣诞动物动画不引用任何牌局引擎、随机数、牌组、派彩或服务器代码', () => {
     const files = ['src/animation/season/christmasAnimals.ts', 'src/animation/season/christmasAnimalRuntime.ts', 'src/core/season/christmasEmotes.ts', 'src/three/season/christmasTargets.ts'];
     for (const f of files) {
