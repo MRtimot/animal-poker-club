@@ -6,6 +6,7 @@ import { useSettings } from '../../store/settingsStore';
 import { useGame } from '../../store/gameStore';
 import { useGameNotice } from '../../privacy/gameNotice';
 import { snowSystem, useSnowStatus } from './snowSystem';
+import { sound } from '../../audio/sound';
 import { MACHINE_SNOW, SNOW_PROFILES } from './snowProfiles';
 import type { SnowProfile } from './snowSim';
 import { ENV_PROFILES, environment, type EnvToggles } from '../environment/environment';
@@ -111,6 +112,67 @@ export function SnowDebug() {
             }}
           >
             Big win
+          </button>
+          <AudioDebug />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** 🎧 Christmas Audio Debug：声音的状态（任何时候可看）与测试按钮（仅开发模式） */
+function AudioDebug() {
+  const a = sound.christmasStats();
+  const st = useSettings.getState();
+  const n = (x: number | undefined) => (typeof x === 'number' ? x.toFixed(2) : '—');
+  const dev = import.meta.env.DEV;
+  return (
+    <div style={{ marginTop: 8, borderTop: '1px solid rgba(255,255,255,0.12)', paddingTop: 6 }}>
+      <div>
+        🎧 Christmas Audio: {a.enabled ? 'ON' : 'OFF'} · AudioContext {a.ctx} · music {a.musicName ?? '默认音乐'} ({a.music ?? '—'} → {a.target ?? '—'}) · motif {a.motif}
+      </div>
+      <div>
+        Volumes: music {st.musicVolume.toFixed(2)} · ambience {st.ambientVolume.toFixed(2)} · sfx {st.sfxVolume.toFixed(2)} · voice {st.voiceVolume.toFixed(2)} · cinematic {st.cineVolume.toFixed(2)} · ui {st.uiVolume.toFixed(2)}
+      </div>
+      <div>
+        Ambience beds {a.beds ? 'ON' : 'OFF'} · wind {n(a.env?.wind)} · snow {n(a.env?.snow)} · fire {n(a.env?.fire)} · night {n(a.env?.night)}
+      </div>
+      <div>
+        Active sources {a.activeSources} · active bells {a.activeBells} (played {a.bells.played}, blocked {a.bells.blocked}) · ducking music×{a.mix.music.toFixed(2)} ambience×{a.mix.ambient.toFixed(2)}
+      </div>
+      {dev && (
+        <div>
+          {(['soft', 'bright', 'distant', 'magical', 'cinematic'] as const).map((k) => (
+            <button key={k} type="button" onClick={() => sound.bell(k)}>
+              Bell {k}
+            </button>
+          ))}
+          {(['wind', 'snow', 'fire', 'night'] as const).map((k) => (
+            <button key={k} type="button" onClick={() => (sound.bedToggles[k] = !sound.bedToggles[k])}>
+              {k} {sound.bedToggles[k] ? 'ON' : 'OFF'}
+            </button>
+          ))}
+          <button type="button" onClick={() => sound.rarityReveal('LEGENDARY')}>
+            Legendary reveal
+          </button>
+          <button type="button" onClick={() => environment.triggerVictory(1)}>
+            Victory
+          </button>
+          <button type="button" onClick={() => sound.play('xmasToll')}>
+            Defeat toll
+          </button>
+          <button type="button" onClick={() => (sound.debugMuteChristmas = !sound.debugMuteChristmas)}>
+            {sound.debugMuteChristmas ? 'Resume' : 'Stop all'} Christmas audio
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              sound.debugMuteChristmas = false;
+              sound.bedToggles = { wind: true, snow: true, fire: true, night: true };
+              sound.resetMix(0.3);
+            }}
+          >
+            Reset audio
           </button>
         </div>
       )}

@@ -21,7 +21,7 @@ const IS_IOS = typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/i.test(nav
 export function QuickSettings() {
   const s = useSettings();
   const seasonActive = useSeason((x) => x.active);
-  const slider = (label: string, key: 'musicVolume' | 'sfxVolume' | 'ambientVolume') => (
+  const slider = (label: string, key: 'musicVolume' | 'sfxVolume' | 'ambientVolume' | 'cineVolume' | 'uiVolume') => (
     <div className="field">
       <label>
         {label}：{Math.round(s[key] * 100)}%
@@ -98,6 +98,12 @@ export function QuickSettings() {
       {slider('🎵 背景音乐', 'musicVolume')}
       {slider('🔊 音效', 'sfxVolume')}
       {slider('🌃 环境声音', 'ambientVolume')}
+      {slider('🎬 演出', 'cineVolume')}
+      {slider('🖱️ 界面', 'uiVolume')}
+      <label className="toggle">
+        <span>🎄 圣诞声音（圣诞音乐、风雪与壁炉、铃声）</span>
+        <input type="checkbox" checked={s.christmasAudio} onChange={(e) => s.set({ christmasAudio: e.target.checked })} />
+      </label>
       <VoiceSettings />
       <label className="toggle">
         <span>🎥 自动镜头（下注、全押、摊牌、获胜时自动移动）</span>

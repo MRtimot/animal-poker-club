@@ -9,6 +9,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { GEO } from '../animals/materials';
 import { environment, envQuality, selectProfile, LIGHT_BUDGET, type EnvInput, type EnvQuality } from '../../season/environment/environment';
+import { environmentAudio, musicFor } from '../../audio/christmasAudio';
 import { useSeason } from '../../store/seasonStore';
 import { useSettings, type Quality } from '../../store/settingsStore';
 import { useGame } from '../../store/gameStore';
@@ -66,7 +67,10 @@ export function EnvironmentDriver() {
     // 雪：环境只给强度与风（雪系统自己负责粒子、物理与画质）；平时强度 0.6 = 原来的量
     snowSystem.setEnvironment(e.snow / 0.6, e.wind);
     // 声音：风声跟着雪与风，壁炉的噼啪声跟着火（同一个声音引擎）
-    sound.setEnvironment(input.season ? { wind: e.wind * e.snow, fire: e.fireplace } : null);
+    // 声音：EnvironmentAudioProfile（风 / 雪 / 壁炉 / 夜 / 远处的铃声）+ 现在应该放哪一套圣诞音乐；
+    // 画面上的阵风（雪系统）同时让风声变大，声音与画面同步
+    const gust = snowSystem.sim?.gusting ? 1 : 0;
+    sound.setEnvironment(input.season ? { ...environmentAudio(e, environment.state, gust), music: musicFor(environment.profile, environment.state) } : null);
     // 雾：调整场景原有的雾（离得更近、偏冷），环境的雾回到 0 时恢复原样
     const f = scene.fog;
     if (f instanceof THREE.Fog) {

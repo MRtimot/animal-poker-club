@@ -1,6 +1,7 @@
 // 收集到新物品时的揭晓提示：屏幕上方一张小卡片（不挡游戏、不需要点、几秒后自己消失），
 // 稀有度越高光越多（普通轻微发光 → 传说完整的金光）。这是确定的进度，不是随机抽奖，也不做“开箱”式的演出。
 import { useEffect } from 'react';
+import { sound } from '../../audio/sound';
 import { useCollection } from '../../store/collectionStore';
 import { CATEGORY_INFO, ITEM_BY_ID, RARITY_INFO } from '../../core/season/collection';
 import { useGame } from '../../store/gameStore';
@@ -13,6 +14,8 @@ export function CollectionReveal() {
   const item = id ? ITEM_BY_ID.get(id) : null;
   useEffect(() => {
     if (!id) return;
+    // 揭晓的声音：按稀有度（普通一声叮 → 传说：铃声 + 低沉的一下 + 温暖的长音）；不是开箱式的赌博音效
+    if (item) sound.rarityReveal(item.rarity);
     const ms = item?.rarity === 'LEGENDARY' ? 4200 : item?.rarity === 'EPIC' ? 3400 : 2600;
     const t = window.setTimeout(() => useCollection.getState().shiftReveal(), ms);
     return () => window.clearTimeout(t);

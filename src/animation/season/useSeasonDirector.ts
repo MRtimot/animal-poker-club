@@ -34,8 +34,10 @@ export function useSeasonDirector() {
       }
     });
     const offDefeat = useDefeat.subscribe((d, prev) => {
-      if (!xmas() || d.phase === prev.phase || d.phase !== 'defeated' || d.skipped) return;
-      sound.play('xmasToll', 0.1);
+      if (!xmas() || d.phase === prev.phase || d.skipped) return;
+      // 失败的结果确认时：一声低沉的铃（之后交给原有的失败演出：沉默、冲击、风、雪）；“DEFEATED”时远处的钟
+      if (d.phase === 'result') sound.bell('cinematic', 0.05);
+      if (d.phase === 'defeated') sound.play('xmasToll', 0.1);
     });
     return () => {
       offSlot();

@@ -34,7 +34,7 @@ export const CHRISTMAS_LINES: Record<SpeechStyle, Table> = {
     bacd_greet: [C('……雪夜的牌靴。请下注。', 'neutral')],
   },
   regal: {
-    greet: [C('圣诞快乐。', 'confident', {}, '', LION), C('圣诞夜！今晚这张桌子归我！', 'excited', { s: '圣诞夜！他妈的，今晚归我！' }, '', TIGER), C('……凡人的节日。也好。', 'neutral', {}, '', DRAGON)],
+    greet: [C('圣诞快乐。开始吧。', 'confident', {}, '', LION), C('冲啊！圣诞时间！', 'excited', { s: '冲啊！他妈的圣诞时间！', e: "LET'S GO！圣诞时间！" }, '', TIGER), C('圣诞快乐。', 'confident', {}, '', LION), C('圣诞夜！今晚这张桌子归我！', 'excited', { s: '圣诞夜！他妈的，今晚归我！' }, '', TIGER), C('……凡人的节日。也好。', 'neutral', {}, '', DRAGON)],
     win: [C('这份圣诞礼物，我收下了。', 'triumphant', {}, 't', LION), C('圣诞快乐！拿来！', 'triumphant', { d: '圣诞快乐！卧槽，拿来！', s: '圣诞快乐！他妈的拿来！' }, '', TIGER)],
     win_big: [C('……圣诞快乐。对我来说。', 'triumphant', { s: '……Fuck yeah。圣诞快乐。' }, '', LION), C('冲啊！圣诞夜！', 'triumphant', { d: '卧槽！圣诞夜！', s: '我操！圣诞夜！', e: "LET'S FUCKING GO！圣诞夜！" }, '', TIGER)],
     lose: [C('……连圣诞老人都不站我这边。', 'frustrated', { d: '……妈的，连圣诞老人都不站我这边。', s: '……操。圣诞老人也不站我这边。' }, '', LION), C('这就是圣诞奇迹？！', 'furious', { m: '这就是见鬼的圣诞奇迹？！', d: '妈的，这就是圣诞奇迹？！', s: '操！这就是圣诞奇迹？！' }, '', TIGER)],
@@ -54,7 +54,7 @@ export const CHRISTMAS_LINES: Record<SpeechStyle, Table> = {
     win: [C('呵，圣诞好运，被我拿走了～', 'amused', {}, 't')],
     win_big: [C('哦……太好了。', 'triumphant', { d: '哦……卧槽，太好了。', s: '哦……他妈的太好了。', e: 'Oh... fuck yes。' })],
     lose: [C('吼吼……唉。', 'frustrated', { d: '吼吼……妈的。', s: 'Ho ho……操。' })],
-    react_taunt: [C('圣诞老人可不会帮你作弊哦～', 'amused', {}, 't')],
+    react_taunt: [C('圣诞老人可不会帮你作弊哦～', 'amused', {}, 't'), C('呵……圣诞好运可不站在你那边。', 'sarcastic', {}, 't', FOX)],
   },
   friendly: {
     greet: [C('圣诞快乐！大家玩得开心！', 'happy'), C('下雪啦！圣诞快乐！', 'excited')],
@@ -67,7 +67,7 @@ export const CHRISTMAS_LINES: Record<SpeechStyle, Table> = {
     lose: [C('圣、圣诞节也不放过我……', 'afraid', { d: '圣、圣诞节也不放过我——卧槽……', s: '操……圣诞节也不放过我……' })],
   },
   heavy: {
-    greet: [C('圣诞快乐……我还没睡醒。', 'neutral', {}, '', PANDA), C('嗯……圣诞快乐。', 'happy')],
+    greet: [C('圣诞快乐……我还没睡醒。', 'neutral', {}, '', PANDA), C('兄弟，圣诞节，放轻松。', 'happy', {}, '', PANDA), C('嗯……圣诞快乐。', 'happy')],
     win: [C('嘿嘿……圣诞礼物。', 'happy')],
     lose: [C('……圣诞节也这样吗。唉。', 'defeated', { m: '……见鬼，圣诞节也这样。', d: '……妈的，圣诞节也这样。', s: '……Ah... shit。圣诞节也这样。' }, '', PANDA)],
     react_taunt: [C('……圣诞节，别吵。', 'annoyed', { s: '……圣诞节，他妈的别吵。' }, 't', PANDA)],

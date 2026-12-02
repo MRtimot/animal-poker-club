@@ -54,6 +54,12 @@ export interface SettingsState {
   snowEffects: boolean;
   /** 节日环境特效：完整 / 简化（简化：没有雾、灯不闪烁也不同步闪光、雪更少；节日主题仍在） */
   seasonFx: 'full' | 'calm';
+  /** 🎄 圣诞声音（音乐、环境声、铃声）：关闭后是原来的音乐；牌局音效与角色语音不受影响 */
+  christmasAudio: boolean;
+  /** 演出（失败演出等）的音量 */
+  cineVolume: number;
+  /** 界面音效（按钮、菜单、收藏）的音量 */
+  uiVolume: number;
   /** 台词字幕（气泡） */
   subtitles: boolean;
   /** 手机 / 平板全屏偏好（只保存在这台设备，不同步到其他设备：每台设备的浏览器能力不同） */
@@ -138,6 +144,9 @@ export const useSettings = create<SettingsState>()(
       seasonIntroSeen: '',
       snowEffects: true,
       seasonFx: 'full',
+      christmasAudio: true,
+      cineVolume: 0.8,
+      uiVolume: 0.7,
       subtitles: true,
       fullscreenPreference: 'auto',
       haptics: true,
@@ -182,6 +191,9 @@ export const useSettings = create<SettingsState>()(
           seasonIntroSeen: typeof p.seasonIntroSeen === 'string' ? p.seasonIntroSeen.slice(0, 40) : current.seasonIntroSeen,
           snowEffects: bool(p.snowEffects, current.snowEffects),
           seasonFx: p.seasonFx === 'calm' || p.seasonFx === 'full' ? p.seasonFx : current.seasonFx,
+          christmasAudio: bool(p.christmasAudio, current.christmasAudio),
+          cineVolume: vol(p.cineVolume, current.cineVolume),
+          uiVolume: vol(p.uiVolume, current.uiVolume),
           subtitles: bool(p.subtitles, current.subtitles),
           fullscreenPreference: (['auto', 'on', 'off'] as const).includes(p.fullscreenPreference) ? p.fullscreenPreference : current.fullscreenPreference,
           haptics: bool(p.haptics, current.haptics),

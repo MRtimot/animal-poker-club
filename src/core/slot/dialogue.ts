@@ -132,7 +132,7 @@ const CHRISTMAS: Record<SlotHostTag, Partial<Record<SlotMoment, DialogueLine[]>>
     big: [X('圣诞快乐！！', 'triumphant', undefined, '卧槽！圣诞快乐！！', '我操！！圣诞快乐！！', "LET'S FUCKING GO！！")],
   },
   moon: {
-    greet: [P('……黑色的圣诞夜。坐下。', 'neutral')],
+    greet: [P('……黑色的圣诞夜。坐下。', 'neutral'), P('雪静静地下……直到有人输。', 'neutral')],
     lose: [X('……雪，把它埋了。', 'neutral', '……见鬼。雪把它埋了。', '……妈的。', '……操。')],
     epic: [P('……血月下的圣诞。', 'shocked')],
   },

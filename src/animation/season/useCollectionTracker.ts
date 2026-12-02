@@ -8,19 +8,14 @@ import { useCollection, equipped } from '../../store/collectionStore';
 import { useAccount } from '../../store/accountStore';
 import { net } from '../../net/netClient';
 import '../../ui/season/collectionFlair';
-import { sound } from '../../audio/sound';
-import { ITEM_BY_ID } from '../../core/season/collection';
 
 export function useCollectionTracker() {
   useEffect(() => {
     const run = () => {
       const season = useSeason.getState();
       if (season.active !== 'christmas') return;
-      const fresh = useCollection.getState().check(useProfile.getState().stats, season.key);
-      if (fresh.length) {
-        const best = Math.max(...fresh.map((id) => ['COMMON', 'UNCOMMON', 'RARE', 'EPIC', 'LEGENDARY'].indexOf(ITEM_BY_ID.get(id)?.rarity ?? 'COMMON')));
-        sound.play(best >= 3 ? 'xmasBell' : 'xmasChime', 0.1);
-      }
+      // 新收藏的声音由揭晓卡片按稀有度播放（与画面同步）
+      useCollection.getState().check(useProfile.getState().stats, season.key);
     };
     run();
     const offStats = useProfile.subscribe((s, prev) => {

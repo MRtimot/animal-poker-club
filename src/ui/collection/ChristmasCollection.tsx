@@ -65,6 +65,8 @@ export function ChristmasCollection() {
     return base ? seasonCounters(snapshot(stats), base) : null;
   }, [viewKey, o.seasons, stats]);
 
+  // 打开圣诞收藏：一声柔和的铃（圣诞声音关闭时是普通的提示音）
+  useEffect(() => sound.play('xmasOpen'), []);
   const [filter, setFilter] = useState<Filter>('ALL');
   const [sort, setSort] = useState<Sort>('RARITY');
   const [q, setQ] = useState('');
@@ -153,8 +155,8 @@ export function ChristmasCollection() {
                 disabled={!ok}
                 title={ok ? `称号「${m.title}」：点击装备 / 取下` : `收藏达到 ${m.pct}% 解锁称号「${m.title}」`}
                 onClick={() => {
-                  if (eq.title === id) useCollection.getState().unequip('title');
-                  else if (viewKey && !useCollection.getState().equipMilestone(m.pct, viewKey)) sound.play('xmasChime');
+                  if (eq.title === id) (useCollection.getState().unequip('title'), sound.play('xmasUnequip'));
+                  else if (viewKey && !useCollection.getState().equipMilestone(m.pct, viewKey)) sound.play('xmasEquip');
                   // 称号改变后由收藏跟踪器重新发送玩家资料（在线时其他玩家看得到）
                 }}
               >
@@ -272,7 +274,7 @@ function ItemDetail({ item, have, counters, collectedSet, showcase, onClose }: {
     if (speciesLocked) return toast(`先按等级解锁「${SPECIES_MAP[(fx as { species: keyof typeof SPECIES_MAP }).species].name}」这种动物`, 'error');
     const err = useCollection.getState().equip(item.id);
     if (err) return toast(err, 'error');
-    sound.play('xmasChime');
+    sound.play('xmasEquip');
     net.updateProfile();
     toast(`已装备「${item.name}」`, 'success');
   };
@@ -312,7 +314,7 @@ function ItemDetail({ item, have, counters, collectedSet, showcase, onClose }: {
             <div className="row wrap" style={{ gap: 8, marginTop: 10 }}>
               {(slot || fx.kind === 'animal' || fx.kind === 'outfit') &&
                 (on && slot ? (
-                  <Btn kind="ghost" onClick={() => (useCollection.getState().unequip(slot), net.updateProfile())}>
+                  <Btn kind="ghost" onClick={() => (useCollection.getState().unequip(slot), sound.play('xmasUnequip'), net.updateProfile())}>
                     取下
                   </Btn>
                 ) : (

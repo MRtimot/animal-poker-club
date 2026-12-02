@@ -7,6 +7,8 @@
 // 声音永远不会阻塞加载或游戏：没有声音时游戏照常进行，下一次点击再尝试解锁。
 // 用户手势的监听在 audioLifecycle.ts（只注册一次）。
 import { useSettings } from '../store/settingsStore';
+import { BELLS, CHRISTMAS_MUSIC, MAX_BELLS, MotifRotation, RARITY_SOUND, SLOT_CHRISTMAS, type BellKind, type ChristmasMusicId, type EnvironmentAudioProfile } from './christmasAudio';
+import type { Rarity } from '../core/season/collection';
 import { useSeason } from '../store/seasonStore';
 import type { Species } from '../core/player/profile';
 import type { AudioProfile } from '../animation/slot/profiles';
@@ -20,7 +22,9 @@ type SfxName =
   /** 百家乐：停止下注、第三张牌、和局 */
   | 'bacClose' | 'bacThird' | 'bacTie'
   /** 节日季：手摇铃、钢片琴的叮、远处低沉的钟声 */
-  | 'xmasBell' | 'xmasChime' | 'xmasToll';
+  | 'xmasBell' | 'xmasChime' | 'xmasToll'
+  /** 圣诞收藏：打开、装备、取下 */
+  | 'xmasOpen' | 'xmasEquip' | 'xmasUnequip';
 
 export type AudioStatus = 'uninitialized' | 'locked' | 'initializing' | 'ready' | 'suspended' | 'resuming' | 'error';
 
@@ -38,6 +42,8 @@ export const MAX_ACTIVE_SOURCES = 120;
 export const VOICE_DUCK = { music: 0.45, ambient: 0.6 };
 const NO_DUCK = { music: 1, ambient: 1 };
 const LOW_PRIORITY_SFX: ReadonlySet<SfxName> = new Set(['hover', 'tick', 'chip', 'pop']);
+/** 界面音效（走界面通道） */
+const UI_SFX: ReadonlySet<SfxName> = new Set(['button', 'hover', 'pop', 'unlock', 'xmasOpen', 'xmasEquip', 'xmasUnequip']);
 
 function defaultCreateContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -90,6 +96,8 @@ export class SoundEngine {
   private reverbSend!: GainNode;
   /** 电影化演出（失败演出）的专用声音通道：不受牌桌音效压低的影响，音量跟随“音效”设置 */
   cine!: GainNode;
+  /** 界面音效（按钮、菜单、收藏）的通道：有自己的音量 */
+  ui!: GainNode;
   /** 演出期间的混音倍率（音乐 / 环境声 / 牌桌音效）；1 = 正常。duck() 的恢复也会遵守它，避免演出中途被“恢复”成正常音量 */
   private mixMul = { music: 1, ambient: 1, sfx: 1 };
   /** 音乐紧张度 0~1：正常 → 大底池 → 全押 / 摊牌 */
@@ -287,6 +295,7 @@ export class SoundEngine {
   /** 开发时热更新：关闭旧的 AudioContext 与计时器，避免新旧两套声音同时播放 */
   dispose() {
     this.stopMusic();
+    this.stopBeds();
     this.clearGrace();
     if (this.ambientTimer !== null) clearTimeout(this.ambientTimer);
     this.ambientTimer = null;
@@ -316,6 +325,9 @@ export class SoundEngine {
     this.sfx.connect(this.master);
     this.cine = ctx.createGain();
     this.cine.connect(this.master);
+    this.ui = ctx.createGain();
+    this.ui.gain.value = useSettings.getState().uiVolume;
+    this.ui.connect(this.master);
     this.music.connect(this.master);
     this.ambient.connect(this.master);
     this.musicIn = this.music;
@@ -405,7 +417,7 @@ export class SoundEngine {
     // 留 0.15 秒让“离开”按钮自己的点击声响完；演出通道同时淡出，不会“啪”地一声截断
     const t = ctx.currentTime;
     this.cine.gain.setTargetAtTime(0, t, 0.04);
-    this.cine.gain.setTargetAtTime(useSettings.getState().sfxVolume, t + 0.3, 0.05);
+    this.cine.gain.setTargetAtTime(useSettings.getState().cineVolume, t + 0.3, 0.05);
     for (const n of this.transient) {
       try {
         n.stop(t + 0.15);
@@ -434,7 +446,8 @@ export class SoundEngine {
     // 全部静音：只关总音量（各通道的设置保持不变，取消静音后立刻恢复）
     this.master.gain.setTargetAtTime(s.muted ? 0 : MASTER_GAIN, t, 0.03);
     this.sfx.gain.setTargetAtTime(g.sfx, t, 0.05);
-    this.cine.gain.setTargetAtTime(s.sfxVolume, t, 0.05);
+    this.cine.gain.setTargetAtTime(s.cineVolume, t, 0.05);
+    this.ui.gain.setTargetAtTime(s.uiVolume, t, 0.05);
     this.music.gain.setTargetAtTime(g.music, t, 0.2);
     this.ambient.gain.setTargetAtTime(g.ambient, t, 0.2);
   }
@@ -768,6 +781,8 @@ export class SoundEngine {
         }
       }, (delay + 3) * 1000);
     }
+    // 界面音效走界面通道（有自己的音量）；牌桌上的声音仍然走音效通道
+    if (!pos && UI_SFX.has(name)) this.out = this.ui;
     try {
       this.playInner(name, t);
       if (this.christmas()) this.seasonLayer(name, t);
@@ -779,12 +794,12 @@ export class SoundEngine {
   // ───────────── 节日季的声音层（同一个声音引擎、同一套音量与混音，不另建音频系统） ─────────────
 
   /** 现在是否是圣诞季（全局季节状态；玩家关闭节日主题时就是普通声音） */
-  private christmas() {
-    return useSeason.getState().active === 'christmas';
+  christmas() {
+    return useSeason.getState().active === 'christmas' && useSettings.getState().christmasAudio;
   }
 
   /** 手摇铃：几个不成倍数的泛音叠在一起、慢慢衰减，加一下轻轻的敲击 */
-  private bell(f: number, t: number, vol: number, decay = 2.2) {
+  private bellTone(f: number, t: number, vol: number, decay = 2.2) {
     const partials: [number, number][] = [
       [1, 1],
       [2, 0.5],
@@ -811,13 +826,13 @@ export class SoundEngine {
         break;
       case 'royal':
       case 'bjNatural':
-        this.bell(784, t + 0.05, 0.06);
-        this.bell(1046.5, t + 0.3, 0.045);
+        this.bellTone(784, t + 0.05, 0.06);
+        this.bellTone(1046.5, t + 0.3, 0.045);
         break;
       // 和局 / 平局退回：柔和的一声铃，不是输的声音
       case 'bacTie':
       case 'bjPush':
-        this.bell(659.3, t + 0.05, 0.035, 1.6);
+        this.bellTone(659.3, t + 0.05, 0.035, 1.6);
         break;
       // 揭牌：很轻的一声叮
       case 'bjReveal':
@@ -828,8 +843,18 @@ export class SoundEngine {
         this.celesta(1318.5, t, 0.03);
         this.celesta(1760, t + 0.08, 0.025);
         break;
+      // 按钮：很轻的一点闪光（有冷却，连点不会变成一串铃声）
+      case 'button': {
+        const now = performance.now();
+        if (now - this.lastUiSparkle > 160) {
+          this.lastUiSparkle = now;
+          this.celesta(2093 * (0.98 + Math.random() * 0.04), t + 0.01, 0.008);
+        }
+        break;
+      }
     }
   }
+  private lastUiSparkle = 0;
 
   /** 音乐紧张度：持续 ms 毫秒后回落到 base */
   setIntensity(level: number, ms = 0) {
@@ -848,10 +873,173 @@ export class SoundEngine {
     this.baseIntensity = Math.max(0, Math.min(0.6, level));
   }
 
-  /** 节日环境的声音（由环境系统每帧给出；null = 没有节日环境）：风声跟着雪与风，噼啪声跟着壁炉 */
-  private envAudio: { wind: number; fire: number } | null = null;
-  setEnvironment(e: { wind: number; fire: number } | null) {
+  /** 节日环境的声音（由环境系统每帧给出；null = 没有节日环境）：EnvironmentAudioProfile + 应该放哪一套圣诞音乐 */
+  private envAudio: (EnvironmentAudioProfile & { music: ChristmasMusicId }) | null = null;
+  setEnvironment(e: (EnvironmentAudioProfile & { music: ChristmasMusicId }) | null) {
     this.envAudio = e;
+  }
+
+  // ───────────── 圣诞音乐：按画面选一套，在乐句开头切换（长音铺底互相重叠，听起来是交叉淡入淡出） ─────────────
+  private xmasMusicNow: ChristmasMusicId | null = null;
+  private xmasMotif = 0;
+  private rotation = new MotifRotation();
+  /** 调试：暂时关掉所有圣诞声音（不改设置） */
+  debugMuteChristmas = false;
+
+  // ───────────── 圣诞环境声：风、雪、壁炉、夜（持续的几层，各自独立的音量，跟着环境平滑变化） ─────────────
+  private beds: { nodes: { src: AudioScheduledSourceNode; gain: GainNode; filter?: BiquadFilterNode }[]; wind: GainNode; snow: GainNode; fire: GainNode; night: GainNode; windFilter: BiquadFilterNode } | null = null;
+  /** 调试面板可以单独关掉某一层 */
+  bedToggles = { wind: true, snow: true, fire: true, night: true };
+
+  private ensureBeds() {
+    if (this.beds || !this.ctx || !this.noiseBuf) return;
+    const ctx = this.ctx;
+    const noiseLayer = (type: BiquadFilterType, freq: number, q: number) => {
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      src.loop = true;
+      src.playbackRate.value = 0.7 + Math.random() * 0.2;
+      const filter = ctx.createBiquadFilter();
+      filter.type = type;
+      filter.frequency.value = freq;
+      filter.Q.value = q;
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      src.connect(filter).connect(gain).connect(this.ambientIn);
+      src.start();
+      return { src, gain, filter };
+    };
+    const wind = noiseLayer('bandpass', 380, 0.7);
+    const snow = noiseLayer('highpass', 5200, 0.5);
+    const fire = noiseLayer('lowpass', 240, 0.6);
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.value = 55;
+    const ng = ctx.createGain();
+    ng.gain.value = 0;
+    osc.connect(ng).connect(this.ambientIn);
+    osc.start();
+    const night = { src: osc, gain: ng };
+    this.beds = { nodes: [wind, snow, fire, night], wind: wind.gain, snow: snow.gain, fire: fire.gain, night: ng, windFilter: wind.filter };
+  }
+
+  /** 关掉环境声的几层（淡出后停止并断开，不留任何节点） */
+  private stopBeds() {
+    const b = this.beds;
+    if (!b || !this.ctx) return;
+    this.beds = null;
+    const t = this.ctx.currentTime;
+    for (const n of b.nodes) {
+      n.gain.gain.setTargetAtTime(0, t, 0.3);
+      try {
+        n.src.stop(t + 1.5);
+      } catch {
+        /* 已经停止 */
+      }
+      n.src.onended = () => {
+        try {
+          n.src.disconnect();
+          n.filter?.disconnect();
+          n.gain.disconnect();
+        } catch {
+          /* 已断开 */
+        }
+      };
+    }
+  }
+
+  /** 环境声各层跟着环境（每次排音乐时更新，约十分之一秒） */
+  private updateBeds() {
+    const xmas = this.christmas() && !this.debugMuteChristmas;
+    const st = useSettings.getState();
+    if (!xmas || st.ambientVolume <= 0.001 || st.muted) {
+      this.stopBeds();
+      return;
+    }
+    this.ensureBeds();
+    const b = this.beds;
+    const e = this.envAudio;
+    if (!b || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    const on = this.bedToggles;
+    const wind = e?.wind ?? 0.4;
+    // 风：暗月时更低、更冷（滤波频率更低）；阵风时变大（与画面上的阵风同步）
+    b.windFilter.frequency.setTargetAtTime(420 - 180 * (e?.dark ?? 0) + wind * 120, t, 0.6);
+    b.wind.gain.setTargetAtTime(on.wind ? 0.055 * wind : 0, t, 0.5);
+    b.snow.gain.setTargetAtTime(on.snow ? 0.01 * (e?.snow ?? 0.5) : 0, t, 0.8);
+    b.fire.gain.setTargetAtTime(on.fire ? 0.05 * (e?.fire ?? 0.6) : 0, t, 0.8);
+    b.night.gain.setTargetAtTime(on.night ? 0.018 * (e?.night ?? 0.25) : 0, t, 1.2);
+  }
+
+  // ───────────── 铃声系统：几种铃声、随机的音高与力度、冷却、同时最多几个、按优先级让路 ─────────────
+  private bellLast = new Map<BellKind, number>();
+  private bellEnds: number[] = [];
+  /** 实际响了 / 被拦下的铃声（调试面板显示） */
+  bellStats = { played: 0, blocked: 0 };
+
+  /** 响一声圣诞铃；返回是否真的响了（冷却中、同时太多、演出中的低优先级铃声都不响） */
+  bell(kind: BellKind, delay = 0): boolean {
+    if (!this.ctx || this.ctx.state !== 'running' || !this.christmas() || this.debugMuteChristmas) return false;
+    const r = BELLS[kind];
+    const now = performance.now();
+    const t = this.ctx.currentTime;
+    this.bellEnds = this.bellEnds.filter((e) => e > t);
+    const ducked = this.mixMul.music < 0.7;
+    if (now - (this.bellLast.get(kind) ?? -Infinity) < r.cooldownMs || this.bellEnds.length >= MAX_BELLS || (r.priority === 'LOW' && ducked)) {
+      this.bellStats.blocked++;
+      return false;
+    }
+    this.bellLast.set(kind, now);
+    const pitch = 0.97 + Math.random() * 0.06;
+    const vel = 0.8 + Math.random() * 0.4;
+    const dest = r.priority === 'HIGH' ? this.cine : undefined;
+    const prev = this.out;
+    if (dest) this.out = dest;
+    try {
+      this.bellTone(r.f * pitch, t + delay, r.vol * vel, r.decay);
+    } finally {
+      this.out = prev;
+    }
+    this.bellEnds.push(t + delay + Math.min(1.5, r.decay));
+    this.bellStats.played++;
+    return true;
+  }
+
+  /** 收集到新物品：按稀有度（普通一声叮 → 传说：铃声 + 低沉的一下 + 温暖的长音） */
+  rarityReveal(rarity: Rarity) {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    const recipe = RARITY_SOUND[rarity];
+    const t = this.ctx.currentTime + 0.05;
+    const prev = this.out;
+    this.out = this.ui;
+    try {
+      recipe.bells.forEach((k, i) => {
+        const b = BELLS[k];
+        this.bellTone(b.f * (0.98 + Math.random() * 0.04), t + i * 0.13, b.vol, Math.min(2.2, b.decay));
+      });
+      if (recipe.low) this.tone(65, t, 1.2, { type: 'sine', vol: 0.12, attack: 0.005, glide: 45 });
+      if (recipe.pad) [349.23, 440, 523.25].forEach((f) => this.tone(f, t + 0.1, 1.8, { type: 'sine', vol: 0.014, attack: 0.5 }));
+    } finally {
+      this.out = prev;
+    }
+  }
+
+  /** 调试面板 / 测试看的状态 */
+  christmasStats() {
+    return {
+      enabled: this.christmas() && !this.debugMuteChristmas,
+      music: this.xmasMusicNow,
+      musicName: this.xmasMusicNow ? CHRISTMAS_MUSIC[this.xmasMusicNow].name : null,
+      target: this.envAudio?.music ?? null,
+      motif: this.xmasMotif,
+      beds: !!this.beds,
+      env: this.envAudio,
+      activeBells: this.ctx ? this.bellEnds.filter((e) => e > this.ctx!.currentTime).length : 0,
+      bells: { ...this.bellStats },
+      ctx: this.ctx?.state ?? 'none',
+      activeSources: this.activeSources,
+      mix: { ...this.mixMul },
+    };
   }
 
   private playInner(name: SfxName, t: number) {
@@ -974,16 +1162,30 @@ export class SoundEngine {
         break;
       }
       case 'xmasBell':
-        this.bell(784, t, 0.07);
-        this.bell(1046.5, t + 0.22, 0.05);
-        this.bell(1318.5, t + 0.44, 0.04);
+        this.bellTone(784, t, 0.07);
+        this.bellTone(1046.5, t + 0.22, 0.05);
+        this.bellTone(1318.5, t + 0.44, 0.04);
+        break;
+      case 'xmasOpen':
+        if (this.christmas()) {
+          this.bellTone(1046.5, t, 0.03, 1.4);
+          this.celesta(1568, t + 0.1, 0.02);
+        } else this.tone(880, t, 0.2, { type: 'sine', vol: 0.04 });
+        break;
+      case 'xmasEquip':
+        this.celesta(1318.5, t, 0.03);
+        this.celesta(1975.5, t + 0.07, 0.025);
+        break;
+      case 'xmasUnequip':
+        this.celesta(1318.5, t, 0.022);
+        this.celesta(987.8, t + 0.07, 0.018);
         break;
       case 'xmasChime':
         [1318.5, 1568, 2093].forEach((f, i) => this.celesta(f, t + i * 0.07, 0.03));
         break;
       // 远处的钟：低、慢、只有一声（失败演出“DEFEATED”时的节日版）
       case 'xmasToll':
-        this.bell(196, t, 0.11, 4.5);
+        this.bellTone(196, t, 0.11, 4.5);
         this.tone(98, t, 3.5, { type: 'sine', vol: 0.05, attack: 0.01 });
         break;
       case 'unlock': {
@@ -1190,6 +1392,10 @@ export class SoundEngine {
   slotReelStop(p: AudioProfile, index: number, last: boolean) {
     if (!this.ctx || this.ctx.state !== 'running') return;
     const t = this.ctx.currentTime;
+    if (last && this.christmas()) {
+      const c = SLOT_CHRISTMAS[p.ambience];
+      if (c.lastStop) this.bell(c.lastStop, 0.04);
+    }
     const w = p.stopWeight * (last ? 1.25 : 1);
     this.noise(t, 0.05, { freq: 420 + index * 30, q: 0.8, vol: 0.18 * w, type: 'lowpass' });
     this.tone(p.base * (p.tick === 'chime' ? 2.4 + index * 0.24 : 0.9), t, 0.12 + w * 0.12, { type: p.tick === 'chime' ? 'sine' : 'triangle', vol: 0.06 + 0.06 * w, glide: p.tick === 'chime' ? undefined : p.base * 0.6 });
@@ -1211,6 +1417,13 @@ export class SoundEngine {
   slotWin(p: AudioProfile, tier: WinTier) {
     if (!this.ctx || this.ctx.state !== 'running' || tier === 'none') return;
     const t = this.ctx.currentTime;
+    // 圣诞季：每台机器自己的节日声音（只表现已经确定的结果）
+    if (this.christmas()) {
+      const c = SLOT_CHRISTMAS[p.ambience];
+      c.win.forEach((k, i) => this.bell(k, 0.08 + i * 0.16));
+      if (c.stinger && tier !== 'win') this.tone(98, t + 0.02, 0.35, { type: 'triangle', vol: 0.1, attack: 0.004, glide: 60 });
+      if (c.drone && tier !== 'win') this.tone(73.4, t, 2.6, { type: 'sine', vol: 0.05, attack: 0.6 });
+    }
     const b = p.base * (0.8 + p.winBright * 0.6);
     const chord = p.winBright < 0.45 ? [1, 1.2, 1.5, 1.8] : [1, 1.26, 1.5, 2];
     if (tier === 'win') {
@@ -1261,23 +1474,27 @@ export class SoundEngine {
 
   stopMusic() {
     this.wantMusic = false;
+    this.stopBeds();
     if (this.musicTimer !== null) clearInterval(this.musicTimer);
     this.musicTimer = null;
   }
 
   private scheduleMusic() {
     const ctx = this.ctx!;
-    const xmas = this.christmas();
-    const bpm = (xmas ? 76 : 84) + this.intensity * 10;
+    const xmas = this.christmas() && !this.debugMuteChristmas;
+    // 圣诞音乐：现在这一套（切换只在乐句开头发生，见下面）；不是圣诞季 / 玩家关闭圣诞声音时就是原来的音乐
+    if (!xmas) this.xmasMusicNow = null;
+    else if (!this.xmasMusicNow) {
+      this.xmasMusicNow = this.envAudio?.music ?? 'HOME';
+      this.xmasMotif = this.rotation.next(CHRISTMAS_MUSIC[this.xmasMusicNow]);
+    }
+    const xp = this.xmasMusicNow ? CHRISTMAS_MUSIC[this.xmasMusicNow] : null;
+    this.updateBeds();
+    const bpm = (xp ? xp.bpm : 84) + this.intensity * (xp ? 8 : 10);
     const eighth = 60 / bpm / 2;
-    // ii–V–I–vi 进行（F 大调）；圣诞季：I–vi–IV–V（更温暖），加上雪橇铃与钢片琴（原创旋律，不是任何现有的圣诞歌）
-    const chords: [number, number[]][] = xmas
-      ? [
-          [87.31, [0, 4, 7, 11]], // Fmaj7
-          [146.83, [0, 3, 7, 10]], // Dm7
-          [116.54, [0, 4, 7, 11]], // B♭maj7
-          [130.81, [0, 4, 7, 10, 14]], // C9
-        ]
+    // ii–V–I–vi 进行（F 大调）；圣诞季：每一套有自己的和弦进行、旋律与编制（全部是原创，不是任何现有的圣诞歌）
+    const chords: [number, number[]][] = xp
+      ? xp.chords
       : [
           [98.0, [0, 3, 7, 10]], // Gm7
           [130.81, [0, 4, 7, 10]], // C7
@@ -1297,18 +1514,32 @@ export class SoundEngine {
     const silent = st.muted || st.musicVolume <= 0.001 || this.mixMul.music <= 0.001;
     while (this.nextNoteTime < ctx.currentTime + 0.4) {
       const t = this.nextNoteTime;
-      const step = this.musicStep;
+      let step = this.musicStep;
+      // 每一小节的开头：如果画面需要另一套音乐（换页面、大奖、胜利、失败、演出），在这里换（不会在小节中间断掉，
+      // 上一小节的长音铺底还在消失，听起来是交叉淡入淡出）；每四小节（一个乐句）轮换下一段旋律
+      if (xp && step % 8 === 0 && step > 0) {
+        const want = this.envAudio?.music ?? this.xmasMusicNow!;
+        if (want !== this.xmasMusicNow) {
+          this.xmasMusicNow = want;
+          this.rotation.reset();
+          this.xmasMotif = this.rotation.next(CHRISTMAS_MUSIC[want]);
+          // 新的一套从它自己的第一小节开始
+          this.musicStep = step = 0;
+        } else if (step % 32 === 0) this.xmasMotif = this.rotation.next(CHRISTMAS_MUSIC[this.xmasMusicNow!]);
+      }
+      const cur = this.xmasMusicNow ? CHRISTMAS_MUSIC[this.xmasMusicNow] : null;
+      const curChords = cur ? cur.chords : chords;
       const bar = Math.floor(step / 8) % 4;
       const beat = step % 8;
-      const [root, intervals] = chords[bar];
+      const [root, intervals] = curChords[bar];
       const r = root;
       // 音乐被关掉 / 全部静音 / 演出把音乐压到 0：只推进节拍，不创建任何声音节点（手机上省 CPU）
       if (!silent) {
         // 电钢琴和弦（第 1、4.5 拍）
-        if (beat === 0 || beat === 5) {
+        if (beat === 0 || (beat === 5 && (!cur || cur.bpm > 64))) {
           intervals.forEach((iv, i) => {
             const f = r * 2 * 2 ** (iv / 12);
-            this.tone(f, t + i * 0.012, beat === 0 ? 1.4 : 0.6, { type: 'sine', vol: 0.035, attack: 0.02, dest: this.musicIn });
+            this.tone(f, t + i * 0.012, beat === 0 ? 1.4 : 0.6, { type: 'sine', vol: cur ? 0.028 : 0.035, attack: 0.02, dest: this.musicIn });
             this.tone(f * 2, t + i * 0.012, 0.4, { type: 'triangle', vol: 0.008, attack: 0.01, dest: this.musicIn });
           });
         }
@@ -1316,12 +1547,12 @@ export class SoundEngine {
         if (beat % 2 === 0) {
           const walk = [0, 7, 12, 10][beat / 2];
           const bass = r * 2 ** (walk / 12) * (r > 120 ? 0.5 : 1);
-          this.tone(bass, t, eighth * 1.8, { type: 'triangle', vol: 0.09, attack: 0.01, dest: this.musicIn });
+          this.tone(bass, t, eighth * 1.8, { type: 'triangle', vol: 0.09 * (cur ? cur.bass : 1), attack: 0.01, dest: this.musicIn });
           // 小喇叭放不出贝斯的基音：补上高两个八度的泛音，听感上仍是同一条贝斯线
           if (this.phone) this.tone(bass * 4, t, eighth * 1.3, { type: 'triangle', vol: 0.03, attack: 0.01, dest: this.musicIn });
         }
         // 刷子鼓
-        this.noise(t, beat % 2 ? 0.05 : 0.09, { freq: 7000, q: 0.7, vol: (beat % 2 ? 0.015 : 0.03) * (1 + this.intensity * 0.8), type: 'highpass', dest: this.musicIn });
+        if (!cur || cur.sleigh > 0) this.noise(t, beat % 2 ? 0.05 : 0.09, { freq: 7000, q: 0.7, vol: (beat % 2 ? 0.015 : 0.03) * (1 + this.intensity * 0.8) * (cur ? 0.4 + 0.6 * cur.sleigh : 1), type: 'highpass', dest: this.musicIn });
         // 紧张度：低频脉冲（心跳感）与持续的低音铺底
         if (this.intensity > 0.3 && beat % 4 === 0) {
           this.tone(55, t, 0.22, { type: 'sine', vol: 0.11 * this.intensity, attack: 0.005, glide: 40, dest: this.musicIn });
@@ -1329,19 +1560,16 @@ export class SoundEngine {
         if (this.intensity > 0.6 && beat === 0) {
           this.tone(r * 0.5, t, eighth * 8, { type: 'sawtooth', vol: 0.012 * this.intensity, attack: 0.4, dest: this.musicIn });
         }
-        if (xmas) {
-          // 雪橇铃：反拍更响，像远处的马车
-          this.noise(t, 0.04, { freq: 9500, q: 0.6, vol: beat % 2 ? 0.014 : 0.007, type: 'highpass', dest: this.musicIn });
-          // 钢片琴：每小节一句的原创短旋律（F 大调五声音阶）
-          const MOTIF = [
-            [12, 16, 19, 16],
-            [14, 12, 9, 7],
-            [10, 14, 17, 19],
-            [16, 14, 12, -1],
-          ];
+        if (cur) {
+          // 雪橇铃：反拍更响，像远处的马车（暗月、演出、失败时没有）
+          if (cur.sleigh > 0) this.noise(t, 0.04, { freq: 9500, q: 0.6, vol: (beat % 2 ? 0.014 : 0.007) * cur.sleigh, type: 'highpass', dest: this.musicIn });
+          // 长音铺底：每小节开头，慢慢起、慢慢消失，与下一小节重叠（换一套音乐时听起来是交叉淡入淡出）
+          if (beat === 0 && cur.pad > 0) [0, 7, 12 + intervals[1]].forEach((iv) => this.tone(r * 2 * 2 ** (iv / 12), t, eighth * 9, { type: 'sine', vol: 0.011 * cur.pad, attack: 0.7, dest: this.musicIn }));
+          // 钢片琴：这一段的原创旋律
           const slot = [0, 2, 4, 6].indexOf(beat);
-          const n = slot >= 0 ? MOTIF[bar][slot] : -1;
-          if (n >= 0) this.celesta(349.23 * 2 ** (n / 12), t, 0.022, this.musicIn);
+          const motif = cur.motifs[this.xmasMotif] ?? cur.motifs[0];
+          const n = slot >= 0 ? motif[bar][slot] : -1;
+          if (n >= 0 && cur.celesta > 0) this.celesta(349.23 * 2 ** (n / 12), t, 0.022 * cur.celesta, this.musicIn);
         }
         // 偶尔的旋律
         if (!xmas && beat === 3 && Math.random() < 0.5) {
@@ -1357,9 +1585,10 @@ export class SoundEngine {
         if (Math.random() < 0.22 * Math.min(1.4, fire)) {
           this.noise(t + Math.random() * eighth, 0.018 + Math.random() * 0.03, { freq: 2200 + Math.random() * 3000, q: 2.5, vol: 0.02 + Math.random() * 0.03, dest: this.ambientIn });
         }
-        const wind = ea ? ea.wind : 0.6;
-        if (Math.random() < 0.01 * wind) {
-          this.noise(t, 2.2 + Math.random() * 1.8, { freq: 320 + Math.random() * 260, q: 0.8, vol: 0.012 * Math.min(1.6, wind), attack: 0.9, type: 'bandpass', dest: this.ambientIn });
+        // 每小节一次机会：远处的铃声、圣诞树细小的闪光声（稀疏、随机；冷却与同时数量由铃声系统限制）
+        if (beat === 0 && !this.debugMuteChristmas) {
+          if (Math.random() < (ea ? ea.bellChance : 0.05)) this.bell('distant', Math.random() * 0.4);
+          if (Math.random() < (ea ? ea.treeChance : 0.04)) this.celesta(2637 * (0.97 + Math.random() * 0.06), t + Math.random() * 0.3, 0.006, this.ambientIn);
         }
       }
       const swing = beat % 2 === 0 ? eighth * 1.18 : eighth * 0.82;
