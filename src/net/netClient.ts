@@ -151,6 +151,13 @@ class NetClient {
   /** 当前连接断开（或已确认失效）：清理这条连接的计时器，需要时重连 */
   private lost(ws: WebSocket) {
     if (this.ws !== ws) return;
+    // 正在换连接、新连接已经打开：旧连接被关闭通常就是因为服务器已经把会话移到了新连接上
+    // （服务器收到新连接的 hello 时会关闭旧连接，这可能比新连接的 welcome 先到）。直接改用新连接，
+    // 不出现“连接中断”、不另外重连；welcome 随后在新连接上照常处理
+    if (this.rotating && this.wanted && this.rotating.ws.readyState === WebSocket.OPEN) {
+      this.rotating.adopt();
+      return;
+    }
     if (this.pingTimer) clearInterval(this.pingTimer);
     this.pingTimer = null;
     if (this.rotateTimer) clearTimeout(this.rotateTimer);
@@ -171,6 +178,15 @@ class NetClient {
   // ───────────── 无缝换连接（Vercel 免费方案每条连接最长 300 秒） ─────────────
 
   private rotateTimer: number | null = null;
+  /** 正在建立、还没换上的新连接（adopt：立即把它换成当前连接） */
+  private rotating: { ws: WebSocket; adopt: () => void; drop: () => void } | null = null;
+
+  /** 放弃正在建立的新连接（完全断开 / 换身份重连时） */
+  private dropRotation() {
+    const r = this.rotating;
+    this.rotating = null;
+    r?.drop();
+  }
 
   private scheduleRotate(maxMs: number) {
     if (this.rotateTimer) clearTimeout(this.rotateTimer);
@@ -180,6 +196,7 @@ class NetClient {
 
   private rotate(maxMs: number) {
     this.rotateTimer = null;
+    this.dropRotation();
     const old = this.ws;
     if (!old || old.readyState !== WebSocket.OPEN || !this.wanted) return;
     let next: WebSocket;
@@ -192,6 +209,42 @@ class NetClient {
     const giveUp = window.setTimeout(() => {
       if (!swapped) next.close();
     }, 10_000);
+    /** 把新连接换成当前连接，关闭旧连接 */
+    const adopt = () => {
+      swapped = true;
+      if (this.rotating?.ws === next) this.rotating = null;
+      clearTimeout(giveUp);
+      this.ws = next;
+      this.bind(next);
+      old.onclose = null;
+      old.onmessage = null;
+      old.onerror = null;
+      try {
+        old.close();
+      } catch {
+        /* 已经关闭 */
+      }
+      if (this.probeTimer) clearTimeout(this.probeTimer);
+      this.probeTimer = null;
+      this.startPing();
+      // 离开确认可能正好发到刚关闭的旧连接上：没有开始新的房间操作时再说一次
+      if (this.leavingRoom && !this.intentSinceLeave) this.raw({ t: 'leaveRoom' });
+    };
+    this.rotating = {
+      ws: next,
+      adopt,
+      drop: () => {
+        clearTimeout(giveUp);
+        next.onopen = null;
+        next.onmessage = null;
+        next.onclose = null;
+        try {
+          next.close();
+        } catch {
+          /* 已经关闭 */
+        }
+      },
+    };
     next.onopen = () => next.send(JSON.stringify({ t: 'hello', sessionId: this.sessionId, profile: currentProfile(), rotate: true, v: PROTOCOL_VERSION } satisfies ClientMessage));
     next.onmessage = (ev) => {
       const msg = parseServerMessage(ev.data);
@@ -199,24 +252,17 @@ class NetClient {
       if (!swapped && msg.t === 'welcome') {
         if (this.ws !== old) {
           // 期间旧连接已经断开并重新连接过：放弃这条
+          if (this.rotating?.ws === next) this.rotating = null;
           next.close();
           return;
         }
-        swapped = true;
-        clearTimeout(giveUp);
-        this.ws = next;
-        this.bind(next);
-        old.onclose = null;
-        old.onmessage = null;
-        old.close();
-        this.startPing();
-        // 离开确认可能正好发到刚关闭的旧连接上：没有开始新的房间操作时再说一次
-        if (this.leavingRoom && !this.intentSinceLeave) this.raw({ t: 'leaveRoom' });
+        adopt();
       }
       this.handle(msg);
     };
     next.onclose = () => {
       clearTimeout(giveUp);
+      if (this.rotating?.ws === next) this.rotating = null;
       // 换连接失败：稍后再试（旧连接仍然可用）
       if (!swapped && this.ws === old) this.scheduleRotate(Math.min(maxMs, 90_000));
     };
@@ -274,6 +320,7 @@ class NetClient {
   /** 完全断开：关闭连接并清理所有计时器（心跳、换连接、重连）与待发消息 */
   disconnect() {
     this.wanted = false;
+    this.dropRotation();
     const ws = this.ws;
     this.ws = null;
     if (ws) {
@@ -320,6 +367,8 @@ class NetClient {
   reconnect() {
     const ws = this.ws;
     if (!ws) return;
+    // 正在建立的新连接属于旧身份：一起放弃
+    this.dropRotation();
     this.ws = null;
     // 身份变了（登录 / 退出）：旧身份的座位不能再用。先在旧连接上离开房间，让服务器立即释放座位，
     // 而不是让其他玩家看到一个“断线”的座位直到超时清理
