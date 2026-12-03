@@ -51,9 +51,10 @@ export function hudInsets(w: number, h: number, preset: TablePreset = 'holdem'):
   if (preset === 'slot') return slotInsets(w, h);
   if (preset === 'blackjack') return blackjackInsets(w, h);
   if (preset === 'baccarat') return baccaratInsets(w, h);
+  // 横屏手机先判断（与 21 点 / 百家乐 / 老虎机相同）：740×360 这类宽不到 760 的横屏用的是左右排列的矮操作区
+  if (h <= 520 && w >= 600) return { top: 48, bottom: 104 };
   if (w <= 760) return { top: 54, bottom: 196 };
   if (w <= 1100 && h > w) return { top: 60, bottom: 210 };
-  if (h <= 520 && w >= 600) return { top: 48, bottom: 104 };
   if (w >= 2800 && h >= 1500 && isPC()) return { top: 92, bottom: 220 };
   if (w >= 1800 && h >= 1000) return { top: 68, bottom: 150 };
   return { top: 60, bottom: 132 };

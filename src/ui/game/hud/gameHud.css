@@ -1686,6 +1686,35 @@ body.in-game .toasts {
     display: none;
   }
 }
+/* 小屏手机横屏（宽 600–760，例如 740×360、640×360）：上面“宽 ≤ 760”的手机竖屏规则也会命中，
+   把底部操作区改成上下两层，占掉屏幕下面一大半，牌桌被挤到上面、名牌互相重叠。
+   这里恢复横屏的左右排列（与更宽的横屏手机相同）。宽 ≤ 760 不是电脑版，电脑版布局不受影响 */
+@media (max-height: 520px) and (min-width: 600px) and (max-width: 760px) {
+  .gdock {
+    flex-direction: row;
+    align-items: flex-end;
+    gap: var(--sp-3);
+  }
+  .gdock-me {
+    flex: 0 1 auto;
+    justify-content: flex-start;
+  }
+  .gdock-act,
+  .gdock-wait {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+    max-width: 440px;
+  }
+  /* 640 宽时按钮只有 60 多像素：“确认加注”不折成两行 */
+  .act {
+    padding-left: 2px;
+    padding-right: 2px;
+  }
+  .act-label {
+    white-space: nowrap;
+  }
+}
 
 /* 系统“减少动态效果” */
 @media (prefers-reduced-motion: reduce) {
@@ -2261,6 +2290,11 @@ body.defeat-cine .toasts {
     .gdock-wait {
       min-height: 82px;
     }
+    /* 横屏打开加注面板时操作区变高，公共牌条跟着往上移：最高只到顶栏下面，不盖住返回按钮 */
+    .board-rail {
+      bottom: min(calc(100% - var(--sp-1)), calc(100vh - var(--hud-top) - var(--safe-top) - var(--rail-h)));
+      bottom: min(calc(100% - var(--sp-1)), calc(100dvh - var(--hud-top) - var(--safe-top) - var(--rail-h)));
+    }
   }
   /* 底池牌：下边缘对齐锚点（锚点在公共牌上边缘之上），无论底池牌多大都不会盖住公共牌 */
   .pot-plaque.above-board {
@@ -2279,6 +2313,13 @@ body.defeat-cine .toasts {
     /* 在线房间：竖屏顶栏放不下房间代码（牌局中也无法再加入；房间代码在大厅里显示） */
     .gbar-room {
       display: none;
+    }
+  }
+  /* 小屏手机横屏（宽 600–760）：底部操作区是左右排列的，公共牌条和更宽的横屏一样放在自己的座位栏上方 */
+  @media (max-width: 760px) and (max-height: 520px) and (min-width: 600px) {
+    .board-rail {
+      position: absolute;
+      align-self: auto;
     }
   }
   /* 平板竖屏：自己的座位栏是整行宽，公共牌条在它上方居中 */

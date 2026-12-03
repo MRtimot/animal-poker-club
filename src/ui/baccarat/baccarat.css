@@ -903,6 +903,20 @@
     gap: 2px;
   }
 }
+/* 小屏手机横屏（宽 600–760，例如 740×360）：上面“宽 ≤ 760”的手机竖屏规则也会命中，
+   闲 / 庄牌条被拉成整行、自己的信息栏叠在下注区上面，盖住牌桌中间和名牌。这里恢复横屏的左右排列 */
+@media (max-height: 520px) and (min-width: 600px) and (max-width: 760px) {
+  .bac-board {
+    right: auto;
+  }
+  .bac-dock {
+    flex-direction: row;
+    align-items: flex-end;
+  }
+  .bac-me {
+    flex: 0 1 auto;
+  }
+}
 
 /* 4K：整体放大 */
 @media (min-width: 2800px) and (min-height: 1500px) and (hover: hover) and (pointer: fine) {
