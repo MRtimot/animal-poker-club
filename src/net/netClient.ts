@@ -172,7 +172,13 @@ class NetClient {
   private startPing() {
     if (this.pingTimer) clearInterval(this.pingTimer);
     this.raw({ t: 'ping', time: Date.now() });
-    this.pingTimer = window.setInterval(() => this.raw({ t: 'ping', time: Date.now() }), 20000);
+    this.pingTimer = window.setInterval(() => {
+      const ws = this.ws;
+      this.raw({ t: 'ping', time: Date.now() });
+      // 静默断网（数据发不出去也收不到，但连接看起来还在）时浏览器可能很久都不触发 onclose，
+      // 玩家一直看到“已连接”、牌桌却不动。心跳 10 秒没有回应就当作连接失效，换一条新连接
+      if (ws && ws.readyState === WebSocket.OPEN && !this.probeTimer) this.probe(ws, 10_000);
+    }, 20000);
   }
 
   // ───────────── 无缝换连接（Vercel 免费方案每条连接最长 300 秒） ─────────────
@@ -288,6 +294,11 @@ class NetClient {
     }
     if (ws.readyState !== WebSocket.OPEN || away < 3000 || this.probeTimer) return;
     this.raw({ t: 'ping', time: Date.now() });
+    this.probe(ws, 4000);
+  }
+
+  /** 已经发出 ping：ms 内没有收到 pong 就丢弃这条连接并重连（收到 pong 时清除） */
+  private probe(ws: WebSocket, ms: number) {
     this.probeTimer = window.setTimeout(() => {
       this.probeTimer = null;
       // 没有回应：这条连接已经失效（例如锁屏期间被系统断开但浏览器还不知道）。
@@ -305,7 +316,7 @@ class NetClient {
         }
         this.lost(ws);
       }
-    }, 4000);
+    }, ms);
   }
 
   private scheduleReconnect() {
