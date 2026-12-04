@@ -786,8 +786,23 @@
 @media (max-height: 520px) and (min-width: 600px) {
   .slot-hub {
     grid-template-columns: minmax(220px, 280px) 1fr minmax(280px, 360px);
+    /* 第 2 行不被内容撑高：Safari 横屏显示地址栏 / 工具栏时（例如 844×340）介绍面板原来比剩下的高度还高，
+       “开始”按钮被挤出屏幕底部 */
+    grid-template-rows: auto minmax(0, 1fr);
     padding-top: calc(var(--sp-2) + var(--safe-top));
+    padding-bottom: calc(var(--sp-2) + var(--safe-b));
     gap: var(--sp-2);
+  }
+  .slot-hub-detail {
+    max-height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .slot-hub-name h2 {
+    font-size: 20px;
+  }
+  .slot-hub-facts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .slot-card {
     min-height: 54px;
@@ -833,6 +848,27 @@
   /* 横屏能看到 3D 里的动物与气泡：不再重复显示字幕条 */
   .slot-hostline {
     display: none;
+  }
+}
+/* 小屏横屏（宽 600–760，例如 667×375、740×360）：宽 ≤ 760 的竖屏规则会把机器列表与介绍都放进第 1 列，
+   介绍盖住机器列表、没法换机器。改回与更宽的横屏相同的左右排列 */
+@media (max-height: 520px) and (min-width: 600px) and (max-width: 760px) {
+  /* 行的设置（auto + minmax(0, 1fr)）在上面的横屏规则里 */
+  .slot-hub-list {
+    grid-column: 1;
+    grid-row: 2;
+    flex-direction: column;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scroll-snap-type: none;
+    padding: 0;
+  }
+  .slot-card {
+    flex: 0 0 auto;
+  }
+  .slot-hub-detail {
+    grid-column: 3;
+    grid-row: 2;
   }
 }
 

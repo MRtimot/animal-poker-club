@@ -1053,6 +1053,18 @@ h1, h2, h3 {
   flex-direction: column;
   gap: 10px;
 }
+/* 平板 / 电脑：面板内容比屏幕高时（例如圣诞期间多出圣诞动作与“圣诞系列”按钮）在面板里滚动，
+   “保存角色 / 进入游戏”不会被挤出屏幕底部 */
+@media (min-width: 761px) {
+  .creator {
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .creator-right {
+    max-height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
 .name-ideas {
   display: flex;
   flex-wrap: wrap;
@@ -5222,6 +5234,8 @@ html::backdrop {
    冬夜深色、金色细线、稀有度用“名字 + 星数 + 颜色”三种方式标示（不只靠颜色）。 */
 .xc {
   display: grid;
+  /* 单列且不被内容撑宽（筛选条很长时只在自己里面横向滚动，不把整页撑出屏幕） */
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 .xc-head {

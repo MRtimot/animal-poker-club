@@ -279,9 +279,10 @@ export function CreatorScreen({ onAnim }: { onAnim: (a: { name: AnimName; start:
               </div>
             </>
           )}
-          <div className="row">
+          <div className="row wrap">
             <Btn
               kind="ghost"
+              size="sm"
               className="grow"
               onClick={() => {
                 setAnimal(randomAnimal(Math.random, unlockedSpecies));
@@ -294,6 +295,7 @@ export function CreatorScreen({ onAnim }: { onAnim: (a: { name: AnimName; start:
             {xmas && (
               <Btn
                 kind="ghost"
+                size="sm"
                 className="grow"
                 onClick={() => {
                   setAnimal(christmasOutfitFor(animal));
@@ -305,6 +307,7 @@ export function CreatorScreen({ onAnim }: { onAnim: (a: { name: AnimName; start:
             )}
             <Btn
               kind="ghost"
+              size="sm"
               className="grow"
               onClick={() => {
                 setAnimal({ ...DEFAULT_ANIMAL, species: unlockedSpecies.includes(animal.species) ? animal.species : 'cat' });

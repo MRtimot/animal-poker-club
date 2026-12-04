@@ -962,6 +962,8 @@
   .bj-dealer {
     top: calc(var(--safe-top) + 3px);
     left: calc(var(--safe-left) + 152px);
+    /* 宽 ≤ 760 的竖屏规则把右边拉到 8px，横屏会盖住右上角按钮：改回按内容宽度 */
+    right: auto;
     transform: none;
     min-height: 42px;
     padding: 2px 10px;
