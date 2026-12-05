@@ -5,6 +5,10 @@ import { sanitizeAnimal, sanitizeName } from '../core/player/profile';
 import { useProfile, type SavedCharacter } from '../store/profileStore';
 import { useSettings, type SettingsState } from '../store/settingsStore';
 import { STARTING_CHIPS } from '../core/account/types';
+import { isProfanityLevel } from '../core/character/profanity';
+import { isSeasonPreference } from '../core/season/season';
+import { COLLECTION_SAVE_VERSION, migrateCollection, type OwnerCollectionSave } from '../core/season/collection';
+import { ownerKey, ownerSave, useCollection } from '../store/collectionStore';
 
 export const SAVE_FORMAT = 'animal-poker-save';
 export const SAVE_VERSION = 1;
@@ -12,8 +16,15 @@ export const SAVE_FILENAME = 'animal-poker-save.json';
 const MAX_FILE_BYTES = 512 * 1024;
 const MAX_XP = 1_000_000_000;
 
-/** 会写入存档文件的设置（不包含服务器地址等与设备相关的设置） */
-const SETTING_KEYS = ['quality', 'autoQuality', 'room', 'musicVolume', 'sfxVolume', 'ambientVolume', 'autoCamera', 'showFps', 'tutorialDone'] as const;
+/**
+ * 会写入存档文件的设置（不包含服务器地址、iPhone 静音模式、全屏、百家乐外观等只属于这台设备的设置）。
+ * 第一版之后加入的声音 / 语音 / 脏话 / 节日偏好都是可选字段：旧存档没有这些字段时保持本机当前的设置。
+ */
+const SETTING_KEYS = [
+  'quality', 'autoQuality', 'room', 'musicVolume', 'sfxVolume', 'ambientVolume', 'autoCamera', 'showFps', 'tutorialDone',
+  'muted', 'cineVolume', 'uiVolume', 'voiceEnabled', 'voiceVolume', 'voiceRate', 'voiceNatural', 'aiTalk', 'trashTalk', 'subtitles', 'profanity',
+  'seasonTheme', 'snowEffects', 'seasonFx', 'christmasAudio', 'christmasAnimals', 'haptics',
+] as const;
 type SavedSettings = Partial<Pick<SettingsState, (typeof SETTING_KEYS)[number]>>;
 
 export interface SaveFile {
@@ -33,6 +44,8 @@ export interface SaveFile {
     chips: number;
   };
   settings: SavedSettings;
+  /** 节日收藏（已收集的物品、展示柜、装备的称号 / 头像框等，纯外观）；旧存档没有：导入时保留本机的收藏 */
+  collection?: OwnerCollectionSave;
 }
 
 export function buildSave(): SaveFile {
@@ -54,6 +67,7 @@ export function buildSave(): SaveFile {
       chips: p.chips,
     },
     settings: Object.fromEntries(SETTING_KEYS.map((k) => [k, s[k]])) as SavedSettings,
+    collection: ownerSave(),
   };
 }
 
@@ -79,8 +93,13 @@ function cleanSettings(x: any): SavedSettings {
   if (!x || typeof x !== 'object') return out;
   if (['low', 'medium', 'high', 'ultra'].includes(x.quality)) out.quality = x.quality;
   if (['casino', 'penthouse', 'cabin'].includes(x.room)) out.room = x.room;
-  for (const k of ['autoQuality', 'autoCamera', 'showFps', 'tutorialDone']) if (typeof x[k] === 'boolean') out[k] = x[k];
-  for (const k of ['musicVolume', 'sfxVolume', 'ambientVolume']) if (typeof x[k] === 'number') out[k] = num(x[k], 0, 1, 0.5);
+  for (const k of ['autoQuality', 'autoCamera', 'showFps', 'tutorialDone', 'muted', 'voiceEnabled', 'voiceNatural', 'aiTalk', 'trashTalk', 'subtitles', 'snowEffects', 'christmasAudio', 'christmasAnimals', 'haptics'])
+    if (typeof x[k] === 'boolean') out[k] = x[k];
+  for (const k of ['musicVolume', 'sfxVolume', 'ambientVolume', 'cineVolume', 'uiVolume', 'voiceVolume']) if (typeof x[k] === 'number') out[k] = num(x[k], 0, 1, 0.5);
+  if (typeof x.voiceRate === 'number') out.voiceRate = num(x.voiceRate, 0.6, 1.6, 1);
+  if (isProfanityLevel(x.profanity)) out.profanity = x.profanity;
+  if (isSeasonPreference(x.seasonTheme)) out.seasonTheme = x.seasonTheme;
+  if (x.seasonFx === 'full' || x.seasonFx === 'calm') out.seasonFx = x.seasonFx;
   return out;
 }
 
@@ -135,6 +154,8 @@ export function parseSave(text: string): SaveFile {
       chips: Math.floor(num(p.chips, 0, 1e9, STARTING_CHIPS)),
     },
     settings: cleanSettings(raw.settings),
+    // 收藏用收藏系统自己的迁移 / 清理（未知物品、坏的日期、坏的装备都会被丢掉）
+    ...(raw.collection && typeof raw.collection === 'object' ? { collection: migrateCollection({ v: COLLECTION_SAVE_VERSION, owners: { guest: raw.collection } }).owners.guest } : {}),
   };
 }
 
@@ -142,6 +163,10 @@ export function parseSave(text: string): SaveFile {
 export function applySave(save: SaveFile) {
   useProfile.setState({ ...save.profile });
   if (Object.keys(save.settings).length) useSettings.getState().set(save.settings);
+  if (save.collection) {
+    const c = useCollection.getState().save;
+    useCollection.setState({ save: { ...c, v: COLLECTION_SAVE_VERSION, owners: { ...c.owners, [ownerKey()]: save.collection } }, reveal: [], revealMore: [], fresh: [] });
+  }
 }
 
 export function readFileText(file: File): Promise<string> {
