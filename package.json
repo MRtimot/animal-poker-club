@@ -17,7 +17,8 @@
     "build:api": "node scripts/build-api.mjs",
     "sim:blackjack": "tsx scripts/blackjack-sim.ts",
     "sim:baccarat": "tsx scripts/baccarat-sim.ts",
-    "sim:slot": "tsx scripts/slot-sim.ts"
+    "sim:slot": "tsx scripts/slot-sim.ts",
+    "check:prod": "node scripts/prod-check.mjs"
   },
   "dependencies": {
     "@react-three/drei": "9.122.0",
@@ -28,7 +29,7 @@
     "react-dom": "18.3.1",
     "three": "0.169.0",
     "tsx": "4.20.6",
-    "ws": "8.18.3",
+    "ws": "8.23.1",
     "zustand": "4.5.7"
   },
   "devDependencies": {
