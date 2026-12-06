@@ -104,7 +104,7 @@ GOOGLE_CLIENT_ID=xxxxxxxx.apps.googleusercontent.com npm start
 | --- | --- |
 | `GOOGLE_CLIENT_ID` | Google OAuth 客户端 ID；不设置则不显示 Google 登录 |
 | `APC_DB_PATH` | 玩家数据库文件位置，默认 `data/apc.sqlite`（请定期备份；已加入 .gitignore） |
-| `APC_ALLOWED_ORIGINS` | （服务器）允许连接的网页地址，例如你的 Vercel 网址；支持 `https://*.vercel.app` 通配（会允许所有 Vercel 网站，不推荐）。不设置则不限制来源 |
+| `APC_ALLOWED_ORIGINS` | （服务器）除了同一个网站以外，额外允许连接的网页地址，逗号分隔，按“协议 + 主机 + 端口”严格匹配，例如 `https://animal-poker-club.vercel.app`。支持 `https://*.example.com` 通配子域名；`*.vercel.app`、`*.netlify.app` 等任何人都能注册子域名的共享平台不能通配（会被忽略并在日志里警告）。**不设置时只允许同一个网站**（本地开发、局域网、Vercel 预览部署都属于同一个网站）；写 `*` 才不限制来源（只放开实时连接，不放开登录 Cookie 与跨站接口）。来源检查不是身份验证 |
 | `REDIS_URL` / `KV_URL` | （Vercel）Redis 连接地址，添加 Upstash Redis 后由 Vercel 自动设置；也支持 `KV_REST_API_URL` + `KV_REST_API_TOKEN` |
 | `VITE_GAME_SERVER` | （网页构建时）游戏服务器地址，例如 `https://xxx.onrender.com`；不设置则连接网页所在的网址 |
 | `APC_DEV_LOGIN=1` | 仅开发环境：显示「测试登录」，不需要 Google 即可测试账号功能；正式环境（`NODE_ENV=production`）永远关闭 |

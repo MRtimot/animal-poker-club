@@ -13,7 +13,7 @@ import { GoogleVerifier, type GoogleVerifierOptions } from './auth/google';
 import { createApi } from './api';
 import { inAllowList, isSameSite } from './origins';
 import { attachGameSockets } from './gameServer';
-import { createRedisStore, redisUrlFromEnv } from './redisStore';
+import { createRedisStore, redisClientOptions, redisUrlFromEnv } from './redisStore';
 import { randomId } from '../src/core/utils/random';
 
 
@@ -74,7 +74,7 @@ export function createServer(port: number, opts: ServerOptions = {}) {
   let store = opts.store;
   const redisUrl = redisUrlFromEnv();
   if (!store && redisUrl) {
-    store = createRedisStore('srv-' + randomId(8), () => new Redis(redisUrl, { maxRetriesPerRequest: 3, lazyConnect: false }));
+    store = createRedisStore('srv-' + randomId(8), () => new Redis(redisUrl, redisClientOptions({ lazyConnect: false })));
   }
   const rooms = new RoomServer({ ...opts, accounts, store });
   const api =

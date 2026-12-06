@@ -1,5 +1,6 @@
 // 线上健康检查（只读、低频率，可以每天跑一次）：npm run check:prod [网址]
-// 检查：首页、首页引用的所有文件、/api/ws、WebSocket 连接 + 心跳、建房 → 用新连接加入（跨实例共享房间）→ 离开。
+// 检查：首页、首页引用的所有文件、安全响应头与缓存、缺失文件 404、/api/ws、其他网站的来源被拒绝、
+//       WebSocket 连接 + 心跳、建房 → 用新连接加入（跨实例共享房间）→ 离开。
 // 不需要任何密钥；只发送游戏本身允许的消息；不读取、不修改玩家数据。
 import WebSocket from 'ws';
 
@@ -79,9 +80,45 @@ async function main() {
     if (r.status !== 200 || (/\.js$/.test(u) && !/javascript/.test(type)) || (/\.css$/.test(u) && !/css/.test(type))) bad.push(`${r.status} ${type} ${u}`);
   }
   rec(`静态文件（${refs.size} 个）`, refs.size > 0 && bad.length === 0, bad.slice(0, 5).join(' | '));
+  // 安全响应头（vercel.json）：防止类型混淆、防止被其他网站嵌入
+  const h = home.res.headers;
+  const missingHdr = [
+    ['x-content-type-options', /^nosniff$/i],
+    ['x-frame-options', /^deny$/i],
+    ['content-security-policy', /frame-ancestors 'none'/],
+    ['referrer-policy', /./],
+  ].filter(([k, re]) => !re.test(h.get(k) || '')).map(([k]) => k);
+  rec('安全响应头', missingHdr.length === 0, missingHdr.length ? '缺少 ' + missingHdr.join(', ') : '');
+  // 带哈希的文件长期缓存；缺失的文件回 404（不是首页内容）
+  if (main) {
+    const cc = (await fetch(SITE + main, { method: 'HEAD' })).headers.get('cache-control') || '';
+    rec('主程序长期缓存', /immutable/.test(cc) && /max-age=31536000/.test(cc), cc);
+  }
+  const missing = await fetch(SITE + '/assets/__apc_health_missing__.js', { method: 'HEAD' });
+  rec('缺失的 /assets 文件回 404', missing.status === 404, `${missing.status} ${missing.headers.get('content-type') || ''}`);
   // 3. /api/ws（普通 HTTP 请求应该回 426）
   const api = await timed(SITE + '/api/ws');
   rec('/api/ws 函数可用', api.res.status === 426, `${api.res.status}，${api.ms} ms`);
+  // 其他网站的网页不能连接（APC_ALLOWED_ORIGINS / 同站默认值）：握手阶段应该被拒绝
+  const foreign = await new Promise((resolve) => {
+    const ws = new WebSocket(WS_URL, { origin: 'https://evil.example.com' });
+    const done = (r) => {
+      try {
+        ws.terminate();
+      } catch {}
+      resolve(r);
+    };
+    ws.on('unexpected-response', (_q, res) => done(`拒绝 ${res.statusCode}`));
+    ws.on('open', () => ws.send(JSON.stringify({ t: 'hello', profile: { name: '来源检查', animal: { species: 'cat' } }, v: 5 })));
+    ws.on('message', (d) => {
+      try {
+        if (JSON.parse(d.toString()).t === 'welcome') done('收到 welcome');
+      } catch {}
+    });
+    ws.on('error', () => done('连接失败'));
+    setTimeout(() => done('超时'), 15000);
+  });
+  rec('其他网站的来源被拒绝', /^拒绝 403$/.test(foreign), foreign);
   // 4. WebSocket：连接、welcome、心跳
   const a = new Client('健康检查');
   const t0 = Date.now();

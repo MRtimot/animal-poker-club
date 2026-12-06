@@ -46,6 +46,19 @@ export function redisUrlFromEnv(env: Record<string, string | undefined> = proces
 }
 
 /**
+ * Redis 命令最长等待时间。以前没有设置：连接卡住（看起来还连着、但没有回应）时命令会一直等，
+ * 同一台服务器上这个房间后面的所有操作都排在它后面，玩家的动作一直没有回应。
+ * 超时后这一条消息回复“服务器处理失败，请重试”，排队的操作继续；写入是“比较版本号再写入”的原子操作，
+ * 不会只写一半。如果超时的写入其实已经成功，它的房间事件照常通过发布 / 订阅送到所有服务器。
+ */
+export const REDIS_COMMAND_TIMEOUT_MS = 5_000;
+
+/** ioredis 连接参数（Vercel 函数与本地服务器共用） */
+export function redisClientOptions<T extends object>(extra: T = {} as T) {
+  return { maxRetriesPerRequest: 3, commandTimeout: REDIS_COMMAND_TIMEOUT_MS, ...extra };
+}
+
+/**
  * @param makeClient 创建 Redis 连接（测试时可注入模拟实现）；需要两条连接：命令 + 订阅
  */
 export function createRedisStore(instanceId: string, makeClient: () => RedisClient): SharedStore {
@@ -54,6 +67,7 @@ export function createRedisStore(instanceId: string, makeClient: () => RedisClie
   let handler: ((e: string) => void) | null = null;
   let reconnectHandler: (() => void) | null = null;
   let subscribed: Promise<unknown> | null = null;
+  let subscribeFailed = false;
   let readyCount = 0;
   // 第一次连上不算；之后每次重新连上都说明可能错过了事件
   sub.on('ready', () => {
@@ -62,6 +76,30 @@ export function createRedisStore(instanceId: string, makeClient: () => RedisClie
   sub.on('message', (channel: string, message: string) => {
     if (channel === CHANNEL && handler) handler(message);
   });
+  // 订阅频道。失败（超时、连接断开）时只记录，下次写入 / 发布时重试：
+  // 以前失败的订阅是一个没人处理的 Promise 拒绝，Node 会因此让整个进程（所有房间）崩溃
+  const ensureSubscribed = (): Promise<unknown> => {
+    if (!handler) return Promise.resolve();
+    if (!subscribed) {
+      const retry = subscribeFailed;
+      const p = sub.subscribe(CHANNEL).then(
+        (r) => {
+          subscribeFailed = false;
+          // 之前订阅失败过：期间的房间事件收不到，丢弃本机缓存（与重新连上时相同）
+          if (retry) reconnectHandler?.();
+          return r;
+        },
+        (e: Error) => {
+          subscribeFailed = true;
+          if (subscribed === p) subscribed = null;
+          throw e;
+        },
+      );
+      p.catch((e: Error) => console.error('[Redis] 订阅失败，稍后重试', e.message));
+      subscribed = p;
+    }
+    return subscribed;
+  };
   // Redis 连接错误只记录，不让进程崩溃（客户端会自动重连）
   cmd.on('error', (e: Error) => console.error('[Redis] 命令连接出错', e.message));
   sub.on('error', (e: Error) => console.error('[Redis] 订阅连接出错', e.message));
@@ -80,7 +118,7 @@ export function createRedisStore(instanceId: string, makeClient: () => RedisClie
       return { v: Number(v ?? 0), json };
     },
     async commitRoom(code, expected, next, json, ttlMs, event) {
-      if (subscribed) await subscribed;
+      await ensureSubscribed();
       const ok = await cmd.eval(COMMIT_LUA, 2, ROOM(code), VER(code), expected, next, json ?? '', ttlMs, CHANNEL, event);
       return Number(ok) === 1;
     },
@@ -89,12 +127,12 @@ export function createRedisStore(instanceId: string, makeClient: () => RedisClie
       await cmd.pexpire(VER(code), ttlMs);
     },
     async publish(event) {
-      if (subscribed) await subscribed;
+      await ensureSubscribed();
       await cmd.publish(CHANNEL, event);
     },
     subscribe(fn) {
       handler = fn;
-      subscribed = sub.subscribe(CHANNEL);
+      void ensureSubscribed().catch(() => undefined);
     },
     onReconnect(fn) {
       reconnectHandler = fn;

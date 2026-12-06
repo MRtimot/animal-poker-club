@@ -5,7 +5,7 @@ import { setDialogueSeason } from '../src/core/season/season';
 import { Redis } from 'ioredis';
 import { RoomServer } from './rooms';
 import { attachGameSockets } from './gameServer';
-import { createRedisStore, redisUrlFromEnv } from './redisStore';
+import { createRedisStore, redisClientOptions, redisUrlFromEnv } from './redisStore';
 import { randomId } from '../src/core/utils/random';
 
 // 节日台词按日期（UTC+8）自动开启 / 结束（只影响台词，不影响牌局）
@@ -16,7 +16,7 @@ if (!redisUrl) {
 }
 
 const store = redisUrl
-  ? createRedisStore('vc-' + randomId(8), () => new Redis(redisUrl, { maxRetriesPerRequest: 3, enableAutoPipelining: true }))
+  ? createRedisStore('vc-' + randomId(8), () => new Redis(redisUrl, redisClientOptions({ enableAutoPipelining: true })))
   : undefined;
 
 const rooms = new RoomServer({

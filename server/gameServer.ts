@@ -35,11 +35,19 @@ export function attachGameSockets(server: http.Server, o: AttachOptions) {
       socket.destroy();
       return;
     }
+    // 只允许本站或允许列表中的网页连接（APC_ALLOWED_ORIGINS，见 origins.ts）：在握手阶段直接拒绝，
+    // 不建立连接、不占用连接数，也不会收到 welcome。来源检查不是身份验证，身份与权限由房间系统检查
+    if (!originAllowed(req)) {
+      socket.on('error', () => undefined);
+      socket.once('finish', () => socket.destroy());
+      socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: 18\r\n\r\norigin not allowed');
+      return;
+    }
     wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
   });
 
   wss.on('connection', (ws: WebSocket, req: http.IncomingMessage) => {
-    // 必须最先监听：连接被拒绝（人数 / 来源）后、真正关闭前收到坏数据也会触发 error，没有监听会让整个服务器崩溃
+    // 必须最先监听：连接被拒绝（人数）后、真正关闭前收到坏数据也会触发 error，没有监听会让整个服务器崩溃
     ws.on('error', () => undefined);
     // 不能直接相信 X-Forwarded-For（客户端可以伪造来绕过限制），见 clientIp.ts
     const ip = clientIp(req);
@@ -54,11 +62,6 @@ export function attachGameSockets(server: http.Server, o: AttachOptions) {
       if (n <= 0) ipConns.delete(ip);
       else ipConns.set(ip, n);
     });
-    // 只允许本站或允许列表中的网页连接（APC_ALLOWED_ORIGINS）
-    if (!originAllowed(req)) {
-      ws.close(1008, 'origin not allowed');
-      return;
-    }
     // 只有来自同一个网站的连接才会带上登录身份（防止跨站 WebSocket 冒用 Cookie）
     const origin = req.headers.origin;
     const sameSite = !origin || isSameSite(req, origin) || inAllowList(origin);

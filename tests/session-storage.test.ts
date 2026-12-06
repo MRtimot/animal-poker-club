@@ -170,7 +170,18 @@ describe('WebSocket 身份', () => {
     const same = await socket(srv.port, { cookie: b.cookieHeader, origin: `http://localhost:${srv.port}` });
     await until(() => same.msgs.some((m) => m.t === 'account'));
     expect((same.msgs.find((m) => m.t === 'account') as any).state.nickname).toBeTruthy();
-    const evil = await socket(srv.port, { cookie: b.cookieHeader, origin: 'https://evil.example' });
+    // 没有设置允许列表：跨站页面在握手阶段就被拒绝（第六阶段 ORIGIN-01，以前是以游客身份连上）
+    await expect(socket(srv.port, { cookie: b.cookieHeader, origin: 'https://evil.example' })).rejects.toThrow(/403/);
+    // 允许列表写 *（不限制来源）：跨站页面可以连接，但带着 Cookie 也只能是游客
+    const prevOrigins = process.env.APC_ALLOWED_ORIGINS;
+    process.env.APC_ALLOWED_ORIGINS = '*';
+    let evil: Awaited<ReturnType<typeof socket>>;
+    try {
+      evil = await socket(srv.port, { cookie: b.cookieHeader, origin: 'https://evil.example' });
+    } finally {
+      if (prevOrigins === undefined) delete process.env.APC_ALLOWED_ORIGINS;
+      else process.env.APC_ALLOWED_ORIGINS = prevOrigins;
+    }
     expect(evil.welcome).toBeTruthy();
     await new Promise((r) => setTimeout(r, 200));
     expect(evil.msgs.some((m) => m.t === 'account')).toBe(false);
