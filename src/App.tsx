@@ -24,6 +24,7 @@ import { LoginScreen, OnboardingScreen, ProfileLoading, ProfileScreen, SyncBadge
 import { guestChosen, initAccount, useAccount } from './store/accountStore';
 import { NetDebugPanel } from './ui/debug/NetDebugPanel';
 import { AudioResumeHint } from './ui/common/AudioResumeHint';
+import { BackupHintLayer } from './ui/common/BackupHint';
 import { ConsentLayer } from './ui/privacy/ConsentUI';
 import { GameNoticeLayer } from './ui/notice/GameNotice';
 import type { AnimName } from './store/fxStore';
@@ -585,6 +586,7 @@ function AppContent() {
       <WelcomeBanner />
       <SyncBadge />
       <AudioResumeHint />
+      <BackupHintLayer />
       <NetDebugPanel />
       <Toasts />
       <FullscreenNotice />

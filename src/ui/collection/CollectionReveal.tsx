@@ -15,6 +15,8 @@ export function CollectionReveal() {
   const id = useCollection((s) => s.reveal[0] ?? null);
   const more = useCollection((s) => s.revealMore[0] ?? 0);
   const item = id ? ITEM_BY_ID.get(id) : null;
+  // 牌桌上：卡片放在右上角按钮的下方（不挡返回 / 规则 / 设置按钮，也不挡 21 点、百家乐上方中间的庄家条）
+  const inGame = useGame((s) => s.screen === 'game');
   useEffect(() => {
     if (!id) return;
     // 揭晓的声音：按稀有度（普通一声叮 → 传说：铃声 + 低沉的一下 + 温暖的长音）；不是开箱式的赌博音效
@@ -39,7 +41,7 @@ export function CollectionReveal() {
     else useGame.getState().toast(`「${item.name}」已收藏，离开牌桌后在「我的收藏」里查看`, 'unlock');
   };
   return (
-    <div className={`xc-reveal r-${item.rarity.toLowerCase()}`} role="status" aria-live="polite" key={item.id}>
+    <div className={`xc-reveal r-${item.rarity.toLowerCase()}${inGame ? ' in-game' : ''}`} role="status" aria-live="polite" key={item.id}>
       <div className="xc-reveal-glow" aria-hidden />
       <div className="xc-reveal-eyebrow">🎁 新的圣诞收藏{more > 0 ? ` · 还有 ${more} 件` : ''}</div>
       <div className="xc-reveal-main">

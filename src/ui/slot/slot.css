@@ -86,10 +86,23 @@
   align-items: center;
   gap: var(--sp-4);
 }
+/* 手机窄屏：返回按钮与“虚拟金币”不折成两行（标题可以缩短） */
+.slot-hub-top > .slot-btn,
+.slot-hub-wallet {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
 .slot-hub-title {
   display: flex;
   flex-direction: column;
   line-height: 1.1;
+  min-width: 0;
+}
+.slot-hub-title b,
+.slot-hub-title small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .slot-hub-title b {
   font: 700 22px / 1 var(--font-display);

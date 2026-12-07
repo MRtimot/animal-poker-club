@@ -14,6 +14,7 @@ import { DisplaySettings } from '../common/FullscreenUI';
 import { PROFANITY_LEVELS, PROFANITY_NAME } from '../../core/character/profanity';
 import type { SeasonPreference } from '../../core/season/season';
 import { useSeason } from '../../store/seasonStore';
+import { appVersion, bugReportUrl, diagnosticsText, feedbackUrl, type DiagnosticsInput } from '../../utils/diagnostics';
 
 /** iPhone / iPad（包括“桌面版网站”模式的 iPad） */
 const IS_IOS = typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
@@ -189,6 +190,56 @@ function VoiceSettings() {
   );
 }
 
+/** 诊断信息（不含昵称、存档内容、登录信息或任何令牌） */
+function collectDiagnostics(): DiagnosticsInput {
+  const st = useSettings.getState();
+  return {
+    version: appVersion(),
+    screen: useGame.getState().screen,
+    quality: st.quality,
+    autoQuality: st.autoQuality,
+    identity: useAccount.getState().status === 'signedIn' ? 'signedIn' : 'guest',
+    viewport: { w: window.innerWidth, h: window.innerHeight, dpr: Math.round((window.devicePixelRatio || 1) * 100) / 100 },
+    touch: (navigator.maxTouchPoints ?? 0) > 0,
+    language: navigator.language || '',
+    userAgent: navigator.userAgent,
+    time: new Date(),
+  };
+}
+
+/** 反馈与问题报告：打开预先填好的 GitHub 页面（提交前玩家可以查看、修改），或复制诊断信息。游戏本身不上传任何东西 */
+function FeedbackSection() {
+  const toast = useGame((s) => s.toast);
+  const copy = async () => {
+    const text = diagnosticsText(collectDiagnostics());
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('诊断信息已复制，可以贴到问题报告或发给开发者', 'success');
+    } catch {
+      toast('无法复制：浏览器不允许使用剪贴板', 'error');
+    }
+  };
+  return (
+    <div className="field feedback-field" style={{ marginTop: 14 }}>
+      <label>🛟 反馈与问题报告</label>
+      <div className="small muted" style={{ marginBottom: 8, lineHeight: 1.6 }}>
+        会在新标签页打开 GitHub（需要 GitHub 账号），内容已经预先填好，提交前可以查看、修改。游戏不会自动上传任何资料。
+      </div>
+      <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+        <a className="btn btn-ghost btn-sm" href={bugReportUrl(collectDiagnostics())} target="_blank" rel="noopener noreferrer">
+          报告问题
+        </a>
+        <a className="btn btn-ghost btn-sm" href={feedbackUrl()} target="_blank" rel="noopener noreferrer">
+          意见与建议
+        </a>
+        <Btn kind="ghost" size="sm" onClick={copy}>
+          复制诊断信息
+        </Btn>
+      </div>
+    </div>
+  );
+}
+
 export function SettingsScreen() {
   const setScreen = useGame((s) => s.setScreen);
   const toast = useGame((s) => s.toast);
@@ -228,6 +279,7 @@ export function SettingsScreen() {
           </div>
         </div>
         <SaveBackup signedIn={signedIn} />
+        <FeedbackSection />
         <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
           <Btn
             kind="ghost"
@@ -261,6 +313,8 @@ export function SettingsScreen() {
           <br />{signedIn ? '你的游戏进度保存在云端服务器，设置会自动同步到你的其他设备。' : canLogin ? '游客数据只保存在这台设备的浏览器中，登录后可以保存到云端。' : '你的进度只保存在这台设备的浏览器中，可以在上方导出存档备份。在线房间只在服务器运行期间存在。'}
           <br />
           创始人：<b className="gold">T</b>（Founder of APEX）
+          <br />
+          <span className="app-version">版本 {appVersion()}</span>
         </p>
       </div>
       {confirm && (

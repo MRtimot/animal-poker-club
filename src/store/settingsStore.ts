@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { DEFAULT_PROFANITY, isProfanityLevel, type ProfanityLevel } from '../core/character/profanity';
 import { isSeasonPreference, type SeasonPreference } from '../core/season/season';
+import { DEFAULT_GAME_MODE, isGameMode, type GameMode } from '../core/gameMode';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { onConsentChange, preferencesAllowed } from '../privacy/consent';
 import { isCardSkin, isChipSkin, isTableTheme, type CardSkinId, type ChipSkinId, type TableThemeId } from '../three/skins';
@@ -50,6 +51,8 @@ export interface SettingsState {
   seasonTheme: SeasonPreference;
   /** 已经看过哪一季的节日欢迎页（例如 christmas-2026；明年会再显示一次） */
   seasonIntroSeen: string;
+  /** 上次在大厅选的玩法（刷新 / 下次打开时大厅停在这里；只是导航偏好） */
+  lastMode: GameMode;
   /** 节日季的下雪动画（关闭后只是不下雪，节日主题其他部分不变） */
   snowEffects: boolean;
   /** 节日环境特效：完整 / 简化（简化：没有雾、灯不闪烁也不同步闪光、雪更少；节日主题仍在） */
@@ -144,6 +147,7 @@ export const useSettings = create<SettingsState>()(
       profanity: DEFAULT_PROFANITY,
       seasonTheme: 'auto',
       seasonIntroSeen: '',
+      lastMode: DEFAULT_GAME_MODE,
       snowEffects: true,
       seasonFx: 'full',
       christmasAudio: true,
@@ -192,6 +196,7 @@ export const useSettings = create<SettingsState>()(
           profanity: isProfanityLevel(p.profanity) ? p.profanity : current.profanity,
           seasonTheme: isSeasonPreference(p.seasonTheme) ? p.seasonTheme : current.seasonTheme,
           seasonIntroSeen: typeof p.seasonIntroSeen === 'string' ? p.seasonIntroSeen.slice(0, 40) : current.seasonIntroSeen,
+          lastMode: isGameMode(p.lastMode) ? p.lastMode : current.lastMode,
           snowEffects: bool(p.snowEffects, current.snowEffects),
           seasonFx: p.seasonFx === 'calm' || p.seasonFx === 'full' ? p.seasonFx : current.seasonFx,
           christmasAudio: bool(p.christmasAudio, current.christmasAudio),

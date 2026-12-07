@@ -4,7 +4,8 @@ import type { ChatMessage, RoomInfo } from '../core/protocol';
 import type { BlackjackView } from '../core/blackjack/types';
 import type { BaccaratView } from '../core/baccarat/types';
 import type { SlotMachineId, SlotView } from '../core/slot/types';
-import { DEFAULT_GAME_MODE, type GameMode } from '../core/gameMode';
+import { type GameMode } from '../core/gameMode';
+import { useSettings } from './settingsStore';
 
 export type Screen = 'home' | 'login' | 'onboarding' | 'profile' | 'creator' | 'quick' | 'slots' | 'online' | 'room' | 'game' | 'collection' | 'settings';
 export type CameraMode = 'overview' | 'player' | 'free';
@@ -71,7 +72,8 @@ export const useGame = create<GameState>()((set, get) => ({
   bj: null,
   bac: null,
   slot: null,
-  hubMode: DEFAULT_GAME_MODE,
+  // 大厅停在上次选的玩法（保存在偏好设置里；不允许保存偏好时只在本次打开期间记住）
+  hubMode: useSettings.getState().lastMode,
   slotPick: 'royal-lion',
   room: null,
   chat: [],
@@ -115,3 +117,8 @@ export const useGame = create<GameState>()((set, get) => ({
   dismissToast: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
   set: (p) => set(p),
 }));
+
+// 大厅换了玩法：记进偏好设置（下次打开 / 刷新后大厅停在这里）
+useGame.subscribe((s, p) => {
+  if (s.hubMode !== p.hubMode && useSettings.getState().lastMode !== s.hubMode) useSettings.getState().set({ lastMode: s.hubMode });
+});

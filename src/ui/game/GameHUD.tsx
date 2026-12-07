@@ -244,7 +244,7 @@ export function GameHUD({ view }: { view: TableView }) {
               </Btn>
               <Btn
                 kind="red"
-                onClick={() => session.leave('home')}
+                onClick={() => session.leave(session.exitTarget())}
               >
                 离开
               </Btn>

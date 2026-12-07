@@ -17,12 +17,17 @@ import { OnlineSection } from './sections/OnlineSection';
 import { AISection } from './sections/AISection';
 import { FinalCTASection, HomeFooter } from './sections/FinalSection';
 import { DesktopRoomCTA, ctaAway as ctaAway_ } from './RoomCTA';
+import { playTotals } from '../../progress/progression';
 import { enterOnEntryGesture } from '../../display/fullscreen';
 
 export function HomeScreen() {
   const setScreen = useGame((s) => s.setScreen);
   const set = useGame((s) => s.set);
   const created = useProfile((s) => s.createdCharacter);
+  // 老玩家（建过角色、玩过至少一局）：主按钮显示“继续 · 上次的玩法”
+  const hasPlayed = useProfile((s) => playTotals(s.stats).played > 0);
+  const lastMode = useGame((s) => s.hubMode);
+  const resume = created && hasPlayed ? lastMode : null;
   const [rules, setRules] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const binding = useRef<ReturnType<typeof bindHomeTimeline> | null>(null);
@@ -76,8 +81,11 @@ export function HomeScreen() {
       // 进入游戏的按钮：手机 / 平板按全屏偏好进入全屏（必须在点击里同步调用）
       play: () => {
         enterOnEntryGesture();
-        setScreen(created ? 'quick' : 'creator');
+        // 老玩家继续上次的玩法：大厅已经停在那个玩法（老虎机直接进老虎机大厅）
+        if (resume) set({ hubMode: resume });
+        setScreen(!created ? 'creator' : resume === 'slot-machine' ? 'slots' : 'quick');
       },
+      resume,
       aiMode: () => {
         enterOnEntryGesture();
         setScreen(created ? 'quick' : 'creator');
@@ -113,7 +121,7 @@ export function HomeScreen() {
       rules: () => setRules(true),
       scrollTo: (id) => binding.current?.scrollTo(id),
     }),
-    [created, set, setScreen],
+    [created, resume, set, setScreen],
   );
 
   return (

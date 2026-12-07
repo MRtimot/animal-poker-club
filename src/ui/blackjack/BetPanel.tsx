@@ -12,7 +12,7 @@ import { formatChips } from '../../utils/format';
 import { turnClock, useServerNow } from '../game/hud/clock';
 import { TimerBar } from '../game/hud/bits';
 import { addChip, nudgeBet, rebetAmount, tableChips } from './bet';
-import { hotkeyBlocked } from './hotkeys';
+import { hotkeyBlocked, noMouseFocus } from './hotkeys';
 
 const chipColor = (v: number) => DENOMS.find((d) => d.value === v)?.color ?? '#555';
 
@@ -125,29 +125,29 @@ export function BetPanel({ view }: { view: BlackjackView }) {
           限额 {formatChips(rules.minBet)} – {formatChips(rules.maxBet)}
         </span>
         <div className="bj-amount" role="group" aria-label="下注金额">
-          <button type="button" aria-label="减少下注" disabled={draft <= 0 || sent} onClick={() => setDraft((d) => nudgeBet(d, -1, balance, rules))}>
+          <button type="button" {...noMouseFocus} aria-label="减少下注" disabled={draft <= 0 || sent} onClick={() => setDraft((d) => nudgeBet(d, -1, balance, rules))}>
             −
           </button>
           <output className={err ? 'bad' : ''} aria-live="polite">
             <span className="chip-ico" aria-hidden />
             {formatChips(draft)}
           </output>
-          <button type="button" aria-label="增加下注" disabled={sent || draft >= Math.min(balance, rules.maxBet)} onClick={() => setDraft((d) => nudgeBet(d, 1, balance, rules))}>
+          <button type="button" {...noMouseFocus} aria-label="增加下注" disabled={sent || draft >= Math.min(balance, rules.maxBet)} onClick={() => setDraft((d) => nudgeBet(d, 1, balance, rules))}>
             +
           </button>
         </div>
       </div>
       <div className="bj-chips" role="group" aria-label="筹码">
         {chips.map((c, i) => (
-          <button key={c} type="button" className="bj-chip" style={{ ['--chip' as string]: chipColor(c) }} disabled={sent || draft + c > Math.min(balance, rules.maxBet)} onClick={() => add(c)} aria-label={`加 ${c}`}>
+          <button key={c} type="button" {...noMouseFocus} className="bj-chip" style={{ ['--chip' as string]: chipColor(c) }} disabled={sent || draft + c > Math.min(balance, rules.maxBet)} onClick={() => add(c)} aria-label={`加 ${c}`}>
             <b>{c >= 1000 ? `${c / 1000}K` : c}</b>
             <kbd>{i + 1}</kbd>
           </button>
         ))}
-        <button type="button" className="bj-mini" disabled={draft === 0 || sent} onClick={() => setDraft(0)}>
+        <button type="button" {...noMouseFocus} className="bj-mini" disabled={draft === 0 || sent} onClick={() => setDraft(0)}>
           清空
         </button>
-        <button type="button" className="bj-mini" disabled={sent} onClick={() => setDraft(Math.min(balance, rules.maxBet))}>
+        <button type="button" {...noMouseFocus} className="bj-mini" disabled={sent} onClick={() => setDraft(Math.min(balance, rules.maxBet))}>
           最大
         </button>
       </div>

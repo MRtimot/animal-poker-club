@@ -11,6 +11,8 @@ const ESSENTIAL: [string, string][] = [
   ['登录会话（Cookie：apc_sid、apc_nonce）', '只在使用账号登录时设置；HttpOnly，网页脚本读不到。用于保持登录。'],
   ['在线房间（本标签页：apc-session、apc-last-room）', '刷新页面或断线后回到原来的座位。关闭标签页后自动清除。'],
   ['游戏存档（apc-profile）', '游客的等级、经验、动物、角色与成就，只保存在这台电脑上。'],
+  ['节日收藏（apc-xmas-collection）', '你收集的节日装扮、展示柜与装备，只保存在这台电脑上。'],
+  ['存档备份提醒（apc-backup-hints）', '记住哪些备份提醒已经出现过、你是否选择不再提醒，以及上次导出存档的时间。'],
   ['账号离线缓存（apc-account-cache、apc-account-outbox）', '登录玩家在网络断开时查看资料、恢复网络后补发修改。'],
   ['你的选择（apc-consent、apc-guest-ok）', '记住这里的设置，以及你选择以游客身份游玩。'],
   ['游戏说明（apc-game-notice）', '记住你已经看过“虚拟娱乐游戏”说明，之后不再重复显示。'],
@@ -81,7 +83,7 @@ function ConsentSettings() {
           <div className="consent-cat-head">
             <div>
               <b>偏好设置</b>
-              <small>画质、音量、镜头、语音、教程完成状态等（apc-settings）。关闭后只在本次打开期间有效，已保存的设置会被删除。</small>
+              <small>画质、音量、镜头、语音、教程完成状态、上次选的玩法等（apc-settings）。关闭后只在本次打开期间有效，已保存的设置会被删除。</small>
             </div>
             <input type="checkbox" role="switch" checked={prefs} onChange={(e) => setPrefs(e.target.checked)} aria-label="保存偏好设置" />
           </div>

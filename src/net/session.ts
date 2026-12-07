@@ -8,6 +8,7 @@ import { sound } from '../audio/sound';
 import type { BjCommand } from '../core/blackjack/types';
 import type { BacCommand } from '../core/baccarat/types';
 import type { SlotCommand } from '../core/slot/types';
+import type { GameMode } from '../core/gameMode';
 import { localAction, localChat, restartLocalGame } from './localHost';
 import { blackjackChat, blackjackCommand } from './localBlackjack';
 import { baccaratChat, baccaratCommand } from './localBaccarat';
@@ -80,6 +81,14 @@ export const session = {
   },
 
   /**
+   * 单人牌桌（本机 AI / 登录玩家的服务器单人局）离开后回大厅；多人在线房间回首页（与以前一样）
+   */
+  exitTarget(): Screen {
+    const g = useGame.getState();
+    return g.mode === 'online' && !g.room?.solo ? 'home' : 'quick';
+  },
+
+  /**
    * 离开牌桌 / 房间，回到指定页面（默认首页）。所有“离开”按钮都走这里：
    * 停止本地 AI 与计时器 → 通知服务器离开房间（游客随后断开连接）→ 停止语音与动画 → 清空临时牌局状态 → 切换页面。
    * 玩家永久存档（等级、经验、金币、动物、成就、设置）不受影响。
@@ -91,7 +100,9 @@ export const session = {
     // 游客回首页 / 大厅时断开连接（首页不保持多人连接）；回到“在线”页面要继续创建 / 加入房间，保持连接
     if (g.mode === 'online' || g.room) net.leaveRoom({ disconnect: useAccount.getState().status !== 'signedIn' && to !== 'online' });
     clearTableFx();
-    g.set({ mode: null, view: null, bj: null, bac: null, slot: null, room: null, chat: [], pendingAction: null, modal: null, cameraMode: 'overview' });
+    // 回到大厅：停在刚才玩的玩法（老虎机有自己的大厅）
+    const played: GameMode | null = g.bj ? 'blackjack-21' : g.bac ? 'baccarat' : g.slot ? 'slot-machine' : g.view ? 'texas-holdem' : null;
+    g.set({ mode: null, view: null, bj: null, bac: null, slot: null, room: null, chat: [], pendingAction: null, modal: null, cameraMode: 'overview', ...(to === 'quick' && played ? { hubMode: played } : {}) });
     g.setScreen(to);
   },
 

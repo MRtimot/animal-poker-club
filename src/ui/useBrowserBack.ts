@@ -3,7 +3,7 @@
 // 做法：离开首页时在浏览器历史里放一个“游戏内”记录；按返回时拦截，按当前页面做合法的跳转：
 //   - 牌局进行中：不离开，弹出“确定要离开牌桌吗？”
 //   - 新账号的首次设置：不允许跳过
-//   - 房间 / 牌局结束：正常离开房间（通知服务器、清理状态）并回到首页
+//   - 房间 / 牌局结束：正常离开房间（通知服务器、清理状态）；单人牌局回大厅，在线房间回首页
 //   - 其他页面（设置、创建器…）：回到首页
 // 按“前进”回到“游戏内”记录时不做任何事（旧牌局已经不存在，不能“前进”回去）。
 import { useEffect } from 'react';
@@ -42,7 +42,8 @@ export function useBrowserBack() {
         if (g.screen === 'game') g.set({ modal: 'leave' });
         return;
       }
-      if (g.screen === 'game' || g.screen === 'room' || g.mode || g.room) session.leave('home');
+      // 单人牌局结束：回大厅（停在刚才的玩法）；在线房间：回首页
+      if (g.screen === 'game' || g.screen === 'room' || g.mode || g.room) session.leave(g.screen === 'game' ? session.exitTarget() : 'home');
       // 老虎机大厅：回到模式选择（扑克大厅的老虎机）
       else if (g.screen === 'slots') g.setScreen('quick');
       else g.setScreen('home');

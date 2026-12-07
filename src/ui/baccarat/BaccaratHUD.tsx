@@ -199,8 +199,8 @@ function RoundEnd({ view }: { view: BaccaratView }) {
       <div className="bac-row">
         {view.solo ? (
           <>
-            <button type="button" className="bac-btn ghost" onClick={() => (sound.play('button'), session.leave('home'))}>
-              返回首页
+            <button type="button" className="bac-btn ghost" onClick={() => (sound.play('button'), session.leave('quick'))}>
+              返回大厅
             </button>
             <button type="button" className="bac-btn primary" disabled={!!pending || sent} onClick={next}>
               下一局 <kbd>N</kbd>
@@ -302,7 +302,7 @@ export function BaccaratHUD({ view }: { view: BaccaratView }) {
                   全桌返回大厅
                 </Btn>
               )}
-              <Btn kind="red" onClick={() => session.leave('home')}>
+              <Btn kind="red" onClick={() => session.leave(session.exitTarget())}>
                 离开
               </Btn>
             </>

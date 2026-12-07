@@ -104,6 +104,22 @@ export function normalizeStats(s: any): Stats {
   return out;
 }
 
+/** 四种玩法的局数（德州按手、21 点与百家乐按局、老虎机按转）与合计；只是显示用的汇总，不改变任何统计 */
+export function playTotals(s: Stats) {
+  const texas = { played: s.handsPlayed, won: s.handsWon };
+  const blackjack = { played: s.blackjack.rounds, won: s.blackjack.wins };
+  const baccarat = { played: s.baccarat.rounds, won: s.baccarat.wins };
+  const slot = { played: s.slot.spins, won: s.slot.wins };
+  return {
+    texas,
+    blackjack,
+    baccarat,
+    slot,
+    played: texas.played + blackjack.played + baccarat.played + slot.played,
+    won: texas.won + blackjack.won + baccarat.won + slot.won,
+  };
+}
+
 export interface AchievementDef {
   id: string;
   name: string;

@@ -15,7 +15,7 @@ import {
 import { accountApi } from '../../account/api';
 import { NICKNAME_MAX, nicknameError } from '../../core/account/types';
 import { FUR_COLORS, HATS, OUTFITS, SPECIES, SPECIES_MAP, type AnimalConfig } from '../../core/player/profile';
-import { ACHIEVEMENTS, MAX_LEVEL } from '../../progress/progression';
+import { ACHIEVEMENTS, MAX_LEVEL, playTotals } from '../../progress/progression';
 import { HAND_NAME } from '../../core/poker/handEvaluator';
 import { Avatar, BackButton, Btn, LevelBar, Modal } from '../common/ui';
 import { formatChips } from '../../utils/format';
@@ -200,7 +200,7 @@ export function LoginScreen() {
             ♠ ♥ ♣ ♦
           </div>
           <h1 className="login-title">动物扑克俱乐部</h1>
-          <p className="login-sub">和朋友在线实时打一局德州扑克</p>
+          <p className="login-sub">德州扑克 · 21 点 · 百家乐 · 老虎机</p>
           <GuestNickname onBack={canLogin ? () => setGuestStep(false) : undefined} />
         </div>
       </div>
@@ -351,6 +351,7 @@ export function AccountChip() {
   const name = useProfile((s) => s.name);
   const animal = useProfile((s) => s.animal);
   const stats = useProfile((s) => s.stats);
+  const totals = playTotals(stats);
   const canLogin = useAccount((s) => !!s.config && s.config.accounts !== false && (!!s.config.googleClientId || s.config.devLogin));
 
   if (status === 'signedIn' && account) {
@@ -376,7 +377,8 @@ export function AccountChip() {
         </div>
         <LevelBar />
         <div className="small muted" style={{ marginTop: 4 }}>
-          已玩 {stats.handsPlayed} 局 · 赢 {stats.handsWon} 局
+          {/* 四种玩法合计（德州按手、21 点与百家乐按局、老虎机按转）；各玩法的分项在大厅与“我的收藏”里 */}
+          已玩 {totals.played} 局 · 赢 {totals.won} 局
         </div>
         {canLogin ? (
           <button className="guest-save" onClick={() => setScreen('login')} disabled={status === 'checking'}>

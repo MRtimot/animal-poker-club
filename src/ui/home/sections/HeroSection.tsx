@@ -5,6 +5,7 @@ import { PremiumButton } from '../PremiumButton';
 import { Reveal, StorySection } from '../HomeParts';
 import { useHomeActions } from '../homeActions';
 import { useIsPC } from '../../../utils/pc';
+import { GAME_MODES } from '../../../core/gameMode';
 
 export function HeroSection() {
   const a = useHomeActions();
@@ -29,12 +30,12 @@ export function HeroSection() {
         </Reveal>
         <Reveal at={0} out={0.08} span={0.3} className="hero-exit hero-exit-2">
           <p className="hero-sub hero-in hero-in-3">{season?.hero ?? '每一张牌，都有自己的故事。'}</p>
-          <p className="hero-note hero-in hero-in-3">走进森林里的扑克俱乐部，和性格各异的动物们来一局德州扑克。</p>
+          <p className="hero-note hero-in hero-in-3">走进森林里的扑克俱乐部，和性格各异的动物们玩德州扑克、21 点、百家乐，或者转一转老虎机。</p>
         </Reveal>
         <Reveal at={0} out={0.12} span={0.3} className="hero-exit hero-exit-3">
           <div className="hero-cta hero-in hero-in-4">
             <PremiumButton variant="primary" size="lg" onClick={a.play}>
-              开始游戏
+              {a.resume ? `继续 · ${GAME_MODES[a.resume].name}` : '开始游戏'}
             </PremiumButton>
             <PremiumButton variant="secondary" size="lg" onClick={() => a.scrollTo('table')}>
               探索扑克俱乐部

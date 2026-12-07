@@ -8,7 +8,8 @@ import { STARTING_CHIPS } from '../core/account/types';
 import { isProfanityLevel } from '../core/character/profanity';
 import { isSeasonPreference } from '../core/season/season';
 import { COLLECTION_SAVE_VERSION, migrateCollection, type OwnerCollectionSave } from '../core/season/collection';
-import { ownerKey, ownerSave, useCollection } from '../store/collectionStore';
+import { TOTAL_ITEMS, ownedAll, ownerKey, ownerSave, useCollection } from '../store/collectionStore';
+import { noteExported, reachedMoments } from './backupHints';
 
 export const SAVE_FORMAT = 'animal-poker-save';
 export const SAVE_VERSION = 1;
@@ -82,6 +83,8 @@ export function exportSave() {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+  // 刚导出过：现在已经达到的备份提醒时刻不必再提醒
+  noteExported(reachedMoments(useProfile.getState().xp, ownedAll(), TOTAL_ITEMS));
 }
 
 export class SaveError extends Error {}

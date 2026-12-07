@@ -11,7 +11,7 @@ import { haptic } from '../../display/haptics';
 import { formatChips } from '../../utils/format';
 import { turnClock, useServerNow } from '../game/hud/clock';
 import { TimerBar } from '../game/hud/bits';
-import { hotkeyBlocked } from '../blackjack/hotkeys';
+import { hotkeyBlocked, noMouseFocus } from '../blackjack/hotkeys';
 import { refillCopy } from '../common/refill';
 import { addToSpot, bacTableChips, rebetBets, underMin } from './bet';
 
@@ -135,7 +135,7 @@ export function BacBetPanel({ view }: { view: BaccaratView }) {
     <section className="bac-panel bac-bet" aria-label="下注">
       <div className="bac-spots" role="radiogroup" aria-label="下注区">
         {SPOTS.map((s) => (
-          <button key={s.id} type="button" role="radio" aria-checked={spot === s.id} className={`bac-spot ${s.id}${spot === s.id ? ' on' : ''}`} onClick={() => (sound.play('button'), setSpot(s.id))}>
+          <button key={s.id} type="button" {...noMouseFocus} role="radio" aria-checked={spot === s.id} className={`bac-spot ${s.id}${spot === s.id ? ' on' : ''}`} onClick={() => (sound.play('button'), setSpot(s.id))}>
             <span className="bac-spot-zh">{SPOT_NAME[s.id]}</span>
             <span className="bac-spot-en">
               {s.en} <em>{s.pays}</em>
@@ -147,15 +147,15 @@ export function BacBetPanel({ view }: { view: BaccaratView }) {
       </div>
       <div className="bac-chips" role="group" aria-label={`往「${SPOT_NAME[spot]}」加筹码`}>
         {chips.map((c, i) => (
-          <button key={c} type="button" className="bac-chip" style={{ ['--chip' as string]: chipColor(c) }} disabled={sent || addToSpot(draft, spot, c, balance, rules) === draft} onClick={() => add(c)} aria-label={`往${SPOT_NAME[spot]}加 ${c}`}>
+          <button key={c} type="button" {...noMouseFocus} className="bac-chip" style={{ ['--chip' as string]: chipColor(c) }} disabled={sent || addToSpot(draft, spot, c, balance, rules) === draft} onClick={() => add(c)} aria-label={`往${SPOT_NAME[spot]}加 ${c}`}>
             <b>{c >= 1000 ? `${c / 1000}K` : c}</b>
             <kbd>{i + 1}</kbd>
           </button>
         ))}
-        <button type="button" className="bac-mini" disabled={total === 0 || sent} onClick={() => setDraft({ ...NO_BETS })}>
+        <button type="button" {...noMouseFocus} className="bac-mini" disabled={total === 0 || sent} onClick={() => setDraft({ ...NO_BETS })}>
           清空
         </button>
-        <button type="button" className="bac-mini" disabled={sent || !lastBets} onClick={rebet}>
+        <button type="button" {...noMouseFocus} className="bac-mini" disabled={sent || !lastBets} onClick={rebet}>
           重复
         </button>
       </div>

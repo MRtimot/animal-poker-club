@@ -17,6 +17,7 @@ import { BaccaratSetup } from '../baccarat/BaccaratSetup';
 import { SlotSetup } from '../slot/SlotSetup';
 import { enterOnEntryGesture } from '../../display/fullscreen';
 import { VirtualTag } from '../notice/GameNotice';
+import { modeTiles } from './hubStats';
 
 const P_KEYS = Object.keys(PERSONALITIES) as AIPersonality[];
 const DIFFS: AIDifficulty[] = ['easy', 'normal', 'hard', 'expert'];
@@ -249,40 +250,24 @@ export function HubScreen() {
           </div>
 
           <div className="mode-card">
-            <h3>📊 游戏统计</h3>
-            <div className="stat-grid">
-              <div className="stat">
-                <b>{stats.handsPlayed}</b>
-                <span>完成局数</span>
-              </div>
-              <div className="stat">
-                <b>{stats.handsWon}</b>
-                <span>获胜局数</span>
-              </div>
-              <div className="stat">
-                <b>{stats.handsPlayed ? Math.round((stats.handsWon / stats.handsPlayed) * 100) : 0}%</b>
-                <span>胜率</span>
-              </div>
-              <div className="stat">
-                <b>{stats.bestStreak}</b>
-                <span>最高连胜</span>
-              </div>
-              <div className="stat">
-                <b>{Object.keys(achievements).length}</b>
-                <span>成就</span>
-              </div>
-              <div className="stat">
-                <b>{stats.gamesWon}</b>
-                <span>冠军次数</span>
-              </div>
+            <h3>📊 {GAME_MODES[hubMode].name}统计</h3>
+            <div className="stat-grid" aria-label={`${GAME_MODES[hubMode].name}统计`}>
+              {modeTiles(hubMode, stats, Object.keys(achievements).length).map(([label, value]) => (
+                <div className="stat" key={label}>
+                  <b>{value}</b>
+                  <span>{label}</span>
+                </div>
+              ))}
             </div>
             <Btn kind="ghost" size="sm" block className="" onClick={() => setScreen('collection')}>
               查看收藏与成就 →
             </Btn>
           </div>
 
+          {/* 最近的比赛记录只有德州（整场比赛才有名次）；其他玩法的战绩看上面的统计 */}
+          {hubMode === 'texas-holdem' && (
           <div className="mode-card">
-            <h3>🕘 最近游戏</h3>
+            <h3>🕘 最近德州比赛</h3>
             {recent.length === 0 && <div className="small muted">还没有完成的比赛，快去开一局吧！</div>}
             {recent.slice(0, 5).map((r, i) => (
               <div key={i} className="row small" style={{ padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
@@ -294,6 +279,7 @@ export function HubScreen() {
               </div>
             ))}
           </div>
+          )}
         </div>
       </div>
     </div>

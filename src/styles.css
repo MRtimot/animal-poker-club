@@ -1914,6 +1914,99 @@ h1, h2, h3 {
   color: rgba(233, 220, 198, 0.6);
 }
 
+/* 设置页：反馈链接用按钮的样子；版本号 */
+a.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+.app-version {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.5px;
+  opacity: 0.75;
+}
+
+/* 游客存档备份提醒（首页 / 大厅底部的小卡片，可以关闭） */
+.backup-hint {
+  position: fixed;
+  left: 18px;
+  bottom: calc(18px + var(--safe-b));
+  z-index: 45;
+  display: flex;
+  gap: 12px;
+  width: min(380px, calc(100vw - 36px));
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(26, 19, 14, 0.95), rgba(14, 10, 8, 0.97));
+  border: 1px solid rgba(214, 178, 110, 0.35);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5);
+  color: rgba(233, 220, 198, 0.85);
+  animation: backupHintIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes backupHintIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+.bh-icon {
+  font-size: 22px;
+  line-height: 1.2;
+}
+.bh-body b {
+  display: block;
+  font-family: Georgia, 'Times New Roman', 'Songti SC', serif;
+  color: #ecd3a0;
+  font-size: 15px;
+  letter-spacing: 0.5px;
+}
+.bh-body p {
+  margin: 4px 0 10px;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+.bh-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.bh-btn {
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 16px;
+  border: 1px solid rgba(214, 178, 110, 0.3);
+  background: transparent;
+  color: rgba(233, 220, 198, 0.85);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.bh-btn.primary {
+  background: linear-gradient(180deg, #d8b46a, #b58d45);
+  border-color: transparent;
+  color: #1a120c;
+  font-weight: 700;
+}
+.bh-btn.quiet {
+  border-color: transparent;
+  color: rgba(233, 220, 198, 0.55);
+}
+.bh-btn:focus-visible {
+  outline: 2px solid #ecd3a0;
+  outline-offset: 2px;
+}
+@media (max-width: 760px) {
+  .backup-hint {
+    left: 12px;
+    right: 12px;
+    width: auto;
+    bottom: calc(12px + var(--safe-b));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .backup-hint {
+    animation: none;
+  }
+}
+
 /* 自动保存状态 */
 .sync-badge {
   position: fixed;
@@ -5708,6 +5801,25 @@ html::backdrop {
   to {
     opacity: 1;
     transform: translate(-50%, 0) scale(1);
+  }
+}
+/* 牌桌上：右上角按钮下方（不挡顶部按钮与中间的庄家条） */
+.xc-reveal.in-game {
+  top: calc(var(--safe-top, 0px) + 64px);
+  left: auto;
+  right: calc(var(--safe-right, 0px) + 12px);
+  transform: none;
+  width: min(340px, calc(100vw - 24px));
+  animation-name: xcRevealInSide;
+}
+@keyframes xcRevealInSide {
+  from {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 @keyframes xcSweep {

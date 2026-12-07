@@ -1,10 +1,14 @@
 // 首页操作（Context）：所有按钮都连接到现有的真实页面，不做假功能
 import { createContext, useContext } from 'react';
 import type { HomeSectionId } from './homeTimeline';
+import type { GameMode } from '../../core/gameMode';
 
 /** 首页上的所有操作（全部连接到现有的真实页面，不做假功能） */
 export interface HomeActions {
+  /** 开始游戏；老玩家回到上次的玩法 */
   play: () => void;
+  /** 老玩家上次玩的玩法（首页主按钮显示“继续 · 21 点”）；新玩家为 null */
+  resume: GameMode | null;
   createRoom: () => void;
   joinRoom: () => void;
   aiMode: () => void;

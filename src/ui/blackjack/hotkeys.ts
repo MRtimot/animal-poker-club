@@ -9,3 +9,10 @@ export function hotkeyBlocked(e: KeyboardEvent): boolean {
   const tag = (e.target as HTMLElement)?.tagName;
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 }
+
+/**
+ * 调整下注的按钮（筹码、加减、清空、最大）：用鼠标 / 手指点击时不拿走键盘焦点。
+ * 否则点过筹码后按 Enter，浏览器会把 Enter 当成“再点一次这个筹码”（实测 25 变成 50），而不是确认下注。
+ * 用 Tab 移到按钮上再按 Enter / 空格仍然照常（键盘操作不受影响）。
+ */
+export const noMouseFocus = { onMouseDown: (e: { preventDefault: () => void }) => e.preventDefault() };

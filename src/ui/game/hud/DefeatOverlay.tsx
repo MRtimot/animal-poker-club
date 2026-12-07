@@ -81,7 +81,7 @@ export function DefeatOverlay({ gameOver = false }: { gameOver?: boolean }) {
                 <button type="button" className="dcine-btn primary" onClick={finishDefeat} autoFocus>
                   查看结果
                 </button>
-                <button type="button" className="dcine-btn" onClick={() => session.leave(mode === 'online' ? 'online' : 'home')}>
+                <button type="button" className="dcine-btn" onClick={() => session.leave(mode === 'online' ? 'online' : slot ? 'slots' : 'quick')}>
                   返回俱乐部
                 </button>
               </>
@@ -90,7 +90,7 @@ export function DefeatOverlay({ gameOver = false }: { gameOver?: boolean }) {
                 <button type="button" className="dcine-btn primary" onClick={finishDefeat} autoFocus>
                   {slot ? '回到机器' : house ? '回到牌桌' : '继续观战'}
                 </button>
-                <button type="button" className="dcine-btn" onClick={() => session.leave(mode === 'online' ? 'online' : 'home')}>
+                <button type="button" className="dcine-btn" onClick={() => session.leave(mode === 'online' ? 'online' : slot ? 'slots' : 'quick')}>
                   {mode === 'online' ? '离开房间' : '返回俱乐部'}
                 </button>
               </>
