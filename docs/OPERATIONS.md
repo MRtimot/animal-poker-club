@@ -37,13 +37,13 @@ npm run check:prod
 | 环境变量 | Vercel 面板 → Settings → Environment Variables | 只核对名字是否存在，**不要复制值到任何文件或聊天里**。建议 Production 设置 `APC_ALLOWED_ORIGINS=https://animal-poker-club.vercel.app`（这是网址，不是密钥）；环境变量要在下一次部署后才生效 |
 | 依赖漏洞 | `npm audit --omit=dev` | 生产依赖有高危以上漏洞就安排升级（升级后跑 `npm test`、`npm run build`，`api/ws.js` 要一起提交） |
 
-浏览器里的错误（JavaScript / React / Three.js / 音频 / 存档）目前只打到玩家自己的控制台，没有上报。需要时请玩家用问题报告模板附截图（见第 6 节）。
+浏览器里的错误（JavaScript / React / Three.js / 音频 / 存档）目前只打到玩家自己的控制台，没有上报。需要时请玩家用问题报告模板附截图（见第 6 节）。设置页的“报告问题”会打开预先填好版本、页面、画质、画面尺寸的 GitHub 问题页面；“复制诊断信息”另外带浏览器标识。两者都不含昵称、存档或令牌，游戏不会自动上传。
 
 ## 4. 发布与回滚
 
 ### 发布（需要明确批准）
 1. `npm test`、`npm run build` 全部通过；`api/ws.js` 有变化时和代码一起提交。
-2. 推送到 `main`；在 Vercel 面板确认生产部署完成、提交号正确。
+2. 推送到 `main`；在 Vercel 面板确认生产部署完成、提交号正确。没有面板时：线上 `index.html` 的 `<meta name="apc-build">`（设置页底部的“版本”）就是部署对应的提交短哈希（`1f0e92b` 起）。
 3. 跑 `npm run check:prod`；再手动打开网站玩一局。
 4. 在本文件第 7 节记一行发布记录。
 
@@ -89,6 +89,7 @@ GitHub Issues 有三个模板：问题报告（Bug Report）、功能建议（Fe
 | 2026-12-05 | 代码与 `ea8c2a9` 相同（所有分包文件与本机构建逐字节一致；主程序文件名不同，见运营报告） | 圣诞版 RC | `npm run check:prod` 6/6 通过；线上实测见 `docs/OPS_REPORT.md` |
 | 2026-12-05（推送 07:57 UTC） | `ad25de2`：GitHub 上 Vercel 状态 success（07:57:45 UTC）；生产网址主程序 `index-BBpWJhsd.js` 与本机构建相同；面板里的 Production 标记未核对 | `ws` 8.23.1 安全修复（OPS-01） | 部署后 `check:prod` 6/6、WebSocket 实测 16/16；2026-12-06 复查 6/6，分片上限探测确认线上已有新版 `ws` 的保护（见 `docs/OPS_REPORT.md`） |
 | 2026-12-06（推送 11:14 UTC） | `80baae0`：首页 11:15:33 UTC 更新，新响应头与来源限制生效（行为已验证）；GitHub 上的 Vercel 状态与面板未核对 | 第六阶段：来源限制安全默认值、Redis 命令超时与订阅失败修复、安全响应头、静态文件长期缓存 | `check:prod` 10/10；WebSocket 实测 16/16；来源实测与浏览器流程通过（见 `docs/OPS_REPORT.md`） |
+| 2026-12-07（推送 06:31 UTC） | `1f0e92b`：线上 `index.html` 的版本 meta 约 50 秒后变为 `1f0e92b`；生产网址主程序 `index-CqzICbNw.js` 与本机构建相同；GitHub 上的 Vercel 状态与面板未核对 | 产品升级第一批（Phase 7.1 路线图）：存档保护（持久存储申请、备份提醒）、四种玩法的统计与文案、单人牌桌返回大厅、反馈入口与版本号、界面小修；只改前端，`api/ws.js` 不变 | `check:prod` 10/10；线上首页新文案与“继续 · 玩法”、四种玩法合计局数生效，0 个页面错误；线上牌桌与在线房间、真机未实测 |
 
 ## 8. 事故记录模板
 
