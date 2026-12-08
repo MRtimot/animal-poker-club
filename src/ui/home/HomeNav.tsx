@@ -4,19 +4,23 @@ import { SeasonBadge } from '../season/SeasonUI';
 import type { HomeSectionId } from './homeTimeline';
 import { useHomeActions } from './homeActions';
 import { PremiumButton } from './PremiumButton';
+import { useLanguage, useT, type MessageKey } from '../../i18n';
 
-const LINKS: [string, HomeSectionId | 'top'][] = [
-  ['首页', 'top'],
-  ['牌桌', 'table'],
-  ['动物', 'animals'],
-  ['牌局', 'game'],
-  ['在线', 'online'],
-  ['AI', 'ai'],
+const LINKS: [MessageKey, HomeSectionId | 'top'][] = [
+  ['nav.top', 'top'],
+  ['nav.table', 'table'],
+  ['nav.animals', 'animals'],
+  ['nav.game', 'game'],
+  ['nav.online', 'online'],
+  ['nav.ai', 'ai'],
 ];
 
 export function HomeNav() {
   const a = useHomeActions();
   const [menu, setMenu] = useState(false);
+  const t = useT();
+  // 英文界面：品牌名本身就是英文，下面重复的英文小字不显示（D4）
+  const en = useLanguage() === 'en';
   // 菜单打开时按 Esc 关闭
   useEffect(() => {
     if (!menu) return;
@@ -30,59 +34,59 @@ export function HomeNav() {
   };
   return (
     <header className="home-nav" data-nav>
-      <button type="button" className="hn-brand" onClick={() => go('top')} aria-label="回到顶部">
+      <button type="button" className="hn-brand" onClick={() => go('top')} aria-label={t('common.backToTop')}>
         <span className="hn-mark" aria-hidden>
           ♠
         </span>
         <span className="hn-name">
-          动物扑克俱乐部
-          <small>ANIMAL POKER CLUB</small>
+          {t('brand.name')}
+          {!en && <small>ANIMAL POKER CLUB</small>}
         </span>
       </button>
       <SeasonBadge compact className="hn-season" />
-      <nav className="hn-links" aria-label="首页导航">
-        {LINKS.map(([t, id]) => (
+      <nav className="hn-links" aria-label={t('nav.label')}>
+        {LINKS.map(([k, id]) => (
           <button key={id} type="button" data-nav-link={id} onClick={() => go(id)}>
-            {t}
+            {t(k)}
           </button>
         ))}
       </nav>
       <div className="hn-right">
-        <button type="button" className="hn-icon" onClick={a.rules} title="游戏规则" aria-label="游戏规则">
+        <button type="button" className="hn-icon" onClick={a.rules} title={t('common.rules')} aria-label={t('common.rules')}>
           📖
         </button>
-        <button type="button" className="hn-icon" onClick={a.collection} title="我的收藏" aria-label="我的收藏">
+        <button type="button" className="hn-icon" onClick={a.collection} title={t('common.collection')} aria-label={t('common.collection')}>
           📚
         </button>
-        <button type="button" className="hn-icon" onClick={a.settings} title="设置" aria-label="设置">
+        <button type="button" className="hn-icon" onClick={a.settings} title={t('common.settings')} aria-label={t('common.settings')}>
           ⚙️
         </button>
         <PremiumButton variant="primary" onClick={a.play}>
-          开始游戏
+          {t('common.play')}
         </PremiumButton>
-        <button type="button" className="hn-menu" aria-label="打开菜单" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
+        <button type="button" className="hn-menu" aria-label={t('common.openMenu')} aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
           <i />
           <i />
         </button>
       </div>
       {menu && (
         <div className="hn-sheet" role="menu">
-          {LINKS.map(([t, id]) => (
+          {LINKS.map(([k, id]) => (
             <button key={id} type="button" role="menuitem" onClick={() => go(id)}>
-              {t}
+              {t(k)}
             </button>
           ))}
           <div className="hn-sheet-sep" />
           {(
             [
-              ['动物创建器', a.creator],
-              ['我的收藏', a.collection],
-              ['游戏规则', a.rules],
-              ['设置', a.settings],
+              ['common.creator', a.creator],
+              ['common.collection', a.collection],
+              ['common.rules', a.rules],
+              ['common.settings', a.settings],
             ] as const
-          ).map(([t, fn]) => (
+          ).map(([k, fn]) => (
             <button
-              key={t}
+              key={k}
               type="button"
               role="menuitem"
               onClick={() => {
@@ -90,7 +94,7 @@ export function HomeNav() {
                 fn();
               }}
             >
-              {t}
+              {t(k)}
             </button>
           ))}
         </div>

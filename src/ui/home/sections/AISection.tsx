@@ -5,6 +5,8 @@ import { pickLine } from '../../../core/character/dialogue';
 import { PERSONALITIES, DIFFICULTY_NAME } from '../../../core/ai/ai';
 import { SPECIES_MAP } from '../../../core/player/profile';
 import { playDialogue } from '../../../animation/dialoguePlayback';
+import { useLanguage, useT } from '../../../i18n';
+import { dialogueForLanguage } from '../../../i18n/dialogue';
 import { voice } from '../../../audio/voice';
 import { getHomeCast, RIVAL } from '../../../three/scenes/homeCast';
 import { Eyebrow, Reveal, StorySection } from '../HomeParts';
@@ -24,14 +26,24 @@ export function AISection() {
   }, [wolf.species]);
   const [note, setNote] = useState('');
   const [speaking, setSpeaking] = useState(false);
+  const t = useT();
+  // 当前语言下的两句示范台词；没有这一句时为 null：不显示气泡、不朗读（不把中文台词给英文玩家，D3）
+  const lang = useLanguage();
+  const think = dialogueForLanguage(lines.think.ref, lines.think.text, lang);
+  const call = dialogueForLanguage(lines.call.ref, lines.call.text, lang);
 
   const listen = async () => {
     if (speaking) return;
     setSpeaking(true);
     setNote('');
     try {
-      const r1 = await playDialogue(SPEAKER, lines.think.text, lines.think.ref, wolf, { name, bubble: false, withVoice: true });
-      if (r1 === 'spoken') await playDialogue(SPEAKER, lines.call.text, lines.call.ref, wolf, { name, bubble: false, withVoice: true });
+      // 当前语言还没有这两句台词：不朗读中文，说明一下（D3）
+      if (think === null || call === null) {
+        setNote(t('dialogue.unavailable'));
+        return;
+      }
+      const r1 = await playDialogue(SPEAKER, think, lines.think.ref, wolf, { name, bubble: false, withVoice: true });
+      if (r1 === 'spoken') await playDialogue(SPEAKER, call, lines.call.ref, wolf, { name, bubble: false, withVoice: true });
       if (r1 === 'off') setNote('角色语音已在设置中关闭');
       else if (r1 === 'text-only') setNote(voice.status() === 'ok' ? '请再点一次（浏览器需要先点击页面才能发声）' : '当前设备不支持角色语音，只显示字幕');
     } finally {
@@ -51,21 +63,25 @@ export function AISection() {
         </Reveal>
       </div>
       <div className="ai-dialogue" aria-live="off">
-        <Reveal at={0.44} out={0.62} span={0.04} className="ai-bubble">
-          <span className="ai-speaker">
-            {emoji} {name}
-          </span>
-          {lines.think.text}
-        </Reveal>
+        {think !== null && (
+          <Reveal at={0.44} out={0.62} span={0.04} className="ai-bubble">
+            <span className="ai-speaker">
+              {emoji} {name}
+            </span>
+            {think}
+          </Reveal>
+        )}
         <Reveal at={0.64} span={0.03} className="ai-action">
           {emoji} {name} · 跟注 400
         </Reveal>
-        <Reveal at={0.67} span={0.04} className="ai-bubble">
-          <span className="ai-speaker">
-            {emoji} {name}
-          </span>
-          {lines.call.text}
-        </Reveal>
+        {call !== null && (
+          <Reveal at={0.67} span={0.04} className="ai-bubble">
+            <span className="ai-speaker">
+              {emoji} {name}
+            </span>
+            {call}
+          </Reveal>
+        )}
       </div>
       <div className="story-copy story-left ai-cta">
         <Reveal at={0.74} span={0.08}>

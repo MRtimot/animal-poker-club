@@ -5,7 +5,7 @@ import { useCollection, ownedAll, TOTAL_ITEMS } from '../../store/collectionStor
 import { COLLECTION_TAB_KEY } from './CollectionReveal';
 import { ChristmasCollection } from './ChristmasCollection';
 import { useProfile } from '../../store/profileStore';
-import { RARITY_COLOR, RARITY_NAME, SPECIES, SPECIES_MAP } from '../../core/player/profile';
+import { RARITY_COLOR, RARITY_NAME, SPECIES } from '../../core/player/profile';
 import { ACHIEVEMENTS, isSpeciesUnlocked, levelFromXp, unlockText } from '../../progress/progression';
 import { HAND_NAME } from '../../core/poker/handEvaluator';
 import { Avatar, BackButton, Btn, LevelBar, Seg } from '../common/ui';
@@ -13,11 +13,14 @@ import { formatChips, timeAgo } from '../../utils/format';
 import { BlackjackStatsGrid } from '../blackjack/BlackjackStats';
 import { BaccaratStatsGrid } from '../baccarat/BaccaratStats';
 import { SlotStatsGrid } from '../slot/SlotStats';
+import { useLanguage } from '../../i18n';
+import { animalName } from '../../i18n/names';
 
 type Tab = 'xmas' | 'dex' | 'chars' | 'ach' | 'stats';
 const TABS: Tab[] = ['xmas', 'dex', 'chars', 'ach', 'stats'];
 
 export function CollectionScreen() {
+  const lang = useLanguage();
   const setScreen = useGame((s) => s.setScreen);
   const toast = useGame((s) => s.toast);
   const p = useProfile();
@@ -108,7 +111,7 @@ export function CollectionScreen() {
                   <div className="info">
                     <div className="name">{c.name}</div>
                     <div className="sub">
-                      {SPECIES_MAP[c.animal.species].name} · {timeAgo(c.createdAt)}
+                      {animalName(c.animal.species, lang)} · {timeAgo(c.createdAt)}
                     </div>
                   </div>
                   <Btn

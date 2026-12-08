@@ -6073,3 +6073,43 @@ html::backdrop {
     display: none;
   }
 }
+
+/* ───── 语言切换（Phase 7.2.3.2）：大厅抬头的紧凑版本（中 / EN） ───── */
+.lang-switch {
+  display: inline-flex;
+  flex: none;
+  padding: 2px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+}
+.lang-switch button {
+  min-width: 36px;
+  min-height: 32px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-dim, rgba(255, 255, 255, 0.66));
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+.lang-switch button:hover {
+  color: var(--text);
+}
+.lang-switch button.on {
+  background: linear-gradient(180deg, rgba(242, 201, 76, 0.35), rgba(224, 169, 42, 0.25));
+  color: #fff3c8;
+  box-shadow: 0 0 0 1px rgba(242, 201, 76, 0.55) inset;
+}
+.lang-switch button:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+}
+/* 英文界面：拉丁字体在前（中文字体保留在后面，玩家的中文昵称照常显示） */
+html[lang='en'] {
+  --font: system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+}

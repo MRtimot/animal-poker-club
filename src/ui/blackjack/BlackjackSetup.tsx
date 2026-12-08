@@ -17,6 +17,7 @@ import { enterOnEntryGesture } from '../../display/fullscreen';
 import { formatChips } from '../../utils/format';
 import { Btn, Seg } from '../common/ui';
 import { CtaLabel, HubCta } from '../home/hubCta';
+import { useT } from '../../i18n';
 import { BlackjackRulesModal } from './BlackjackRules';
 
 const COMPANIONS: AIPersonality[] = ['luckyRabbit', 'aggressiveFox', 'cautiousPanda'];
@@ -33,6 +34,7 @@ export function BlackjackSetup() {
   const [dealer, setDealer] = useState<DealerChoice>('auto');
   const [mates, setMates] = useState(1);
   const [starting, setStarting] = useState(false);
+  const tr = useT();
   const [rules, setRules] = useState(false);
   const lock = useRef(false);
   const t = TABLE_TIERS.find((x) => x.id === tier) ?? TABLE_TIERS[0];
@@ -126,7 +128,7 @@ export function BlackjackSetup() {
       </div>
       <HubCta>
         <Btn size="lg" block onClick={start} disabled={starting}>
-          {starting ? '正在入座……' : <CtaLabel icon="♠" zh="开始 · 21 点" en="PLAY BLACKJACK" />}
+          {starting ? tr('hub.seating') : <CtaLabel icon="♠" id="blackjack" />}
         </Btn>
       </HubCta>
       <div className="bj-mini-stats" aria-label="21 点战绩">

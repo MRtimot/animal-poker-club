@@ -10,11 +10,12 @@
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="动物扑克俱乐部" />
     <meta property="og:title" content="动物扑克俱乐部 · Animal Poker Club" />
-    <meta property="og:description" content="每一张牌，都有自己的故事。3D 动物扑克俱乐部：德州扑克、21 点、百家乐、老虎机，AI 对战与好友在线房间，全程虚拟筹码。" />
+    <meta property="og:description" content="每一张牌，都有自己的故事。3D 动物扑克俱乐部：德州扑克、21 点、百家乐、老虎机，AI 对战与好友在线房间，全程虚拟筹码。Every card has a story: Texas Hold’em, Blackjack, Baccarat and slots with animals, AI and friends. Virtual chips only." />
     <meta property="og:locale" content="zh_CN" />
+    <meta property="og:locale:alternate" content="en_US" />
     <meta name="twitter:card" content="summary" />
     <meta name="twitter:title" content="动物扑克俱乐部 · Animal Poker Club" />
-    <meta name="twitter:description" content="每一张牌，都有自己的故事。3D 动物扑克俱乐部：德州扑克、21 点、百家乐、老虎机，免费游玩。" />
+    <meta name="twitter:description" content="每一张牌，都有自己的故事。3D 动物扑克俱乐部：德州扑克、21 点、百家乐、老虎机，免费游玩。Every card has a story: a 3D animal poker club. Free to play." />
     <!--
       电脑版加载页（PC ONLY）：首屏关键样式内联，保证第一帧就是完整的加载页（不依赖主样式表与脚本）。
       只在电脑版条件下显示（与 src/utils/pc.ts 的 PC_QUERY 一致）；手机与平板显示下面单独设计的 .apm 竖版加载页。
@@ -335,6 +336,18 @@
     <script>
       // 加载页显示期间（电脑版与手机版都一样），首页的开场动画（标题、按钮、入口）先不播放，揭幕时再开始
       document.documentElement.classList.add('apc-booting');
+      // 界面语言（D1）：玩家选过的语言保存在 apc-settings；第一帧之前先设置 <html lang> 与标题，
+      // 加载页的文字由 <body> 末尾的脚本按 data-en 换成英文，英文玩家不会先看到一闪而过的中文。
+      // 第一次进入、设置损坏或没有选过：保持简体中文。
+      (function () {
+        try {
+          var s = JSON.parse(localStorage.getItem('apc-settings') || 'null');
+          if (s && s.state && s.state.language === 'en') {
+            document.documentElement.lang = 'en';
+            document.title = 'Animal Poker Club · Virtual Card Games';
+          }
+        } catch (e) {}
+      })();
     </script>
   </head>
   <body>
@@ -345,17 +358,17 @@
         <div class="apm-layer apm-vignette" aria-hidden="true"></div>
         <div class="apm-center">
           <div class="apm-emblem" aria-hidden="true">♠</div>
-          <div class="apm-eyebrow" aria-hidden="true">ANIMAL POKER CLUB</div>
-          <h1 class="apm-title">动物扑克俱乐部</h1>
-          <div class="apm-tagline">每一张牌，都有自己的故事。</div>
+          <div class="apm-eyebrow" aria-hidden="true" data-en-hide>ANIMAL POKER CLUB</div>
+          <h1 class="apm-title" data-en="Animal Poker Club">动物扑克俱乐部</h1>
+          <div class="apm-tagline" data-en="Every card has a story.">每一张牌，都有自己的故事。</div>
           <div class="apm-meter">
-            <div class="apl-track" role="progressbar" aria-label="加载进度" aria-valuetext="正在打开俱乐部"><i class="apl-scan"></i></div>
+            <div class="apl-track" role="progressbar" aria-label="加载进度" aria-valuetext="正在打开俱乐部" data-en-label="Loading progress" data-en-valuetext="Opening the club"><i class="apl-scan"></i></div>
             <div class="apl-pct none" aria-hidden="true"></div>
-            <div class="apl-status" aria-live="polite">正在打开俱乐部</div>
+            <div class="apl-status" aria-live="polite" data-en="Opening the club">正在打开俱乐部</div>
           </div>
         </div>
-        <div class="apm-notice" role="note" aria-label="虚拟游戏，仅供娱乐，不涉及真钱赌博"><span aria-hidden="true">VIRTUAL GAME • FOR ENTERTAINMENT ONLY</span><span aria-hidden="true">虚拟游戏 · 仅供娱乐 · 不涉及真钱赌博</span></div>
-        <div class="apm-credits" aria-hidden="true"><span><b>创始人</b>T · Founder of APEX</span><span><b>游戏测试员</b>熊</span></div>
+        <div class="apm-notice" role="note" aria-label="虚拟游戏，仅供娱乐，不涉及真钱赌博" data-en-label="Virtual game for entertainment only. No real-money gambling."><span aria-hidden="true">VIRTUAL GAME • FOR ENTERTAINMENT ONLY</span><span aria-hidden="true" data-en="NO REAL-MONEY GAMBLING">虚拟游戏 · 仅供娱乐 · 不涉及真钱赌博</span></div>
+        <div class="apm-credits" aria-hidden="true"><span><b data-en-hide>创始人</b>T · Founder of APEX</span><span><b data-en="Game Tester">游戏测试员</b>熊</span></div>
       </div>
       <div class="apl apl-boot" aria-busy="true">
         <div class="apl-layer apl-room" aria-hidden="true"></div>
@@ -364,19 +377,33 @@
         <div class="apl-layer apl-dust" aria-hidden="true"></div>
         <div class="apl-layer apl-vignette" aria-hidden="true"></div>
         <div class="apl-center">
-          <div class="apl-eyebrow" aria-hidden="true"><i></i>ANIMAL POKER CLUB<i></i></div>
-          <h1 class="apl-title">动物扑克俱乐部</h1>
+          <div class="apl-eyebrow" aria-hidden="true" data-en-hide><i></i>ANIMAL POKER CLUB<i></i></div>
+          <h1 class="apl-title" data-en="Animal Poker Club">动物扑克俱乐部</h1>
           <div class="apl-suit" aria-hidden="true">♠</div>
           <div class="apl-meter">
-            <div class="apl-track" role="progressbar" aria-label="加载进度" aria-valuetext="正在打开俱乐部"><i class="apl-scan"></i></div>
+            <div class="apl-track" role="progressbar" aria-label="加载进度" aria-valuetext="正在打开俱乐部" data-en-label="Loading progress" data-en-valuetext="Opening the club"><i class="apl-scan"></i></div>
             <div class="apl-pct none" aria-hidden="true"></div>
-            <div class="apl-status" aria-live="polite">正在打开俱乐部</div>
+            <div class="apl-status" aria-live="polite" data-en="Opening the club">正在打开俱乐部</div>
           </div>
         </div>
-        <div class="apl-notice" role="note" aria-label="虚拟游戏，仅供娱乐，不涉及真钱赌博"><span aria-hidden="true">VIRTUAL GAME • FOR ENTERTAINMENT ONLY</span><span aria-hidden="true">虚拟游戏 · 仅供娱乐 · 不涉及真钱赌博 · NO REAL-MONEY GAMBLING</span></div>
-        <div class="apl-credits" aria-hidden="true"><b>创始人</b> T · Founder of APEX<span>·</span><b>游戏测试员</b> 熊</div>
+        <div class="apl-notice" role="note" aria-label="虚拟游戏，仅供娱乐，不涉及真钱赌博" data-en-label="Virtual game for entertainment only. No real-money gambling."><span aria-hidden="true">VIRTUAL GAME • FOR ENTERTAINMENT ONLY</span><span aria-hidden="true" data-en="NO REAL-MONEY GAMBLING">虚拟游戏 · 仅供娱乐 · 不涉及真钱赌博 · NO REAL-MONEY GAMBLING</span></div>
+        <div class="apl-credits" aria-hidden="true"><b data-en-hide>创始人</b> T · Founder of APEX<span>·</span><b data-en="Game Tester">游戏测试员</b> 熊</div>
       </div>
     </div>
+    <script>
+      // 英文玩家：在第一帧之前把加载页换成英文（文字与 src/i18n/messages/en.ts 一致，测试会核对）
+      (function () {
+        if (document.documentElement.lang !== 'en') return;
+        var q = document.querySelectorAll('[data-en],[data-en-label],[data-en-valuetext],[data-en-hide]');
+        for (var i = 0; i < q.length; i++) {
+          var e = q[i];
+          if (e.hasAttribute('data-en-hide')) e.style.display = 'none';
+          if (e.hasAttribute('data-en')) e.textContent = e.getAttribute('data-en');
+          if (e.hasAttribute('data-en-label')) e.setAttribute('aria-label', e.getAttribute('data-en-label'));
+          if (e.hasAttribute('data-en-valuetext')) e.setAttribute('aria-valuetext', e.getAttribute('data-en-valuetext'));
+        }
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

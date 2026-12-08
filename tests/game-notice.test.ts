@@ -95,8 +95,18 @@ describe('游戏说明：不阻塞加载、与加载页衔接', () => {
     for (const f of ['index.html', 'src/ui/boot/PremiumLoader.tsx', 'src/ui/boot/MobileLoader.tsx']) {
       const s = read(f);
       expect(s).toContain('VIRTUAL GAME • FOR ENTERTAINMENT ONLY');
-      expect(s).toContain('不涉及真钱赌博');
     }
+    expect(html).toContain('不涉及真钱赌博');
+    // React 版的提示文字移到了字典（Phase 7.2.3.2）：中文与原来相同，英文同样说明不涉及真钱
+    for (const f of ['src/ui/boot/PremiumLoader.tsx', 'src/ui/boot/MobileLoader.tsx']) {
+      const s = read(f);
+      expect(s, f).toContain("t('loading.noticeLine')");
+      expect(s, f).toContain("aria-label={t('loading.notice')}");
+      expect(s, f).toContain("'NO REAL-MONEY GAMBLING'");
+    }
+    expect(read('src/i18n/messages/zh-CN.ts')).toContain("notice: '虚拟游戏，仅供娱乐，不涉及真钱赌博'");
+    expect(read('src/i18n/messages/zh-CN.ts')).toContain("noticeLine: '虚拟游戏 · 仅供娱乐 · 不涉及真钱赌博'");
+    expect(read('src/i18n/messages/en.ts')).toContain("notice: 'Virtual game for entertainment only. No real-money gambling.'");
   });
 
   it('各模式与在线房间页面都有虚拟游戏标识', () => {

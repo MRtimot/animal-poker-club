@@ -18,6 +18,7 @@ import { enterOnEntryGesture } from '../../display/fullscreen';
 import { formatChips } from '../../utils/format';
 import { Btn, Seg } from '../common/ui';
 import { CtaLabel, HubCta } from '../home/hubCta';
+import { useT } from '../../i18n';
 import { BaccaratRulesModal } from './BaccaratRules';
 import { BacCosmetics } from './Cosmetics';
 
@@ -35,6 +36,7 @@ export function BaccaratSetup() {
   const [dealer, setDealer] = useState<DealerChoice>('auto');
   const [mates, setMates] = useState(2);
   const [starting, setStarting] = useState(false);
+  const tr = useT();
   const [rules, setRules] = useState(false);
   const [look, setLook] = useState(false);
   const lock = useRef(false);
@@ -147,7 +149,7 @@ export function BaccaratSetup() {
       </div>
       <HubCta>
         <Btn size="lg" block onClick={start} disabled={starting}>
-          {starting ? '正在入座……' : <CtaLabel icon="♦" zh="开始 · 百家乐" en="PLAY BACCARAT" />}
+          {starting ? tr('hub.seating') : <CtaLabel icon="♦" id="baccarat" />}
         </Btn>
       </HubCta>
       <div className="bj-mini-stats" aria-label="百家乐战绩">

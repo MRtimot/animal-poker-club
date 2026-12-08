@@ -25,6 +25,9 @@ import { useCollection, equipped } from '../../store/collectionStore';
 import { voice } from '../../audio/voice';
 import { CREATOR_SPEAKER } from '../../three/scenes/ShowcaseScenes';
 import { nicknameError } from '../../core/account/types';
+import { useLanguage, useT } from '../../i18n';
+import { animalName } from '../../i18n/names';
+import { dialogueForLanguage } from '../../i18n/dialogue';
 
 type Tab = 'species' | 'look' | 'face' | 'outfit' | 'hat' | 'glasses' | 'acc' | 'voice';
 const TABS: { id: Tab; label: string }[] = [
@@ -52,6 +55,7 @@ const PREVIEW_ANIMS: { name: AnimName; label: string }[] = [
 ];
 
 export function CreatorScreen({ onAnim }: { onAnim: (a: { name: AnimName; start: number }) => void }) {
+  const lang = useLanguage();
   const setScreen = useGame((s) => s.setScreen);
   const toast = useGame((s) => s.toast);
   const name = useProfile((s) => s.name);
@@ -115,7 +119,7 @@ export function CreatorScreen({ onAnim }: { onAnim: (a: { name: AnimName; start:
                     >
                       {!ok && <span className="lock">🔒</span>}
                       <span className="e">{s.emoji}</span>
-                      <span className="n">{s.name}</span>
+                      <span className="n">{animalName(s.id, lang)}</span>
                       <span className="r" style={{ color: RARITY_COLOR[s.rarity] }}>
                         {RARITY_NAME[s.rarity]}
                       </span>
@@ -359,13 +363,21 @@ function VoiceTab({ animal, name, onChange }: { animal: AnimalConfig; name: stri
   const persona = PERSONALITIES_BY_SPECIES[animal.species];
   const [line, setLine] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
+  const tr = useT();
   const setVoice = (patch: Partial<typeof v>) => onChange({ ...animal, voice: { ...v, ...patch } });
 
   const tryVoice = async () => {
     const sample = pickLine({ id: CREATOR_SPEAKER, species: animal.species, style: profile.style, catchphrase: animal.catchphrase, isAI: true }, animal.catchphrase ? 'catchphrase' : 'greet', Math.random);
     if (!sample) return;
-    setLine(sample.text);
-    const r = await playDialogue(CREATOR_SPEAKER, sample.text, sample.ref, animal, { name: name || persona.name, bubble: false });
+    // 当前语言还没有这句台词（玩家自己写的口头禅除外）：不朗读中文，说明一下（D3）
+    const text = dialogueForLanguage(sample.ref, sample.text);
+    if (text === null) {
+      setLine(null);
+      setResult(tr('dialogue.unavailable'));
+      return;
+    }
+    setLine(text);
+    const r = await playDialogue(CREATOR_SPEAKER, text, sample.ref, animal, { name: name || persona.name, bubble: false });
     setResult(r === 'spoken' ? null : r === 'text-only' ? voiceUnavailableText() : r === 'off' ? '角色语音已在设置中关闭，只播放了说话动画' : null);
   };
 

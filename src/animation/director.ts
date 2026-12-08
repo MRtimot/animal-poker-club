@@ -1,7 +1,6 @@
 // 事件导演：把服务器 / 本地引擎产生的牌局事件转换为动物动作、筹码飞行、音效和镜头
 import { useEffect, useRef } from 'react';
-import { renderDialogue } from '../core/character/dialogue';
-import { useSettings } from '../store/settingsStore';
+import { localizeDialogue } from '../i18n/dialogue';
 import { TimerBag } from './timerBag';
 import type { TableView } from '../core/game/view';
 import type { GameEvent } from '../core/table/types';
@@ -413,7 +412,10 @@ export function useChatReactions(view: TableView | null, bj: BlackjackView | nul
         const dealer = bj?.dealer.profile.animal ?? bac?.dealer.profile.animal;
         const animal = m.from === DEALER_ID ? dealer : (view ?? bj ?? bac)?.players.find((p) => p.id === m.from)?.profile.animal;
         if (!animal) continue;
-        void playDialogue(m.from, renderDialogue(m.dialogue, m.text, useSettings.getState().profanity), m.dialogue, animal, { name: m.name });
+        // 当前语言没有这一句台词：不显示、不朗读（不会把中文台词给英文玩家，D3）
+        const line = localizeDialogue(m.dialogue, m.text);
+        if (line === null) continue;
+        void playDialogue(m.from, line, m.dialogue, animal, { name: m.name });
         continue;
       }
       fx.bubble(m.from, m.text, m.kind === 'emote' ? 'emote' : 'chat');

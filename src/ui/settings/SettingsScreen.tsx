@@ -15,6 +15,8 @@ import { PROFANITY_LEVELS, PROFANITY_NAME } from '../../core/character/profanity
 import type { SeasonPreference } from '../../core/season/season';
 import { useSeason } from '../../store/seasonStore';
 import { appVersion, bugReportUrl, diagnosticsText, feedbackUrl, type DiagnosticsInput } from '../../utils/diagnostics';
+import { useLanguage, useT } from '../../i18n';
+import { LanguageSwitch } from '../common/LanguageSwitch';
 
 /** iPhone / iPad（包括“桌面版网站”模式的 iPad） */
 const IS_IOS = typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
@@ -252,14 +254,17 @@ export function SettingsScreen() {
   const canLogin = useAccount((s) => !!s.config && s.config.accounts !== false && (!!s.config.googleClientId || s.config.devLogin));
   const [url, setUrl] = useState(serverUrl);
   const [confirm, setConfirm] = useState(false);
+  const t = useT();
+  const en = useLanguage() === 'en';
 
   return (
     <div className="screen side-screen">
-      <BackButton onClick={() => setScreen('home')} label="首页" />
+      <BackButton onClick={() => setScreen('home')} label={t('common.home')} />
       <div className="panel side-panel">
         <div className="panel-head">
-          <h2 className="grow">⚙️ 设置</h2>
+          <h2 className="grow">{t('settings.title')}</h2>
         </div>
+        <LanguageSwitch />
         <QuickSettings />
         <div className="field" style={{ marginTop: 10 }}>
           <label>在线服务器地址（留空 = 使用默认的游戏服务器）</label>
@@ -301,45 +306,53 @@ export function SettingsScreen() {
             </Btn>
           ) : (
             <Btn kind="red" onClick={() => setConfirm(true)}>
-              🗑️ 重置本机游客数据
+              {t('settings.resetData')}
             </Btn>
           )}
         </div>
         <div className="grow" />
         <p className="small muted" style={{ marginTop: 16, lineHeight: 1.7 }}>
-          《动物扑克俱乐部》是一款虚拟娱乐游戏：只使用虚拟金币与筹码，没有充值、提现、现实货币兑换或任何真钱玩法，虚拟金币也不能在玩家之间转让。
+          {t('settings.disclaimer')}
           <br />
-          <span lang="en">This game is designed as a virtual entertainment experience and does not provide real-money gambling or wagering services.</span>
-          <br />{signedIn ? '你的游戏进度保存在云端服务器，设置会自动同步到你的其他设备。' : canLogin ? '游客数据只保存在这台设备的浏览器中，登录后可以保存到云端。' : '你的进度只保存在这台设备的浏览器中，可以在上方导出存档备份。在线房间只在服务器运行期间存在。'}
+          {/* 中文界面保留原来的英文声明；英文界面上面那句已经是英文，不重复（D4） */}
+          {!en && (
+            <>
+              <span lang="en">This game is designed as a virtual entertainment experience and does not provide real-money gambling or wagering services.</span>
+              <br />
+            </>
+          )}
+          {signedIn ? t('settings.storageCloud') : canLogin ? t('settings.storageGuestLogin') : t('settings.storageGuest')}
           <br />
-          创始人：<b className="gold">T</b>（Founder of APEX）
+          {t('settings.founder')}
+          <b className="gold">T</b>
+          {en ? ' (Founder of APEX)' : '（Founder of APEX）'}
           <br />
-          <span className="app-version">版本 {appVersion()}</span>
+          <span className="app-version">{t('common.version', { version: appVersion() })}</span>
         </p>
       </div>
       {confirm && (
         <Modal
-          title="确定要重置吗？"
+          title={t('settings.resetTitle')}
           onClose={() => setConfirm(false)}
           actions={
             <>
               <Btn kind="ghost" onClick={() => setConfirm(false)}>
-                取消
+                {t('common.cancel')}
               </Btn>
               <Btn
                 kind="red"
                 onClick={() => {
                   resetAll();
                   setConfirm(false);
-                  toast('所有数据已重置');
+                  toast(t('settings.resetDone'));
                 }}
               >
-                重置
+                {t('settings.resetConfirm')}
               </Btn>
             </>
           }
         >
-          <p className="muted">等级、经验、成就、统计和保存的角色都会被清除，且无法恢复。</p>
+          <p className="muted">{t('settings.resetBody')}</p>
         </Modal>
       )}
     </div>

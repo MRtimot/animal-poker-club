@@ -1,6 +1,7 @@
 // 在线牌桌的连接横幅：短暂的换连接 / 网络抖动（不到 1.5 秒）不显示，避免频繁闪烁
 import { useEffect, useState } from 'react';
 import { useGame } from '../../../store/gameStore';
+import { useT } from '../../../i18n';
 
 /** 断线多久之后才算“连接中断”（显示横幅、锁定操作） */
 export const CONN_LOST_DELAY = 1500;
@@ -27,19 +28,21 @@ export function useConnLost() {
 export function ConnBanner() {
   const restarting = useGame((s) => s.serverRestarting);
   const lost = useConnLost();
+  const t = useT();
   if (!lost) return null;
   return (
     <div className="conn-banner" role="alert">
-      {restarting ? '⚠️ 服务器正在重启，正在重新连接…' : '⚠️ 连接中断，正在重新连接…（你的座位会保留）'}
+      {restarting ? t('conn.restarting') : t('conn.lost')}
     </div>
   );
 }
 
 /** 行动区 / 下注区停用时盖在上面的说明（不拦截点击之外的东西：按钮本身已经 disabled） */
 export function ConnLockNote() {
+  const t = useT();
   return (
     <div className="conn-lock-note" role="status">
-      正在重新连接… 连上后可以继续操作
+      {t('conn.lockNote')}
     </div>
   );
 }

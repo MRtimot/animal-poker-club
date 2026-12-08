@@ -44,6 +44,7 @@ import { useBaccaratDirector } from './animation/baccarat/useBaccaratDirector';
 import { useBaccaratProgress } from './progress/baccaratTracker';
 import { useSlotDirector } from './animation/slot/useSlotDirector';
 import { useSeasonDirector } from './animation/season/useSeasonDirector';
+import { t, useLanguage } from './i18n';
 
 const DPR: Record<Quality, [number, number]> = { low: [0.75, 1], medium: [1, 1.5], high: [1, 2], ultra: [1.5, 2] };
 
@@ -266,12 +267,8 @@ class SceneErrorBoundary extends Component<{ children: ReactNode; resetKey: stri
           <div className="webgl-fallback" aria-hidden />
           {/* 提示不能放在背景里面：背景是固定定位的全屏层，会把提示压在整个界面层（牌桌操作栏、页面）下面，“重试”按不到 */}
           <div className={`webgl-fallback-note${this.props.resetKey === 'game' ? ' in-game' : ''}`} role="status">
-            <b>😿 3D 场景无法显示</b>
-            <span>
-              {isLoadError(this.state.error)
-                ? '3D 画面没有下载完成，可能是网络不稳定。页面其他功能仍可使用，网络恢复后点“重试”。'
-                : '浏览器可能不支持 WebGL 或显卡驱动有问题。页面其他功能仍可使用；也可以在设置中把画质调到「低」后重试。'}
-            </span>
+            <b>{t('error.sceneTitle')}</b>
+            <span>{isLoadError(this.state.error) ? t('error.sceneNetwork') : t('error.sceneWebgl')}</span>
             <Btn
               size="sm"
               kind="ghost"
@@ -281,7 +278,7 @@ class SceneErrorBoundary extends Component<{ children: ReactNode; resetKey: stri
                 this.props.onRetry();
               }}
             >
-              重试
+              {t('common.retry')}
             </Btn>
           </div>
         </>
@@ -313,9 +310,9 @@ class ScreenErrorBoundary extends Component<{ children: ReactNode; screen: Scree
     return (
       <div className="screen-error" role="alert">
         <div className="panel screen-error-card">
-          <h2>😿 这个页面出了点问题</h2>
-          <p className="muted">别担心，你的等级、金币、动物和存档都安全。返回首页后可以继续游戏。</p>
-          <p className="small muted">错误信息：{this.state.error}</p>
+          <h2>{t('error.pageTitle')}</h2>
+          <p className="muted">{t('error.pageBody')}</p>
+          <p className="small muted">{t('common.errorDetail', { message: this.state.error })}</p>
           <Btn
             onClick={() => {
               session.leave('home');
@@ -323,7 +320,7 @@ class ScreenErrorBoundary extends Component<{ children: ReactNode; screen: Scree
               this.setState({ error: null });
             }}
           >
-            🏠 返回首页
+            {t('common.backToHome')}
           </Btn>
         </div>
       </div>
@@ -365,9 +362,9 @@ class RootErrorBoundary extends Component<{ children: ReactNode }, { error: stri
     return (
       <div className="screen-error" role="alert">
         <div className="panel screen-error-card">
-          <h2>😿 游戏出了点问题</h2>
-          <p className="muted">你的等级、金币、动物和存档都安全。返回首页后可以继续游戏。</p>
-          <p className="small muted">错误信息：{this.state.error}</p>
+          <h2>{t('error.appTitle')}</h2>
+          <p className="muted">{t('error.appBody')}</p>
+          <p className="small muted">{t('common.errorDetail', { message: this.state.error })}</p>
           <Btn
             onClick={() => {
               session.leave('home');
@@ -375,7 +372,7 @@ class RootErrorBoundary extends Component<{ children: ReactNode }, { error: stri
               this.setState((s) => ({ error: null, generation: s.generation + 1 }));
             }}
           >
-            🏠 返回首页
+            {t('common.backToHome')}
           </Btn>
         </div>
       </div>
@@ -450,6 +447,8 @@ function AppContent() {
   const hasView = useGame((s) => s.view !== null || s.bj !== null || s.bac !== null || s.slot !== null);
   const room = useGame((s) => s.room);
   const quality = useSettings((s) => s.quality);
+  // 语言改变时重新渲染（下面的加载提示与错误画面用 t() 取文字）
+  useLanguage();
   const [ready, setReady] = useState(false);
   const shadows = useMemo(
     () => (quality !== 'low' ? { enabled: true, type: quality === 'medium' ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap } : false),
@@ -557,7 +556,7 @@ function AppContent() {
       </QuietBoundary>
       <div className="overlay">
         <ScreenErrorBoundary screen={screen}>
-        <Suspense fallback={<div className="screen-loading" aria-live="polite">正在打开…</div>}>
+        <Suspense fallback={<div className="screen-loading" aria-live="polite">{t('common.opening')}</div>}>
         {screen === 'home' && <HomeScreen />}
         {screen === 'login' && <LoginScreen />}
         {screen === 'onboarding' && <OnboardingScreen />}
@@ -573,9 +572,9 @@ function AppContent() {
         {screen === 'game' && hasView && <HudConnector />}
         {screen === 'game' && !hasView && (
           <div className="entering-table">
-            <div className="next-hand">正在进入牌桌…</div>
+            <div className="next-hand">{t('common.enteringTable')}</div>
             <Btn kind="ghost" size="sm" onClick={() => session.leave('home')}>
-              🏠 返回首页
+              {t('common.backToHome')}
             </Btn>
           </div>
         )}

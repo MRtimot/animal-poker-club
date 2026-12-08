@@ -4,8 +4,7 @@
 import { useEffect, useRef } from 'react';
 import { useSeason } from '../../store/seasonStore';
 import { machineLook } from './profiles';
-import { useSettings } from '../../store/settingsStore';
-import { renderDialogue } from '../../core/character/dialogue';
+import { localizeDialogue } from '../../i18n/dialogue';
 import { DialogueDirector } from '../../core/character/dialogue';
 import { slotEvent, type SlotMoment } from '../../core/slot/dialogue';
 import { SLOT_HOSTS } from '../../core/slot/hosts';
@@ -82,7 +81,10 @@ export function useSlotDirector(view: SlotView | null) {
     const host = SLOT_HOSTS[v.machineId];
     const line = talk.consider({ id: SLOT_HOST_ID, species: host.species, isAI: true }, slotEvent(host.tag, moment), v.round);
     if (!line || !dialogueAllowed(line.ref)) return;
-    void playDialogue(SLOT_HOST_ID, renderDialogue(line.ref, line.text, useSettings.getState().profanity), line.ref, host.animal, { name: host.name });
+    // 当前语言没有这一句主持台词：不显示、不朗读（D3）
+    const text = localizeDialogue(line.ref, line.text);
+    if (text === null) return;
+    void playDialogue(SLOT_HOST_ID, text, line.ref, host.animal, { name: host.name });
   };
 
   const ensureAmbience = (v: SlotView) => {

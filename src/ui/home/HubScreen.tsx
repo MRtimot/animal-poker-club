@@ -19,6 +19,9 @@ import { enterOnEntryGesture } from '../../display/fullscreen';
 import { VirtualTag } from '../notice/GameNotice';
 import { modeTiles } from './hubStats';
 import { CtaLabel, HubCta, HubCtaContext } from './hubCta';
+import { useLanguage, useT } from '../../i18n';
+import { animalName } from '../../i18n/names';
+import { LanguageSwitch } from '../common/LanguageSwitch';
 
 const P_KEYS = Object.keys(PERSONALITIES) as AIPersonality[];
 const DIFFS: AIDifficulty[] = ['easy', 'normal', 'hard', 'expert'];
@@ -69,6 +72,8 @@ export function HubScreen() {
   const recent = useProfile((s) => s.recent);
   const achievements = useProfile((s) => s.achievements);
 
+  const t = useT();
+  const lang = useLanguage();
   const [count, setCount] = useState(4);
   const [difficulty, setDifficulty] = useState<AIDifficulty>('easy');
   const [chips, setChips] = useState(1000);
@@ -124,20 +129,21 @@ export function HubScreen() {
 
   return (
     <div className="screen side-screen">
-      <BackButton onClick={() => setScreen('home')} label="首页" />
+      <BackButton onClick={() => setScreen('home')} label={t('common.home')} />
       <HubCtaContext.Provider value={ctaEl}>
       <div className="panel side-panel hub-panel">
         <div className="panel-head">
           <Avatar animal={animal} frame={flair?.frame} />
           <div className="grow">
-            <h2>扑克大厅</h2>
+            <h2>{t('hub.title')}</h2>
             {flair?.title && <span className="flair-title">{flair.title}</span>}
             <div className="small muted">
-              {name} · {SPECIES_MAP[animal.species].name}
+              {name} · {animalName(animal.species, lang)}
             </div>
           </div>
+          <LanguageSwitch compact />
           <Btn kind="ghost" size="sm" onClick={() => setScreen('creator')}>
-            换装
+            {t('hub.outfit')}
           </Btn>
         </div>
         <LevelBar />
@@ -220,7 +226,7 @@ export function HubScreen() {
             </div>
             <HubCta>
               <Btn size="lg" block onClick={start} disabled={starting}>
-                {starting ? '正在进入牌桌……' : <CtaLabel icon="🃏" zh="开始对局 · 德州扑克" en="PLAY TEXAS HOLD’EM" />}
+                {starting ? t('hub.entering') : <CtaLabel icon="🃏" id="texas" />}
               </Btn>
             </HubCta>
           </div>

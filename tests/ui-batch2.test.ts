@@ -181,7 +181,9 @@ describe('UI2-03 在线断线时停用操作', () => {
   it('停用时变暗、不能点，并显示原因', () => {
     const css = read('src/ui/game/hud/gameHud.css');
     expect(css).toMatch(/\.bac-panel\.offline > :not\(\.conn-lock-note\) \{\n  opacity: 0\.38;\n  filter: saturate\(0\.4\);\n  pointer-events: none;/);
-    expect(read('src/ui/game/hud/ConnBanner.tsx')).toMatch(/正在重新连接… 连上后可以继续操作/);
+    // 文字移到了字典（Phase 7.2.3.2）：中文与原来相同
+    expect(read('src/ui/game/hud/ConnBanner.tsx')).toMatch(/t\('conn\.lockNote'\)/);
+    expect(read('src/i18n/messages/zh-CN.ts')).toMatch(/lockNote: '正在重新连接… 连上后可以继续操作'/);
   });
 });
 
@@ -196,12 +198,17 @@ describe('UI2-04 大厅主按钮', () => {
     expect(css).toMatch(/\.hub-cta-bar:empty \{\n  display: none;/);
   });
   it('四种玩法：同一种文案格式、金色主按钮（不再是酒红色）', () => {
+    // 文案移到了字典（Phase 7.2.3.2）：按玩法 ID 取当前语言的文字；中文与原来相同，中文界面仍有英文小字
     const files = {
-      'src/ui/home/HubScreen.tsx': /<CtaLabel icon="🃏" zh="开始对局 · 德州扑克" en="PLAY TEXAS HOLD’EM" \/>/,
-      'src/ui/blackjack/BlackjackSetup.tsx': /<CtaLabel icon="♠" zh="开始 · 21 点" en="PLAY BLACKJACK" \/>/,
-      'src/ui/baccarat/BaccaratSetup.tsx': /<CtaLabel icon="♦" zh="开始 · 百家乐" en="PLAY BACCARAT" \/>/,
-      'src/ui/slot/SlotSetup.tsx': /<CtaLabel icon="🎰" zh="进入老虎机大厅" en="SLOT MACHINES" \/>/,
+      'src/ui/home/HubScreen.tsx': /<CtaLabel icon="🃏" id="texas" \/>/,
+      'src/ui/blackjack/BlackjackSetup.tsx': /<CtaLabel icon="♠" id="blackjack" \/>/,
+      'src/ui/baccarat/BaccaratSetup.tsx': /<CtaLabel icon="♦" id="baccarat" \/>/,
+      'src/ui/slot/SlotSetup.tsx': /<CtaLabel icon="🎰" id="slot" \/>/,
     };
+    const zh = read('src/i18n/messages/zh-CN.ts');
+    for (const line of ["texas: '开始对局 · 德州扑克'", "blackjack: '开始 · 21 点'", "baccarat: '开始 · 百家乐'", "slot: '进入老虎机大厅'"]) expect(zh).toContain(line);
+    const cta = read('src/ui/home/hubCta.tsx');
+    for (const line of ["texas: 'PLAY TEXAS HOLD’EM'", "blackjack: 'PLAY BLACKJACK'", "baccarat: 'PLAY BACCARAT'", "slot: 'SLOT MACHINES'"]) expect(cta).toContain(line);
     for (const [f, re] of Object.entries(files)) {
       const src = read(f);
       expect(src, f).toMatch(re);

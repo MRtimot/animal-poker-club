@@ -5,6 +5,7 @@ import { DEFAULT_GAME_MODE, isGameMode, type GameMode } from '../core/gameMode';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { onConsentChange, preferencesAllowed } from '../privacy/consent';
 import { isCardSkin, isChipSkin, isTableTheme, type CardSkinId, type ChipSkinId, type TableThemeId } from '../three/skins';
+import { DEFAULT_LANGUAGE, isLanguage, type Language } from '../i18n/types';
 
 export type Quality = 'low' | 'medium' | 'high' | 'ultra';
 
@@ -77,6 +78,11 @@ export interface SettingsState {
   bacTable: TableThemeId;
   bacCards: CardSkinId;
   bacChips: ChipSkinId;
+  /**
+   * 界面语言（简体中文 / English）。第一次进入是简体中文（不看浏览器语言）；玩家选过之后保存在这里。
+   * 只是显示偏好：不写进存档文件、不同步到账号，导入存档或账号同步都不会改掉它。
+   */
+  language: Language;
   set: (patch: Partial<Omit<SettingsState, 'set'>>) => void;
 }
 
@@ -161,6 +167,7 @@ export const useSettings = create<SettingsState>()(
       bacTable: 'royal',
       bacCards: 'premium',
       bacChips: 'classic',
+      language: DEFAULT_LANGUAGE,
       set: (patch) => set(patch),
     }),
     {
@@ -210,6 +217,8 @@ export const useSettings = create<SettingsState>()(
           bacTable: isTableTheme(p.bacTable) ? p.bacTable : current.bacTable,
           bacCards: isCardSkin(p.bacCards) ? p.bacCards : current.bacCards,
           bacChips: isChipSkin(p.bacChips) ? p.bacChips : current.bacChips,
+          // 旧版本的设置没有这一项 → 简体中文；不认识的值（损坏 / 手动修改）也回到简体中文
+          language: isLanguage(p.language) ? p.language : current.language,
         };
       },
     },

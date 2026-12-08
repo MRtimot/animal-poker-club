@@ -291,7 +291,9 @@ describe('PB1-06 反馈与版本号', () => {
     expect(appVersion(doc(null))).toBe('dev');
     expect(appVersion(doc('<script>'))).toBe('dev');
     expect(appVersion(undefined)).toBe('dev');
-    expect(read('src/ui/settings/SettingsScreen.tsx')).toMatch(/版本 \{appVersion\(\)\}/);
+    // 文字移到了字典（Phase 7.2.3.2）：中文仍是“版本 xxx”
+    expect(read('src/ui/settings/SettingsScreen.tsx')).toMatch(/t\('common\.version', \{ version: appVersion\(\) \}\)/);
+    expect(read('src/i18n/messages/zh-CN.ts')).toMatch(/version: '版本 \{version\}'/);
   });
 });
 

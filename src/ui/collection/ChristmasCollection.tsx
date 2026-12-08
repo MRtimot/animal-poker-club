@@ -32,6 +32,8 @@ import { Avatar, Btn } from '../common/ui';
 import { net } from '../../net/netClient';
 import { sound } from '../../audio/sound';
 import { defaultCollectionSort, goalPlace, nextGoal, unlockRatio } from '../../core/season/nextGoal';
+import { useLanguage } from '../../i18n';
+import { animalName } from '../../i18n/names';
 
 const CollectionViewer = lazy(() => import('./CollectionViewer'));
 
@@ -49,6 +51,7 @@ const seasonYear = (key: string) => key.replace(/^christmas-/, '');
 const SLOT_OF: Partial<Record<CollectionCategory, keyof EquippedCosmetics>> = { CARD_BACK: 'cardBack', CHIP: 'chip', TABLE: 'table', VFX: 'vfx', FRAME: 'frame', TITLE: 'title', EMOTE: 'emote' };
 
 export function ChristmasCollection() {
+  const lang = useLanguage();
   const save = useCollection((s) => s.save);
   const fresh = useCollection((s) => s.fresh);
   const season = useSeason();
@@ -241,7 +244,7 @@ export function ChristmasCollection() {
         <Avatar animal={animal} size="lg" frame={frame} />
         <div className="xc-show-body">
           <div className="xc-show-name">
-            {SPECIES_MAP[animal.species].name}
+            {animalName(animal.species, lang)}
             {title && <span className="flair-title">{title}</span>}
           </div>
           <div className="xc-show-items" aria-label="精选物品">

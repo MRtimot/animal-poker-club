@@ -2,7 +2,8 @@
 // 读取真实的启动进度（boot.ts）→ 就绪后进度线走到 100%、标题完整出现 → 退场并开始首页开场 → 移除。
 // 卡住检测、重试、“先进入俱乐部”都在这里，各个画面不重复实现。
 import { useEffect, useRef, useState, type AnimationEvent, type TransitionEvent } from 'react';
-import { STALL_MS, bootLabel, bootProgress, bootReady, markBootStalled, retryBoot, useBoot } from '../../boot/boot';
+import { STALL_MS, bootLabel, bootLabelKey, bootProgress, bootReady, markBootStalled, retryBoot, useBoot, type BootState } from '../../boot/boot';
+import { translate, useLanguage, type Language } from '../../i18n';
 import { homeTimeline } from '../home/homeTimeline';
 import { useSeason } from '../../store/seasonStore';
 import { markLoaderGone } from '../../privacy/gameNotice';
@@ -18,6 +19,18 @@ export function releaseHomeIntro() {
   document.documentElement.classList.remove('apc-booting');
 }
 
+/**
+ * 加载页的状态文字：简体中文与原来完全相同（bootLabel + 节日季的说法）；
+ * 其他语言按同一个步骤代码取字典里的文字（节日季有自己的说法时用节日版）。
+ */
+export function loaderLabel(boot: Pick<BootState, 'done' | 'degraded'>, skipped: boolean, seasonal: Record<string, string> | null, lang: Language): string {
+  if (lang === 'zh-CN') return skipped ? '正在进入俱乐部' : bootLabel(boot, seasonal as Parameters<typeof bootLabel>[1]);
+  if (skipped) return translate(lang, 'loading.step.skipping');
+  const key = bootLabelKey(boot);
+  if (seasonal && key !== 'degraded') return translate(lang, `loading.christmas.${key}`);
+  return translate(lang, `loading.step.${key}`);
+}
+
 const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 /**
@@ -27,6 +40,7 @@ const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia
 export function useLoaderFlow(onReady: () => void, titleInEndMs: number) {
   const boot = useBoot();
   const seasonLabels = useSeason((x) => x.config?.bootLabels ?? null);
+  const lang = useLanguage();
   const ready = bootReady(boot);
   const progress = bootProgress(boot);
   const started = boot.done.core || boot.degraded;
@@ -113,7 +127,7 @@ export function useLoaderFlow(onReady: () => void, titleInEndMs: number) {
     finishing,
     started,
     shown,
-    label: skipped ? '正在进入俱乐部' : bootLabel(boot, seasonLabels),
+    label: loaderLabel(boot, skipped, seasonLabels, lang),
     stalled: boot.stalled && phase === 'loading',
     offset,
     rootRef,

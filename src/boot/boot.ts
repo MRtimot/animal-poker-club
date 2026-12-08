@@ -97,6 +97,13 @@ export function bootReady(s: Pick<BootState, 'done' | 'degraded'>): boolean {
   return BOOT_STEPS.every((st) => s.done[st.id]);
 }
 
+/** 当前该显示哪一句（和 bootLabel 的判断完全相同，只返回步骤代码；其他语言按代码取文字） */
+export function bootLabelKey(s: Pick<BootState, 'done' | 'degraded'>): BootStep | 'ready' | 'degraded' {
+  if (s.degraded) return s.done.core ? 'degraded' : BOOT_STEPS[0].id;
+  if (bootReady(s)) return 'ready';
+  return (BOOT_STEPS.find((x) => !s.done[x.id]) ?? BOOT_STEPS[0]).id;
+}
+
 /** 当前显示的文字：第一个还没完成的步骤 */
 export function bootLabel(s: Pick<BootState, 'done' | 'degraded'>, seasonal?: Record<BootStep | 'ready', string> | null): string {
   if (s.degraded) return s.done.core ? DEGRADED_LABEL : (seasonal?.core ?? BOOT_STEPS[0].label);

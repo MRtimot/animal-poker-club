@@ -4,7 +4,8 @@ import { ITEM_BY_ID } from '../../core/season/collection';
 import { useCollection, ownedAll, equipped } from '../../store/collectionStore';
 import { XMAS_EMOTE_BY_EMOJI } from '../../core/season/christmasEmotes';
 import { useSettings } from '../../store/settingsStore';
-import { renderDialogue } from '../../core/character/dialogue';
+import { localizeDialogue } from '../../i18n/dialogue';
+import { useLanguage } from '../../i18n';
 import { CHRISTMAS_EMOTES, EMOTES, QUICK_CHATS } from '../../core/protocol';
 import { useSeason } from '../../store/seasonStore';
 import { session } from '../../net/session';
@@ -27,6 +28,7 @@ export function ChatPanel({ side = 'right' }: { side?: 'left' | 'right' }) {
   const chat = useGame((s) => s.chat);
   const me = useGame((s) => s.playerId);
   const profanity = useSettings((s) => s.profanity);
+  const lang = useLanguage();
   const xmas = useSeason((s) => s.active === 'christmas');
   // 圣诞表情：在圣诞收藏里解锁后才出现在表情栏
   const collectionSave = useCollection((s) => s.save);
@@ -106,8 +108,11 @@ export function ChatPanel({ side = 'right' }: { side?: 'left' | 'right' }) {
       </div>
       <div className="chat-list" ref={listRef}>
         {chat.length === 0 && <div className="chat-msg system">还没有消息，打个招呼吧 👋</div>}
-        {chat.map((m) =>
-          m.kind === 'system' ? (
+        {chat.map((m) => {
+          // 角色台词按当前语言显示；当前语言还没有这一句时不列出（不显示中文台词，D3）
+          const line = m.dialogue ? localizeDialogue(m.dialogue, m.text, lang, profanity) : m.text;
+          if (line === null) return null;
+          return m.kind === 'system' ? (
             <div key={m.id} className="chat-msg system">
               {m.text}
             </div>
@@ -117,10 +122,10 @@ export function ChatPanel({ side = 'right' }: { side?: 'left' | 'right' }) {
                 {m.name}
                 {m.from === me ? '（你）' : ''}:
               </span>
-              <span className="txt">{m.dialogue ? renderDialogue(m.dialogue, m.text, profanity) : m.text}</span>
+              <span className="txt">{line}</span>
             </div>
-          ),
-        )}
+          );
+        })}
       </div>
       <div className="quick-chats">
         {QUICK_CHATS.map((q) => (

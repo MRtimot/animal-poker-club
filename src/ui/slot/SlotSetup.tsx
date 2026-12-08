@@ -54,7 +54,7 @@ export function SlotSetup() {
             setScreen('slots');
           }}
         >
-          <CtaLabel icon="🎰" zh="进入老虎机大厅" en="SLOT MACHINES" />
+          <CtaLabel icon="🎰" id="slot" />
         </Btn>
       </HubCta>
     </div>
