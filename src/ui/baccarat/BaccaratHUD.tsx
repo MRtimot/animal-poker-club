@@ -241,9 +241,17 @@ export function BaccaratHUD({ view }: { view: BaccaratView }) {
   useEffect(() => {
     const el = dock.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => hud.current?.style.setProperty('--bac-dock', `${Math.round(el.offsetHeight)}px`));
+    // 同一个高度也写到 body 上：牌局中的提示与收藏卡（在牌桌界面之外）按它避开底部的手牌与下注面板
+    const ro = new ResizeObserver(() => {
+      const h = `${Math.round(el.offsetHeight)}px`;
+      hud.current?.style.setProperty('--bac-dock', h);
+      document.body.style.setProperty('--game-dock', h);
+    });
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      document.body.style.removeProperty('--game-dock');
+    };
   }, []);
 
   useEffect(() => {

@@ -22,6 +22,7 @@ import { QuickSettings } from '../settings/SettingsScreen';
 import { hotkeyBlocked } from '../blackjack/hotkeys';
 import { VirtualTag } from '../notice/GameNotice';
 import { SlotPaytable } from './SlotPaytable';
+import { useRewardHold } from '../common/rewardHold';
 import '../game/hud/gameHud.css';
 import './slot.css';
 
@@ -90,6 +91,8 @@ function WinBanner() {
   const c = useSlotCine();
   const show = (c.phase === 'presenting' || c.phase === 'complete') && c.payout > 0 && c.tier !== 'none';
   useNow(show && c.phase === 'presenting');
+  // 转动与中奖演出期间，成就 / 升级 / 收藏提示先排队（转轮停下、派彩数完之后再显示）
+  useRewardHold('slot-result', c.phase === 'spinning' || c.phase === 'tease' || c.phase === 'presenting');
   if (!show) return null;
   const big = c.tier === 'big' || c.tier === 'mega' || c.tier === 'epic';
   const amount = countedAmount(c);

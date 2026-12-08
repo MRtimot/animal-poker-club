@@ -9,6 +9,7 @@ import { formatChips } from '../../utils/format';
 import { TimerBar } from '../game/hud/bits';
 import { turnClock, useServerNow } from '../game/hud/clock';
 import { hotkeyBlocked } from './hotkeys';
+import { ConnLockNote, useConnLost } from '../game/hud/ConnBanner';
 
 const KEYS: Record<BjAction, string> = { hit: 'H', stand: 'S', double: 'D', split: 'P' };
 const EN: Record<BjAction, string> = { hit: 'HIT', stand: 'STAND', double: 'DOUBLE', split: 'SPLIT' };
@@ -33,9 +34,11 @@ export function ActionBar({ view, ready }: { view: BlackjackView; ready: boolean
     return () => clearTimeout(t);
   }, [sent]);
 
-  const busy = !!sent || !!pending || !ready;
+  // 在线断线超过 1.5 秒：按钮暂时停用（断线时点的操作会排队到重新连上才送出，可能已经超时）
+  const offline = useConnLost();
+  const busy = !!sent || !!pending || !ready || offline;
   const act = (a: BjAction) => {
-    if (!legal || !legal[a] || lock.current || pending || !ready) return;
+    if (!legal || !legal[a] || lock.current || pending || !ready || offline) return;
     lock.current = true;
     setSent(a);
     sound.play('button');
@@ -60,7 +63,8 @@ export function ActionBar({ view, ready }: { view: BlackjackView; ready: boolean
   if (!legal) return null;
   const list = (['hit', 'stand', 'double', 'split'] as BjAction[]).filter((a) => legal[a]);
   return (
-    <section className={`bj-panel bj-act${busy ? ' busy' : ''}`} aria-label="行动">
+    <section className={`bj-panel bj-act${busy ? ' busy' : ''}${offline ? ' offline' : ''}`} aria-label="行动" aria-disabled={offline || undefined}>
+      {offline && <ConnLockNote />}
       <div className={`bj-acts n${list.length}`}>
         {list.map((a) => (
           <button key={a} type="button" className={`bj-action ${a}`} disabled={busy} onClick={() => act(a)}>

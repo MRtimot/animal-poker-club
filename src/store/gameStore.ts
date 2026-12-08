@@ -38,6 +38,10 @@ export interface GameState {
   playerId: string | null;
   cameraMode: CameraMode;
   toasts: Toast[];
+  /** 牌桌上暂缓显示的奖励提示（成就、升级、解锁）：结果演出结束后再逐张显示，见 pumpRewards */
+  rewardQueue: string[];
+  /** 正在“占用画面”的结果演出 / 收藏揭晓（有任何一个时，奖励提示先排队） */
+  rewardHolds: string[];
   modal: null | 'rules' | 'tutorial' | 'leave';
   clockOffset: number; // serverTime - localTime
   onlineTab: 'create' | 'join';
@@ -60,10 +64,20 @@ export interface GameState {
   setChat: (m: ChatMessage[]) => void;
   toast: (text: string, kind?: Toast['kind']) => void;
   dismissToast: (id: number) => void;
+  /** 结果演出 / 收藏揭晓开始（on = true）或结束时调用 */
+  holdRewards: (key: string, on: boolean) => void;
   set: (p: Partial<GameState>) => void;
 }
 
 let toastId = 1;
+
+/** 一张合并提示最多几行（更多的分成下一张） */
+export const REWARD_LINES_PER_TOAST = 3;
+/** 奖励提示显示多久：第一行 5.2 秒，每多一行加 1.2 秒 */
+export const rewardToastMs = (lines: number) => 5200 + Math.max(0, lines - 1) * 1200;
+/** 同一时刻产生的几条奖励提示（例如一局结束时的成就 + 升级）先等一下，合并成一张 */
+const REWARD_GATHER_MS = 700;
+let pumpTimer: ReturnType<typeof setTimeout> | null = null;
 
 export const useGame = create<GameState>()((set, get) => ({
   screen: 'home',
@@ -81,6 +95,8 @@ export const useGame = create<GameState>()((set, get) => ({
   playerId: null,
   cameraMode: 'overview',
   toasts: [],
+  rewardQueue: [],
+  rewardHolds: [],
   modal: null,
   clockOffset: 0,
   onlineTab: 'create',
@@ -110,13 +126,64 @@ export const useGame = create<GameState>()((set, get) => ({
   addChat: (m) => set({ chat: [...get().chat, m].slice(-80) }),
   setChat: (chat) => set({ chat }),
   toast: (text, kind = 'info') => {
+    // 牌桌上的奖励提示不立即显示：先让玩家看清这一局的结果，再一次一张地显示（见 pumpRewards）
+    if (kind === 'unlock' && get().screen === 'game') {
+      set({ rewardQueue: [...get().rewardQueue, text] });
+      schedulePump(REWARD_GATHER_MS);
+      return;
+    }
     const id = toastId++;
     set({ toasts: [...get().toasts, { id, text, kind }].slice(-4) });
     setTimeout(() => get().dismissToast(id), kind === 'unlock' ? 5200 : 3200);
   },
-  dismissToast: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
+  dismissToast: (id) => {
+    const wasReward = get().toasts.some((t) => t.id === id && t.kind === 'unlock');
+    set({ toasts: get().toasts.filter((t) => t.id !== id) });
+    if (wasReward && get().rewardQueue.length) schedulePump(400);
+  },
+  holdRewards: (key, on) => {
+    const holds = get().rewardHolds;
+    if (on === holds.includes(key)) return;
+    set({ rewardHolds: on ? [...holds, key] : holds.filter((k) => k !== key) });
+    if (!on && get().rewardQueue.length) schedulePump(400);
+  },
   set: (p) => set(p),
 }));
+
+function schedulePump(ms: number) {
+  if (pumpTimer) clearTimeout(pumpTimer);
+  pumpTimer = setTimeout(() => {
+    pumpTimer = null;
+    pumpRewards();
+  }, ms);
+}
+
+/**
+ * 显示排队中的奖励提示。
+ * - 在牌桌上：没有结果演出 / 收藏揭晓、画面上也没有其他奖励提示时，才显示下一张（最多 3 行合并成一张）；
+ * - 离开牌桌后：排队中的全部显示（合并成尽量少的几张），一条也不丢。
+ */
+export function pumpRewards() {
+  const s = useGame.getState();
+  if (!s.rewardQueue.length) return;
+  const inGame = s.screen === 'game';
+  if (inGame && (s.rewardHolds.length > 0 || s.toasts.some((t) => t.kind === 'unlock'))) return;
+  const queue = [...s.rewardQueue];
+  const chunks: string[][] = [];
+  if (inGame) chunks.push(queue.splice(0, REWARD_LINES_PER_TOAST));
+  else while (queue.length) chunks.push(queue.splice(0, REWARD_LINES_PER_TOAST));
+  const added = chunks.map((lines) => ({ id: toastId++, text: lines.join('\n'), kind: 'unlock' as const, lines: lines.length }));
+  useGame.setState({ rewardQueue: queue, toasts: [...s.toasts, ...added.map(({ lines: _l, ...t }) => t)] });
+  for (const t of added) setTimeout(() => useGame.getState().dismissToast(t.id), rewardToastMs(t.lines));
+}
+
+// 离开牌桌：结果演出的占用一并结束，排队中的奖励提示马上显示
+useGame.subscribe((s, p) => {
+  if (p.screen === 'game' && s.screen !== 'game') {
+    if (s.rewardHolds.length) useGame.setState({ rewardHolds: [] });
+    if (s.rewardQueue.length) pumpRewards();
+  }
+});
 
 // 大厅换了玩法：记进偏好设置（下次打开 / 刷新后大厅停在这里）
 useGame.subscribe((s, p) => {

@@ -11,6 +11,7 @@ import { raisePresets, raiseStep, snapRaise, speciesEmoji } from './model';
 import { TimerBar } from './bits';
 import { turnClock, useServerNow } from './clock';
 import { haptic } from '../../../display/haptics';
+import { ConnLockNote, useConnLost } from './ConnBanner';
 
 const PENDING_LABEL: Record<string, string> = { fold: '弃牌', check: '过牌', call: '跟注', raise: '加注', allin: '全押' };
 
@@ -71,10 +72,12 @@ export function ActionDock({ view }: { view: TableView }) {
 
   const step = raiseStep(view.bigBlind);
   const presets = useMemo(() => (legal ? raisePresets(view, legal) : []), [legal, view.phase, view.currentBet, view.bigBlind, view.potTotal]); // eslint-disable-line react-hooks/exhaustive-deps
-  const busy = !!submitted || !!netPending;
+  // 在线断线超过 1.5 秒：按钮暂时停用（断线时点的操作会排队到重新连上才送出，可能已经超时）
+  const offline = useConnLost();
+  const busy = !!submitted || !!netPending || offline;
 
   const act = (type: ActionType, amt?: number) => {
-    if (!legal || lock.current || netPending) return;
+    if (!legal || lock.current || netPending || offline) return;
     lock.current = true;
     setSubmitted(type);
     sound.play('button');
@@ -135,7 +138,8 @@ export function ActionDock({ view }: { view: TableView }) {
   const callAllIn = legal.callAmount >= me.chips;
 
   return (
-    <section className={`gdock-act ${busy ? 'busy' : ''}`} aria-label="行动">
+    <section className={`gdock-act ${busy ? 'busy' : ''}${offline ? ' offline' : ''}`} aria-label="行动" aria-disabled={offline || undefined}>
+      {offline && <ConnLockNote />}
       {raiseOpen && legal.canRaise && (
         <div className="raise-panel" role="group" aria-label={word === '下注' ? '下注金额' : '加注金额'}>
           <div className="raise-head">

@@ -2,22 +2,44 @@
 import { useEffect, useState } from 'react';
 import { useGame } from '../../../store/gameStore';
 
-export function ConnBanner() {
+/** 断线多久之后才算“连接中断”（显示横幅、锁定操作） */
+export const CONN_LOST_DELAY = 1500;
+
+/**
+ * 在线模式下与服务器断开超过 1.5 秒：横幅提示，同时牌桌的行动 / 下注按钮暂时停用
+ * （断线时点的操作会排队，等重新连上才送出，那时可能已经超时，玩家会以为操作被“吞了”）。
+ * 单人模式（mode = 'local'）永远返回 false。只影响界面，不影响服务器的计时与自动操作。
+ */
+export function useConnLost() {
   const mode = useGame((s) => s.mode);
   const conn = useGame((s) => s.conn);
-  const restarting = useGame((s) => s.serverRestarting);
   const [lost, setLost] = useState(false);
-  // 只看“连上 / 没连上”：重试时状态会在 连接中 ↔ 断开 之间来回切换，不能每次都重新计时（否则横幅一直不出现）
-  const down = conn !== 'connected';
+  // 只看“连上 / 没连上”：重试时状态会在 连接中 ↔ 断开 之间来回切换，不能每次都重新计时（否则一直不算断线）
+  const down = mode === 'online' && conn !== 'connected';
   useEffect(() => {
     if (!down) return setLost(false);
-    const t = setTimeout(() => setLost(true), 1500);
+    const t = setTimeout(() => setLost(true), CONN_LOST_DELAY);
     return () => clearTimeout(t);
   }, [down]);
-  if (mode !== 'online' || !lost) return null;
+  return down && lost;
+}
+
+export function ConnBanner() {
+  const restarting = useGame((s) => s.serverRestarting);
+  const lost = useConnLost();
+  if (!lost) return null;
   return (
     <div className="conn-banner" role="alert">
       {restarting ? '⚠️ 服务器正在重启，正在重新连接…' : '⚠️ 连接中断，正在重新连接…（你的座位会保留）'}
+    </div>
+  );
+}
+
+/** 行动区 / 下注区停用时盖在上面的说明（不拦截点击之外的东西：按钮本身已经 disabled） */
+export function ConnLockNote() {
+  return (
+    <div className="conn-lock-note" role="status">
+      正在重新连接… 连上后可以继续操作
     </div>
   );
 }

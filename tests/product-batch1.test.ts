@@ -332,12 +332,12 @@ describe('PB1-09 界面小修', () => {
     expect(css).toMatch(/\.slot-hub-title \{[^}]*min-width: 0;/);
   });
 
-  it('牌桌上的收藏提示卡：放在右上角按钮下方，不再居中盖住顶部按钮与庄家条', () => {
+  // Phase 7.2.2 起改为底部操作区上方（右上角会盖住百家乐的比分条与 21 点的庄家点数，见 docs/PHASE_7_2_UI_UX_AUDIT.md G1）
+  it('牌桌上的收藏提示卡：不放在顶部（不盖住顶部按钮、庄家条与比分条），放在底部操作区上方', () => {
     const css = read('src/styles.css');
     const rule = css.match(/\.xc-reveal\.in-game \{[^}]*\}/)![0];
-    expect(rule).toMatch(/top: calc\(var\(--safe-top, 0px\) \+ 64px\)/);
-    expect(rule).toMatch(/left: auto/);
-    expect(rule).toMatch(/transform: none/);
+    expect(rule).toMatch(/top: auto/);
+    expect(rule).toMatch(/bottom: calc\(var\(--hud-bottom/);
     expect(read('src/ui/collection/CollectionReveal.tsx')).toMatch(/\$\{inGame \? ' in-game' : ''\}/);
   });
 });

@@ -18,6 +18,7 @@ import { SlotSetup } from '../slot/SlotSetup';
 import { enterOnEntryGesture } from '../../display/fullscreen';
 import { VirtualTag } from '../notice/GameNotice';
 import { modeTiles } from './hubStats';
+import { CtaLabel, HubCta, HubCtaContext } from './hubCta';
 
 const P_KEYS = Object.keys(PERSONALITIES) as AIPersonality[];
 const DIFFS: AIDifficulty[] = ['easy', 'normal', 'hard', 'expert'];
@@ -79,6 +80,8 @@ export function HubScreen() {
   const signedIn = useAccount((s) => s.status === 'signedIn');
   const cached = useAccount((s) => s.cached);
   const [starting, setStarting] = useState(false);
+  // 抽屉底部的主按钮区（各玩法把主按钮渲染进来）
+  const [ctaEl, setCtaEl] = useState<HTMLDivElement | null>(null);
   const hubMode = useGame((s) => s.hubMode);
   // ref 立即生效：同一瞬间的连续点击只开始一局（状态还没来得及更新时 disabled 拦不住）
   const startLock = useRef(false);
@@ -122,7 +125,8 @@ export function HubScreen() {
   return (
     <div className="screen side-screen">
       <BackButton onClick={() => setScreen('home')} label="首页" />
-      <div className="panel side-panel">
+      <HubCtaContext.Provider value={ctaEl}>
+      <div className="panel side-panel hub-panel">
         <div className="panel-head">
           <Avatar animal={animal} frame={flair?.frame} />
           <div className="grow">
@@ -214,9 +218,11 @@ export function HubScreen() {
               <label>盲注</label>
               <Seg options={BLIND_OPTIONS.map(([s, b], i) => ({ value: i, label: `${s} / ${b}` }))} value={blinds} onChange={setBlinds} />
             </div>
-            <Btn kind="pink" size="lg" block onClick={start} disabled={starting}>
-              {starting ? '正在进入牌桌……' : '🃏 开始对局'}
-            </Btn>
+            <HubCta>
+              <Btn size="lg" block onClick={start} disabled={starting}>
+                {starting ? '正在进入牌桌……' : <CtaLabel icon="🃏" zh="开始对局 · 德州扑克" en="PLAY TEXAS HOLD’EM" />}
+              </Btn>
+            </HubCta>
           </div>
           )}
 
@@ -281,7 +287,10 @@ export function HubScreen() {
           </div>
           )}
         </div>
+        {/* 主按钮固定在抽屉底部（由各玩法的组件渲染进来） */}
+        <div className="hub-cta-bar" ref={setCtaEl} />
       </div>
+      </HubCtaContext.Provider>
     </div>
   );
 }

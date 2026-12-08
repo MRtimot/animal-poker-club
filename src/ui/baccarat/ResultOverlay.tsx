@@ -6,6 +6,7 @@ import { WINNER_TITLE, useBacCine } from '../../animation/baccarat/cineStore';
 import { skipBacCine } from '../../animation/baccarat/useBaccaratDirector';
 import { formatChips } from '../../utils/format';
 import { hotkeyBlocked } from '../blackjack/hotkeys';
+import { useRewardHold } from '../common/rewardHold';
 
 export function BacResultOverlay({ view }: { view: BaccaratView }) {
   const cine = useBacCine((s) => s.cine);
@@ -22,6 +23,8 @@ export function BacResultOverlay({ view }: { view: BaccaratView }) {
   }, [playing]);
   // 失败演出接管画面后（输家特写开始）不再显示，避免挡住镜头
   const defeatTook = useDefeat((d) => !!d.phase && d.phase !== 'result');
+  // 结果演出期间，成就 / 升级 / 收藏提示先排队（不和结果挤在一起）
+  useRewardHold('bac-result', !defeatTook && !!cine && cine.roundId === view.roundId);
   if (defeatTook || !cine || cine.roundId !== view.roundId) return null;
   const t = WINNER_TITLE[cine.winner];
   const open = cine.phase !== 'hush';

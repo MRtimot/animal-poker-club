@@ -6,6 +6,7 @@ import type { BaccaratView } from '../../core/baccarat/types';
 import { DENOMS } from '../../three/chips/Chips';
 import { session } from '../../net/session';
 import { useGame } from '../../store/gameStore';
+import { ConnLockNote, useConnLost } from '../game/hud/ConnBanner';
 import { sound } from '../../audio/sound';
 import { haptic } from '../../display/haptics';
 import { formatChips } from '../../utils/format';
@@ -58,7 +59,9 @@ export function BacBetPanel({ view }: { view: BaccaratView }) {
   const total = betTotal(draft);
   const low = underMin(draft, rules);
   const err = total > 0 ? (low.length ? `每个区最低 ${rules.minBet}（${low.map((s) => SPOT_NAME[s]).join('、')}）` : bacBetError(draft, balance, rules)) : null;
-  const ready = total > 0 && !err && !sent && !pending;
+  // 在线断线超过 1.5 秒：确认 / 不下注 / 补充筹码暂时停用（筹码可以照常摆好，连上后再确认）
+  const offline = useConnLost();
+  const ready = total > 0 && !err && !sent && !pending && !offline;
   const broke = !!me && !me.placed && balance < rules.minBet;
   const chips = bacTableChips(rules);
 
@@ -78,7 +81,7 @@ export function BacBetPanel({ view }: { view: BaccaratView }) {
     setDraft((d) => addToSpot(d, spot, chip, balance, rules));
   };
   const once = (cmd: 'skip' | 'rebuy') => {
-    if (lock.current || pending) return;
+    if (lock.current || pending || offline) return;
     lock.current = true;
     setSent(true);
     sound.play('button');
@@ -118,7 +121,7 @@ export function BacBetPanel({ view }: { view: BaccaratView }) {
         <p className="bac-hint">
           每个区最低 {formatChips(rules.minBet)}，你有 {formatChips(balance)}。俱乐部可以免费补给虚拟筹码（不是真钱）。{refill.note}
         </p>
-        <button type="button" className="bac-btn primary" disabled={!refill.canRefill || sent || !!pending} onClick={() => once('rebuy')}>
+        <button type="button" className="bac-btn primary" disabled={!refill.canRefill || sent || !!pending || offline} onClick={() => once('rebuy')}>
           {refill.button}
         </button>
       </section>
@@ -132,7 +135,8 @@ export function BacBetPanel({ view }: { view: BaccaratView }) {
       </section>
     );
   return (
-    <section className="bac-panel bac-bet" aria-label="下注">
+    <section className={`bac-panel bac-bet${offline ? ' offline' : ''}`} aria-label="下注">
+      {offline && <ConnLockNote />}
       <div className="bac-spots" role="radiogroup" aria-label="下注区">
         {SPOTS.map((s) => (
           <button key={s.id} type="button" {...noMouseFocus} role="radio" aria-checked={spot === s.id} className={`bac-spot ${s.id}${spot === s.id ? ' on' : ''}`} onClick={() => (sound.play('button'), setSpot(s.id))}>
@@ -161,7 +165,7 @@ export function BacBetPanel({ view }: { view: BaccaratView }) {
       </div>
       <div className="bac-row">
         {!view.solo && (
-          <button type="button" className="bac-btn ghost" disabled={sent || !!pending} onClick={() => once('skip')}>
+          <button type="button" className="bac-btn ghost" disabled={sent || !!pending || offline} onClick={() => once('skip')}>
             这局不下注
           </button>
         )}

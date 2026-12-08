@@ -429,6 +429,10 @@ h1, h2, h3 {
 .toast.success {
   border-color: rgba(76, 217, 123, 0.6);
 }
+/* 合并的奖励提示（一局里同时获得几项）：每项一行 */
+.toast {
+  white-space: pre-line;
+}
 .toast.unlock {
   border-color: var(--gold);
   background: linear-gradient(90deg, rgba(90, 50, 10, 0.95), rgba(60, 30, 80, 0.95));
@@ -5803,23 +5807,22 @@ html::backdrop {
     transform: translate(-50%, 0) scale(1);
   }
 }
-/* 牌桌上：右上角按钮下方（不挡顶部按钮与中间的庄家条） */
+/* 牌桌上：底部操作区的上方（和牌局中的提示同一个位置；不挡顶部按钮、庄家条与百家乐比分条），
+   结果演出与成就提示结束后才出现，一次一张 */
 .xc-reveal.in-game {
-  top: calc(var(--safe-top, 0px) + 64px);
-  left: auto;
-  right: calc(var(--safe-right, 0px) + 12px);
-  transform: none;
-  width: min(340px, calc(100vw - 24px));
-  animation-name: xcRevealInSide;
+  top: auto;
+  bottom: calc(var(--hud-bottom, 132px) + var(--rail-h, 0px) + var(--safe-bottom, 0px) + var(--sp-6, 24px));
+  width: min(360px, calc(100vw - 24px));
+  animation-name: xcRevealInUp;
 }
-@keyframes xcRevealInSide {
+@keyframes xcRevealInUp {
   from {
     opacity: 0;
-    transform: translateY(-12px) scale(0.96);
+    transform: translate(-50%, 12px) scale(0.96);
   }
   to {
     opacity: 1;
-    transform: none;
+    transform: translate(-50%, 0) scale(1);
   }
 }
 @keyframes xcSweep {
@@ -5876,4 +5879,197 @@ html::backdrop {
 /* “我的收藏”标题在手机上不被等级条挤成竖排 */
 .collection h2 {
   white-space: nowrap;
+}
+
+/* ═════════ 扑克大厅：主按钮固定在抽屉底部（Phase 7.2.2） ═════════
+   以前主按钮排在玩法设置后面，手机上要往下滚 1–2 屏、电脑上也要滚一点才看得到。
+   现在由各玩法渲染进 .hub-cta-bar，滚动时一直贴在抽屉底部；内容不长时也排在最下面。 */
+.hub-cta-bar:empty {
+  display: none;
+}
+.hub-cta-bar {
+  position: sticky;
+  /* 贴住抽屉的最底边（sticky 按抽屉的内边距计算，所以抵消掉底部内边距） */
+  bottom: -22px;
+  z-index: 4;
+  margin: auto -22px -22px;
+  padding: 12px 22px 16px;
+  border-top: 1px solid var(--c-hairline);
+  background: var(--c-surface-strong);
+  box-shadow: 0 -14px 28px rgba(0, 0, 0, 0.38);
+  backdrop-filter: blur(16px) saturate(1.1);
+  -webkit-backdrop-filter: blur(16px) saturate(1.1);
+}
+.hub-panel .card-grid {
+  margin-bottom: 16px;
+}
+.hub-cta-bar .btn {
+  min-height: 52px;
+}
+.cta-label {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  line-height: 1.15;
+}
+.cta-zh {
+  white-space: nowrap;
+}
+.cta-en {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  opacity: 0.72;
+}
+@media (max-width: 760px) {
+  .hub-cta-bar {
+    bottom: calc(-18px - var(--safe-b));
+    margin: auto -16px calc(-18px - var(--safe-b));
+    padding: 10px 16px calc(12px + var(--safe-b));
+  }
+}
+
+/* ═════════ 角色创建：手机竖屏让动物露出来（Phase 7.2.2） ═════════
+   以前选项面板 46% 高 + 名字面板约 200px，动物在屏幕正中，几乎被完全挡住。
+   现在两个面板更紧凑（名字标签只给读屏软件、工具按钮小一号），3D 画面同时把动物往上移
+   （src/three/scenes/ShowcaseScenes.tsx 的 CREATOR_PHONE_SHIFT）。电脑版与横屏不变。 */
+@media (max-width: 760px) {
+  .creator-left {
+    height: 38vh;
+  }
+  @supports (height: 1dvh) {
+    .creator-left {
+      height: 38dvh;
+    }
+  }
+  .creator-right {
+    gap: 8px;
+    padding: 8px 10px;
+  }
+  .creator-name-field label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  /* 随机 / 圣诞系列 / 重新设置：小一号，放得下时排成一行（放不下仍然换行，不会超出屏幕） */
+  .creator-right > .row.wrap {
+    gap: 6px;
+  }
+  .creator-right > .row.wrap .btn {
+    min-height: 38px;
+    padding: 6px 8px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .creator-main .btn {
+    min-height: 46px;
+  }
+}
+
+/* ═════════ 圣诞收藏：进度数字与“下一个目标”（Phase 7.2.2） ═════════ */
+.xc-count-num {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  white-space: nowrap;
+}
+.xc-goal {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(233, 207, 134, 0.38);
+  background: linear-gradient(100deg, rgba(233, 207, 134, 0.1), rgba(14, 22, 48, 0.45) 55%);
+}
+.xc-goal-item {
+  flex-shrink: 0;
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+.xc-goal-item.r-rare {
+  border-color: rgba(127, 180, 255, 0.5);
+}
+.xc-goal-item.r-epic {
+  border-color: rgba(199, 155, 255, 0.55);
+}
+.xc-goal-item.r-legendary {
+  border-color: rgba(242, 207, 114, 0.75);
+}
+.xc-goal-icon {
+  font-size: 30px;
+}
+.xc-goal-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.xc-goal-eyebrow {
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  color: #e9cf86;
+}
+.xc-goal-name {
+  font-size: 15px;
+}
+.xc-goal-name small {
+  font-size: 12px;
+}
+.xc-goal-cond {
+  font-size: 12px;
+  color: var(--c-text-2, #bdb5a7);
+}
+.xc-goal-bar {
+  height: 6px;
+  margin-top: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.xc-goal-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #c9a24a, #f4dc98);
+}
+.xc-goal-num {
+  font-size: 11px;
+  color: var(--c-text-3, #857e72);
+}
+.xc-goal-go {
+  flex-shrink: 0;
+  min-height: 40px;
+}
+@media (max-width: 420px) {
+  .xc-goal {
+    flex-wrap: wrap;
+  }
+  .xc-goal-go {
+    width: 100%;
+  }
+}
+/* 手机横屏等矮屏：按钮区更薄（不显示英文小字），留更多空间给玩法设置 */
+@media (max-height: 520px) {
+  .hub-cta-bar {
+    padding-top: 8px;
+    padding-bottom: 10px;
+  }
+  .hub-cta-bar .btn {
+    min-height: 44px;
+  }
+  .hub-cta-bar .cta-en {
+    display: none;
+  }
 }

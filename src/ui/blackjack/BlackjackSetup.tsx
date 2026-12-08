@@ -16,6 +16,7 @@ import { useProfile } from '../../store/profileStore';
 import { enterOnEntryGesture } from '../../display/fullscreen';
 import { formatChips } from '../../utils/format';
 import { Btn, Seg } from '../common/ui';
+import { CtaLabel, HubCta } from '../home/hubCta';
 import { BlackjackRulesModal } from './BlackjackRules';
 
 const COMPANIONS: AIPersonality[] = ['luckyRabbit', 'aggressiveFox', 'cautiousPanda'];
@@ -123,9 +124,11 @@ export function BlackjackSetup() {
           </div>
         )}
       </div>
-      <Btn kind="pink" size="lg" block onClick={start} disabled={starting}>
-        {starting ? '正在入座……' : '♠ PLAY BLACKJACK'}
-      </Btn>
+      <HubCta>
+        <Btn size="lg" block onClick={start} disabled={starting}>
+          {starting ? '正在入座……' : <CtaLabel icon="♠" zh="开始 · 21 点" en="PLAY BLACKJACK" />}
+        </Btn>
+      </HubCta>
       <div className="bj-mini-stats" aria-label="21 点战绩">
         <span>
           <b>{stats.rounds}</b>局

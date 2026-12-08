@@ -17,6 +17,7 @@ import { useProfile } from '../../store/profileStore';
 import { enterOnEntryGesture } from '../../display/fullscreen';
 import { formatChips } from '../../utils/format';
 import { Btn, Seg } from '../common/ui';
+import { CtaLabel, HubCta } from '../home/hubCta';
 import { BaccaratRulesModal } from './BaccaratRules';
 import { BacCosmetics } from './Cosmetics';
 
@@ -144,9 +145,11 @@ export function BaccaratSetup() {
         </button>
         {look && <BacCosmetics />}
       </div>
-      <Btn kind="pink" size="lg" block onClick={start} disabled={starting}>
-        {starting ? '正在入座……' : '♦ PLAY BACCARAT'}
-      </Btn>
+      <HubCta>
+        <Btn size="lg" block onClick={start} disabled={starting}>
+          {starting ? '正在入座……' : <CtaLabel icon="♦" zh="开始 · 百家乐" en="PLAY BACCARAT" />}
+        </Btn>
+      </HubCta>
       <div className="bj-mini-stats" aria-label="百家乐战绩">
         <span>
           <b>{stats.rounds}</b>局

@@ -6,6 +6,7 @@ import { OUTCOME_TITLE, useBjCine } from '../../animation/blackjack/cineStore';
 import { skipBjCine } from '../../animation/blackjack/useBlackjackDirector';
 import { formatChips } from '../../utils/format';
 import { hotkeyBlocked } from './hotkeys';
+import { useRewardHold } from '../common/rewardHold';
 
 export function ResultOverlay({ view }: { view: BlackjackView }) {
   const cine = useBjCine((s) => s.cine);
@@ -22,6 +23,8 @@ export function ResultOverlay({ view }: { view: BlackjackView }) {
   }, [playing]);
   // 失败演出接管画面后（输家特写开始）不再显示，避免挡住镜头
   const defeatTook = useDefeat((d) => !!d.phase && d.phase !== 'result');
+  // 结果演出期间，成就 / 升级 / 收藏提示先排队（不和结果挤在一起）
+  useRewardHold('bj-result', !defeatTook && !!cine && cine.roundId === view.roundId);
   if (defeatTook || !cine || cine.roundId !== view.roundId) return null;
   const t = OUTCOME_TITLE[cine.outcome];
   const open = cine.phase !== 'hush';

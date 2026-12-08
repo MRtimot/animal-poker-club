@@ -1223,11 +1223,50 @@
   z-index: var(--z-banner);
 }
 
+/* 在线断线超过 1.5 秒：行动区 / 下注区变暗、暂时停用，并说明原因（重新连上后立即恢复） */
+.gdock-act.offline,
+.bj-panel.offline,
+.bac-panel.offline {
+  position: relative;
+}
+.gdock-act.offline > :not(.conn-lock-note),
+.bj-panel.offline > :not(.conn-lock-note),
+.bac-panel.offline > :not(.conn-lock-note) {
+  opacity: 0.38;
+  filter: saturate(0.4);
+  pointer-events: none;
+}
+.conn-lock-note {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  max-width: calc(100% - var(--sp-4));
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(233, 207, 134, 0.45);
+  background: rgba(16, 13, 20, 0.92);
+  color: #f4dc98;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 /* 牌局中的提示消息：底部操作区上方 */
 body.in-game .toasts {
   top: auto;
   bottom: calc(var(--hud-bottom) + var(--rail-h, 0px) + var(--safe-bottom) + var(--sp-6));
   flex-direction: column-reverse;
+}
+/* 21 点 / 百家乐：底部的手牌与下注面板比通用的 --hud-bottom 高，按实际高度（--game-dock，含安全区）避开 */
+body.in-blackjack .toasts,
+body.in-baccarat .toasts,
+body.in-blackjack .xc-reveal.in-game,
+body.in-baccarat .xc-reveal.in-game {
+  bottom: calc(var(--game-dock, 330px) + var(--sp-3));
 }
 
 /* ───────── 响应式 ───────── */

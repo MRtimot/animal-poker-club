@@ -197,13 +197,41 @@ function CreatorAnimal({ config, anim }: { config: AnimalConfig; anim: { name: A
   );
 }
 
+/** 手机竖屏（与界面的 760px 断点一致）：画面中心上移的比例与缩放 */
+export const CREATOR_PHONE_MAX_W = 760;
+export const CREATOR_PHONE_SHIFT = 0.22;
+export const CREATOR_PHONE_ZOOM = 0.74;
+
 /** 动物创建器：可拖动旋转、滚轮缩放的 360° 实时预览 */
 export function CreatorScene({ config, anim }: { config: AnimalConfig; anim: { name: AnimName; start: number } | null }) {
   const quality = useSettings((s) => s.quality);
-  const { camera } = useThree();
+  const { camera, size } = useThree();
   useEffect(() => {
     camera.position.set(0, 2.2, 6.2);
   }, [camera]);
+  // 手机竖屏：下半屏是选项面板与名字面板，把画面中心往上移、稍微拉远，让整只动物出现在面板上方
+  // （以前动物在屏幕正中，几乎被面板完全挡住）。只改投影，不改拖动旋转 / 缩放；离开创建器时恢复。
+  useEffect(() => {
+    const cam = camera as THREE.PerspectiveCamera;
+    const phone = size.width <= CREATOR_PHONE_MAX_W && size.width / size.height < 0.9;
+    if (phone) {
+      cam.setViewOffset(size.width, size.height, 0, Math.round(size.height * CREATOR_PHONE_SHIFT), size.width, size.height);
+      cam.zoom = CREATOR_PHONE_ZOOM;
+    } else {
+      cam.clearViewOffset();
+      cam.zoom = 1;
+    }
+    cam.updateProjectionMatrix();
+  }, [camera, size.width, size.height]);
+  useEffect(
+    () => () => {
+      const cam = camera as THREE.PerspectiveCamera;
+      cam.clearViewOffset();
+      cam.zoom = 1;
+      cam.updateProjectionMatrix();
+    },
+    [camera],
+  );
   return (
     <>
       {/* 摄影棚：中性灰背景、主光 + 柔光补光 + 轮廓光，真实呈现毛色与材质 */}

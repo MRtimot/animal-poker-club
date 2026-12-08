@@ -6,6 +6,7 @@ import { betError } from '../../core/blackjack/rules';
 import { DENOMS } from '../../three/chips/Chips';
 import { session } from '../../net/session';
 import { useGame } from '../../store/gameStore';
+import { ConnLockNote, useConnLost } from '../game/hud/ConnBanner';
 import { sound } from '../../audio/sound';
 import { haptic } from '../../display/haptics';
 import { formatChips } from '../../utils/format';
@@ -50,7 +51,9 @@ export function BetPanel({ view }: { view: BlackjackView }) {
   const now = useServerNow(view.turnDeadline !== null);
   const clock = view.turnDeadline ? turnClock(view, now) : null;
   const err = draft > 0 ? betError(draft, balance, rules) : null;
-  const ready = draft > 0 && !err && !sent && !pending;
+  // 在线断线超过 1.5 秒：确认 / 不下注 / 补充筹码暂时停用（筹码可以照常摆好，连上后再确认）
+  const offline = useConnLost();
+  const ready = draft > 0 && !err && !sent && !pending && !offline;
   const waiting = !!me && (me.bet > 0 || me.skipped);
   const broke = !!me && me.bet === 0 && balance < rules.minBet;
 
@@ -70,7 +73,7 @@ export function BetPanel({ view }: { view: BlackjackView }) {
     setDraft((d) => addChip(d, chip, balance, rules));
   };
   const once = (cmd: 'skip' | 'rebuy') => {
-    if (lock.current || pending) return;
+    if (lock.current || pending || offline) return;
     lock.current = true;
     setSent(true);
     sound.play('button');
@@ -105,7 +108,7 @@ export function BetPanel({ view }: { view: BlackjackView }) {
         <p className="bj-hint">
           最低下注 {formatChips(rules.minBet)}，你有 {formatChips(balance)}。俱乐部可以免费补给虚拟筹码（不是真钱）。{refill.note}
         </p>
-        <button type="button" className="bj-btn primary" disabled={!refill.canRefill || sent || !!pending} onClick={() => once('rebuy')}>
+        <button type="button" className="bj-btn primary" disabled={!refill.canRefill || sent || !!pending || offline} onClick={() => once('rebuy')}>
           {refill.button}
         </button>
       </section>
@@ -119,7 +122,8 @@ export function BetPanel({ view }: { view: BlackjackView }) {
       </section>
     );
   return (
-    <section className="bj-panel bj-bet" aria-label="下注">
+    <section className={`bj-panel bj-bet${offline ? ' offline' : ''}`} aria-label="下注">
+      {offline && <ConnLockNote />}
       <div className="bj-bet-head">
         <span className="bj-limits">
           限额 {formatChips(rules.minBet)} – {formatChips(rules.maxBet)}
@@ -153,7 +157,7 @@ export function BetPanel({ view }: { view: BlackjackView }) {
       </div>
       <div className="bj-row">
         {!view.solo && (
-          <button type="button" className="bj-btn ghost" disabled={sent || !!pending} onClick={() => once('skip')}>
+          <button type="button" className="bj-btn ghost" disabled={sent || !!pending || offline} onClick={() => once('skip')}>
             这局不下注
           </button>
         )}

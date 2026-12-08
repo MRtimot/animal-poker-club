@@ -9,6 +9,7 @@ import { formatChips } from '../../utils/format';
 import { slotRates } from '../../progress/slotStats';
 import { HUB_ORDER } from '../../three/slot/layout';
 import { Btn } from '../common/ui';
+import { CtaLabel, HubCta } from '../home/hubCta';
 
 export function SlotSetup() {
   const setScreen = useGame((s) => s.setScreen);
@@ -44,17 +45,18 @@ export function SlotSetup() {
           你已经转了 {stats.spins} 次 · 中奖率 {r.hitRate} · 最大单转 +{formatChips(stats.biggestWin)}
         </div>
       )}
-      <Btn
-        kind="pink"
-        size="lg"
-        block
-        onClick={() => {
-          sound.play('button');
-          setScreen('slots');
-        }}
-      >
-        🎰 进入老虎机大厅
-      </Btn>
+      <HubCta>
+        <Btn
+          size="lg"
+          block
+          onClick={() => {
+            sound.play('button');
+            setScreen('slots');
+          }}
+        >
+          <CtaLabel icon="🎰" zh="进入老虎机大厅" en="SLOT MACHINES" />
+        </Btn>
+      </HubCta>
     </div>
   );
 }

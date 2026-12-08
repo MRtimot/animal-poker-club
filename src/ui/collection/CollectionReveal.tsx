@@ -8,6 +8,7 @@ import { useGame } from '../../store/gameStore';
 import { christmasAnimals } from '../../animation/season/christmasAnimalRuntime';
 import { useSettings } from '../../store/settingsStore';
 import { useSeason } from '../../store/seasonStore';
+import { useRewardHold } from '../common/rewardHold';
 
 export const COLLECTION_TAB_KEY = 'apc-collection-tab';
 
@@ -15,10 +16,14 @@ export function CollectionReveal() {
   const id = useCollection((s) => s.reveal[0] ?? null);
   const more = useCollection((s) => s.revealMore[0] ?? 0);
   const item = id ? ITEM_BY_ID.get(id) : null;
-  // 牌桌上：卡片放在右上角按钮的下方（不挡返回 / 规则 / 设置按钮，也不挡 21 点、百家乐上方中间的庄家条）
+  // 牌桌上：卡片放在底部操作区的上方（和其他提示同一个位置，不挡顶部按钮、庄家条与百家乐比分条）
   const inGame = useGame((s) => s.screen === 'game');
+  // 牌桌上等这一局的结果演出、画面上的成就提示都结束后才揭晓（一次只出现一张，不挤在一起）
+  const waiting = useGame((s) => s.screen === 'game' && (s.rewardHolds.some((k) => k !== 'reveal') || s.toasts.some((t) => t.kind === 'unlock')));
+  const showing = !!item && !waiting;
+  useRewardHold('reveal', inGame && showing);
   useEffect(() => {
-    if (!id) return;
+    if (!id || waiting) return;
     // 揭晓的声音：按稀有度（普通一声叮 → 传说：铃声 + 低沉的一下 + 温暖的长音）；不是开箱式的赌博音效
     if (item) sound.rarityReveal(item.rarity);
     // 自己的动物（在牌桌上时）看一眼礼物、开心起来——只在它没有更重要的动作时（不打断牌局反应或失败演出）
@@ -26,8 +31,8 @@ export function CollectionReveal() {
     const ms = item?.rarity === 'LEGENDARY' ? 4200 : item?.rarity === 'EPIC' ? 3400 : 2600;
     const t = window.setTimeout(() => useCollection.getState().shiftReveal(), ms);
     return () => window.clearTimeout(t);
-  }, [id, item?.rarity]);
-  if (!item) return null;
+  }, [id, item?.rarity, waiting]);
+  if (!item || !showing) return null;
   const view = () => {
     try {
       sessionStorage.setItem(COLLECTION_TAB_KEY, 'xmas');

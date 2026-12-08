@@ -31,12 +31,16 @@ import { cardBackTexture } from '../../three/textures';
 import { Avatar, Btn } from '../common/ui';
 import { net } from '../../net/netClient';
 import { sound } from '../../audio/sound';
+import { defaultCollectionSort, goalPlace, nextGoal, unlockRatio } from '../../core/season/nextGoal';
 
 const CollectionViewer = lazy(() => import('./CollectionViewer'));
 
 type Filter = 'ALL' | CollectionCategory;
-type Sort = 'RARITY' | 'NEWEST' | 'COLLECTED' | 'LOCKED' | 'ALPHA';
+type Sort = 'NEAR' | 'RARITY' | 'NEWEST' | 'COLLECTED' | 'LOCKED' | 'ALPHA';
+const SORTS: Sort[] = ['NEAR', 'RARITY', 'NEWEST', 'COLLECTED', 'LOCKED', 'ALPHA'];
 const SEL_KEY = 'apc-collection-selected';
+/** 这次打开网页期间选过的排序（只在本标签页，不写进存档） */
+const SORT_KEY = 'apc-collection-sort';
 
 const stars = (r: CollectionItem['rarity']) => '★'.repeat(RARITY_INFO[r].stars);
 const seasonYear = (key: string) => key.replace(/^christmas-/, '');
@@ -68,7 +72,35 @@ export function ChristmasCollection() {
   // 打开圣诞收藏：一声柔和的铃（圣诞声音关闭时是普通的提示音）
   useEffect(() => sound.play('xmasOpen'), []);
   const [filter, setFilter] = useState<Filter>('ALL');
-  const [sort, setSort] = useState<Sort>('RARITY');
+  // 默认排序：收集不到四分之一时“接近解锁优先”（新玩家第一屏先看到拿得到的东西），之后按稀有度；玩家选过就沿用
+  const [sort, setSort] = useState<Sort>(() => {
+    try {
+      const v = sessionStorage.getItem(SORT_KEY) as Sort | null;
+      if (v && SORTS.includes(v)) return v;
+    } catch {
+      /* 忽略 */
+    }
+    return defaultCollectionSort(count, TOTAL_ITEMS);
+  });
+  const pickSort = (v: Sort) => {
+    setSort(v);
+    try {
+      sessionStorage.setItem(SORT_KEY, v);
+    } catch {
+      /* 忽略 */
+    }
+  };
+  const collectedSet = useMemo(() => new Set(Object.keys(collected)), [collected]);
+  // 下一个目标：只在圣诞季进行中显示（季节结束后进度不再增加）
+  const goal = useMemo(() => (current && viewKey === current ? nextGoal(CHRISTMAS_COLLECTION.filter((x) => !owned.has(x.id)), collectedSet, counters) : null), [current, viewKey, owned, collectedSet, counters]);
+  const goalWhere = goal ? goalPlace(goal.item.unlock) : null;
+  const goPlay = () => {
+    if (!goalWhere) return;
+    const g = useGame.getState();
+    sound.play('button');
+    g.set(goalWhere.machine ? { hubMode: goalWhere.mode, slotPick: goalWhere.machine } : { hubMode: goalWhere.mode });
+    g.setScreen(goalWhere.machine ? 'slots' : 'quick');
+  };
   const [q, setQ] = useState('');
   const [selected, setSelected] = useState<string | null>(() => {
     try {
@@ -98,8 +130,11 @@ export function ChristmasCollection() {
     const list = CHRISTMAS_COLLECTION.filter((x) => (filter === 'ALL' || x.category === filter) && (!needle || `${x.name} ${x.id} ${x.description} ${CATEGORY_INFO[x.category].zh}`.toLowerCase().includes(needle)));
     const have = (x: CollectionItem) => (x.id in collected ? 1 : 0);
     const rar = (x: CollectionItem) => RARITY_ORDER.indexOf(x.rarity);
+    const near = (x: CollectionItem) => (counters && current ? unlockRatio(x, counters, collectedSet) : 0);
     return [...list].sort((a, b) => {
       switch (sort) {
+        case 'NEAR':
+          return have(b) - have(a) || (have(a) ? (collected[b.id] ?? -1) - (collected[a.id] ?? -1) : near(b) - near(a)) || rar(a) - rar(b) || a.name.localeCompare(b.name, 'zh');
         case 'RARITY':
           return rar(b) - rar(a) || a.name.localeCompare(b.name, 'zh');
         case 'NEWEST':
@@ -112,7 +147,7 @@ export function ChristmasCollection() {
           return a.name.localeCompare(b.name, 'zh');
       }
     });
-  }, [filter, sort, q, collected]);
+  }, [filter, sort, q, collected, collectedSet, counters, current]);
 
   const sel = selected ? ITEM_BY_ID.get(selected) ?? null : null;
   const showcase = viewKey ? (o.seasons[viewKey]?.showcase ?? []) : [];
@@ -135,8 +170,10 @@ export function ChristmasCollection() {
             </div>
           </div>
           <div className="xc-count" aria-label={`已收集 ${count} / ${TOTAL_ITEMS}`}>
-            <b>{count}</b>
-            <span>/ {TOTAL_ITEMS}</span>
+            <div className="xc-count-num">
+              <b>{count}</b>
+              <span>/ {TOTAL_ITEMS}</span>
+            </div>
             <small>已收集 · {pct}%</small>
           </div>
         </div>
@@ -167,6 +204,38 @@ export function ChristmasCollection() {
         </div>
       </section>
 
+      {/* 下一个目标：最接近解锁的一件（只读当前进度） */}
+      {goal && (
+        <section className="xc-goal" aria-label="下一个目标">
+          {/* 和格子里一样：没解锁的物品不显示名字与图标（保留惊喜），只显示稀有度、条件与进度 */}
+          <button type="button" className={`xc-goal-item r-${goal.item.rarity.toLowerCase()}`} onClick={() => setSelected(goal.item.id)} aria-label="查看下一个目标的解锁条件">
+            <span className="xc-goal-icon" aria-hidden>
+              🔒
+            </span>
+          </button>
+          <div className="xc-goal-body">
+            <div className="xc-goal-eyebrow">下一个目标</div>
+            <b className="xc-goal-name">
+              ？？？ <small style={{ color: RARITY_INFO[goal.item.rarity].color }}>
+                {stars(goal.item.rarity)} {RARITY_INFO[goal.item.rarity].zh} · {CATEGORY_INFO[goal.item.category].zh}
+              </small>
+            </b>
+            <div className="xc-goal-cond">{conditionText(goal.item.unlock)}</div>
+            <div className="xc-goal-bar" role="progressbar" aria-valuemin={0} aria-valuemax={goal.need} aria-valuenow={goal.done} aria-label={`进度 ${goal.done} / ${goal.need}`}>
+              <i style={{ width: `${goal.need > 0 ? Math.round((goal.done / goal.need) * 100) : 100}%` }} />
+            </div>
+            <small className="xc-goal-num">
+              {goal.done} / {goal.need}
+            </small>
+          </div>
+          {goalWhere && (
+            <Btn size="sm" className="xc-goal-go" onClick={goPlay}>
+              去玩 →
+            </Btn>
+          )}
+        </section>
+      )}
+
       {/* 展示柜 */}
       <section className="xc-showcase" aria-label="我的圣诞展示柜">
         <Avatar animal={animal} size="lg" frame={frame} />
@@ -186,8 +255,9 @@ export function ChristmasCollection() {
 
       {/* 筛选、排序、搜索 */}
       <div className="xc-tools">
-        <input className="xc-search" type="search" placeholder="搜索圣诞物品（例如 lion、gold、dark、snow、雪）" value={q} onChange={(e) => setQ(e.target.value)} aria-label="搜索圣诞物品" />
-        <select className="select xc-sort" value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="排序">
+        <input className="xc-search" type="search" placeholder="搜索物品（如 lion、雪）" value={q} onChange={(e) => setQ(e.target.value)} aria-label="搜索圣诞物品" />
+        <select className="select xc-sort" value={sort} onChange={(e) => pickSort(e.target.value as Sort)} aria-label="排序">
+          <option value="NEAR">接近解锁优先</option>
           <option value="RARITY">按稀有度</option>
           <option value="NEWEST">最新收集</option>
           <option value="COLLECTED">已收集优先</option>
@@ -234,7 +304,7 @@ export function ChristmasCollection() {
       <Archive keys={seasonKeys} current={current} />
       <CollectionDebug seasonKey={current} />
 
-      {sel && <ItemDetail item={sel} have={sel.id in collected || owned.has(sel.id)} counters={counters} collectedSet={new Set(Object.keys(collected))} showcase={showcase} onClose={() => setSelected(null)} />}
+      {sel && <ItemDetail item={sel} have={sel.id in collected || owned.has(sel.id)} counters={counters} collectedSet={collectedSet} showcase={showcase} onClose={() => setSelected(null)} />}
     </div>
   );
 }

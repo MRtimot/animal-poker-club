@@ -225,9 +225,9 @@ export function CreatorScreen({ onAnim }: { onAnim: (a: { name: AnimName; start:
         </div>
 
         <div className="panel creator-right">
-          <div className="field" style={{ marginBottom: 4 }}>
-            <label>动物名字（显示在头顶）</label>
-            <input className="input" value={name} maxLength={12} placeholder="例如：小橘" onChange={(e) => setName(e.target.value)} />
+          <div className="field creator-name-field" style={{ marginBottom: 4 }}>
+            <label htmlFor="creator-name">动物名字（显示在头顶）</label>
+            <input id="creator-name" className="input" value={name} maxLength={12} placeholder="例如：小橘" onChange={(e) => setName(e.target.value)} />
             {nicknameError(name) && (
               <div className="small err-text" style={{ marginTop: 4 }}>
                 {/* 游客可以在本机使用这个名字，但在线房间会改用系统分配的名字：提前告诉玩家，而不是进房间后才发现名字变了 */}
@@ -316,9 +316,9 @@ export function CreatorScreen({ onAnim }: { onAnim: (a: { name: AnimName; start:
               ↺ 重新设置
             </Btn>
           </div>
-          <div className="row">
+          <div className="row creator-main">
             <Btn
-              kind="cyan"
+              kind="ghost"
               className="grow"
               onClick={() => {
                 if (!name.trim()) return toast('请先给动物取个名字', 'error');
@@ -331,7 +331,6 @@ export function CreatorScreen({ onAnim }: { onAnim: (a: { name: AnimName; start:
               💾 保存角色
             </Btn>
             <Btn
-              kind="pink"
               className="grow"
               onClick={() => {
                 if (!name.trim()) return toast('请先给动物取个名字', 'error');
