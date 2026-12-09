@@ -14,7 +14,8 @@ export type ConnStatus = 'idle' | 'connecting' | 'connected' | 'disconnected';
 export interface Toast {
   id: number;
   text: string;
-  kind: 'info' | 'error' | 'success' | 'unlock';
+  /** warning：操作被拒绝、额度用完等提醒（Phase 7.2.3.4-e，按服务器提示的代码决定） */
+  kind: 'info' | 'error' | 'warning' | 'success' | 'unlock';
 }
 
 export interface GameState {

@@ -161,7 +161,8 @@ export function useBusy(resetKey?: unknown, timeoutMs = 6000) {
   const [busy, setBusy] = useState(false);
   // ref 立即生效：同一瞬间的连续点击（状态还没来得及更新）也只会执行一次
   const lock = useRef(false);
-  const lastError = useGame((s) => s.toasts.filter((t) => t.kind === 'error').at(-1)?.id);
+  // 服务器拒绝的回应可能显示为错误或提醒（按代码决定），两种都算回应
+  const lastError = useGame((s) => s.toasts.filter((t) => t.kind === 'error' || t.kind === 'warning').at(-1)?.id);
   useEffect(() => {
     lock.current = false;
     setBusy(false);

@@ -165,14 +165,16 @@ describe('I18N-18 服务器 / 牌局主机的提示（协议不变；客户端�
   });
 
   it('接线：在线客户端与本机牌局的提示都经过 serverText；界面组件不自己比较服务器文字', () => {
+    // 7.2.3.4-e E1：error / ack 整条交给 describeServerMessage（先用可选 code / params，再按原文）
     const net = read('src/net/netClient.ts');
-    expect(net).toMatch(/serverText\(msg\.message, getLanguage\(\), 'action'\)/);
+    expect(net).toMatch(/describeServerMessage\(msg, getLanguage\(\), 'action'\)/);
     expect(net).toMatch(/noticeText\('shutdown', msg\.message\)/);
     expect(net).toMatch(/noticeText\('replaced', message\)/);
-    expect(net).toMatch(/const text = serverText\(msg\.message\);[\s\S]{0,80}this\.creating\?\.done\(\{ ok: false, message: text \}\)/);
+    expect(net).toMatch(/const n = describeServerMessage\(msg\);[\s\S]{0,80}this\.creating\?\.done\(\{ ok: false, message: n\.text \}\)/);
     expect(net).not.toMatch(/g\.toast\(msg\.message/);
     const session = read('src/net/session.ts');
-    expect(session.match(/serverText\(err, getLanguage\(\), 'action'\)/g)?.length).toBe(4);
+    expect(session.match(/if \(err\) localError\(err\);/g)?.length).toBe(4);
+    expect(session).toMatch(/describeServerMessage\(\{ message: err \}, getLanguage\(\), 'action'\)/);
     expect(session).not.toMatch(/g\.toast\(err,/);
     const ui = walk('src/ui').filter((f) => !f.endsWith('serverText.ts'));
     expect(ui.filter((f) => /matchServerMessage|SERVER_MESSAGES/.test(read(f)))).toEqual([]);
@@ -375,11 +377,12 @@ describe('I18N-22 删除账号', () => {
 });
 
 describe('I18N-23 兼容性', () => {
-  it('协议不变：error / ack / notice 仍然只有中文 message；协议版本仍是 5', () => {
+  it('协议兼容：error / ack 仍有中文 message，7.2.3.4-e 起只多了可选的 code / params；notice 不变；协议版本仍是 5', () => {
     const proto = read('src/core/protocol.ts');
-    expect(proto).toMatch(/\| \{ t: 'error'; message: string \}/);
-    expect(proto).toMatch(/\| \{ t: 'ack'; actionId: string; ok: boolean; message\?: string; duplicate\?: boolean \}/);
+    expect(proto).toMatch(/\| \{ t: 'error'; message: string; code\?: MsgCode; params\?: MsgParams \}/);
+    expect(proto).toMatch(/\| \{ t: 'ack'; actionId: string; ok: boolean; message\?: string; code\?: MsgCode; params\?: MsgParams; duplicate\?: boolean \}/);
     expect(proto).toMatch(/\| \{ t: 'notice'; kind: 'shutdown' \| 'replaced'; message: string \}/);
+    expect(proto).toMatch(/sys\?: SysRef;/);
     expect(PROTOCOL_VERSION).toBe(5);
   });
 

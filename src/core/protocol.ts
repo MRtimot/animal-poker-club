@@ -10,6 +10,7 @@ import type { BjCommand, BlackjackView } from './blackjack/types';
 import type { BacCommand, BaccaratView } from './baccarat/types';
 import type { SlotCommand, SlotMachineId, SlotView } from './slot/types';
 import type { DealerChoice } from './blackjack/dealers';
+import type { MsgCode, MsgParams, SysRef } from './messageCodes';
 
 export interface RoomSettings {
   maxPlayers: number; // 2~8
@@ -83,6 +84,11 @@ export interface ChatMessage {
    * 服务器只同步这个小小的事件，从不发送音频文件。
    */
   dialogue?: DialogueRef;
+  /**
+   * 系统消息的稳定代码与参数（可选；只在 kind === 'system' 时有意义，见 messageCodes.ts）。
+   * text 仍是中文原文：旧客户端只看 text；新客户端在非中文界面按代码显示。
+   */
+  sys?: SysRef;
 }
 
 export type ClientMessage =
@@ -128,7 +134,8 @@ export type ServerMessage =
   /** resumed：是否恢复了之前的会话（服务器重启后旧会话不存在，为 false） */
   | { t: 'welcome'; sessionId: string; playerId: string; resumed?: boolean; rotateInMs?: number; protocol?: number }
   /** 牌局动作的确认：ok=false 时附带原因；duplicate=true 表示重复发送，已忽略 */
-  | { t: 'ack'; actionId: string; ok: boolean; message?: string; duplicate?: boolean }
+  /** code / params（可选，见 messageCodes.ts）：message 的稳定代码与参数；message 仍是中文原文，旧客户端只看 message */
+  | { t: 'ack'; actionId: string; ok: boolean; message?: string; code?: MsgCode; params?: MsgParams; duplicate?: boolean }
   /** 服务器通知：即将重启；或这个会话已在另一个标签页 / 页面上连接（本连接被替换，不要自动重连） */
   | { t: 'notice'; kind: 'shutdown' | 'replaced'; message: string }
   | { t: 'room'; room: RoomInfo | null }
@@ -138,7 +145,8 @@ export type ServerMessage =
   | { t: 'slotState'; view: SlotView }
   | { t: 'chat'; message: ChatMessage }
   | { t: 'chatHistory'; messages: ChatMessage[] }
-  | { t: 'error'; message: string }
+  /** code / params 同 ack（可选）；PROTOCOL_VERSION 不变：多出的可选字段旧客户端会忽略 */
+  | { t: 'error'; message: string; code?: MsgCode; params?: MsgParams }
   | { t: 'pong'; time: number; serverTime: number }
   /** 账号数据在服务器上发生变化（其他设备修改、结算完成）；null = 已退出或账号被删除 */
   | { t: 'account'; state: AccountState | null }

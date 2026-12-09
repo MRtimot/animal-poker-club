@@ -527,9 +527,9 @@ describe('I18N-15 核心状态提示', () => {
     }
     expect(read('src/ui/privacy/ConsentUI.tsx')).toContain('new Date(consent.timestamp).toLocaleString(lang)');
   });
-  it('服务器发来的错误文字：协议不变（仍然只读 msg.message），7.2.3.4a 起显示时经 serverText 换成当前语言（详见 I18N-18）', () => {
+  it('服务器发来的错误文字：7.2.3.4a 起经 serverText 换成当前语言；7.2.3.4-e E1 起整条消息交给 describeServerMessage（先用可选 code，再按原文），显示方式按代码决定（详见 I18N-24）', () => {
     const net = read('src/net/netClient.ts');
-    expect(net).toMatch(/case 'error': \{[\s\S]{0,200}const text = serverText\(msg\.message\);\s*g\.toast\(text, 'error'\)/);
+    expect(net).toMatch(/case 'error': \{[\s\S]{0,240}const n = describeServerMessage\(msg\);\s*g\.toast\(n\.text, toastKind\(n\.severity\)\)/);
   });
 });
 
@@ -627,7 +627,8 @@ describe('I18N-16 牌桌聊天的系统消息（主机 / 服务器发中文原�
     expect(systemChatText('游戏开始！祝大家好运 🍀（练习桌：不影响账号筹码）', 'en')).toBe('游戏开始！祝大家好运 🍀（练习桌：不影响账号筹码）');
   });
   it('聊天面板的系统消息经过 systemChatText', () => {
-    expect(read('src/ui/game/ChatPanel.tsx')).toMatch(/\{systemChatText\(m\.text, lang\)\}/);
+    // 7.2.3.4-e E1：同时传入可选的 sys（代码 + 参数），认不出时仍按原文反查
+    expect(read('src/ui/game/ChatPanel.tsx')).toMatch(/\{systemChatText\(m\.text, lang, m\.sys\)\}/);
   });
 });
 

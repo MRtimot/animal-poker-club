@@ -2,6 +2,7 @@
 // 服务器是自己的，但客户端与服务器可能是不同版本（例如浏览器缓存了旧页面、部署了新服务器），
 // 或消息在传输中被截断。结构不对的消息直接丢弃，不能让界面因为一个坏消息崩溃。
 import type { ServerMessage } from '../core/protocol';
+import { checkMsgMeta, checkSysRef } from '../core/messageCodes';
 
 type Obj = Record<string, unknown>;
 const isObj = (x: unknown): x is Obj => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -11,6 +12,27 @@ const isArr = Array.isArray;
 
 function validChat(m: unknown): boolean {
   return isObj(m) && isStr(m.id) && isStr(m.from) && isStr(m.text) && isStr(m.kind);
+}
+
+/**
+ * 可选的 code / params（error、ack）与 sys（系统聊天）：认得的代码且参数通过白名单时换成规范化的副本，
+ * 否则删掉这几个字段、保留消息本身（客户端按中文原文显示）。一条消息不会因为这些字段而被丢弃。
+ */
+function normalizeMeta(m: Obj): void {
+  if (!('code' in m) && !('params' in m)) return;
+  const meta = checkMsgMeta(m.code, m.params);
+  delete m.code;
+  delete m.params;
+  if (meta) {
+    m.code = meta.code;
+    if (Object.keys(meta.params).length) m.params = meta.params;
+  }
+}
+function normalizeSys(c: Obj): void {
+  if (!('sys' in c)) return;
+  const ref = c.kind === 'system' ? checkSysRef(c.sys) : null;
+  delete c.sys;
+  if (ref) c.sys = Object.keys(ref.params).length ? { code: ref.code, params: ref.params } : { code: ref.code };
 }
 
 function validRoom(r: unknown): boolean {
@@ -116,10 +138,15 @@ export function parseServerMessage(raw: unknown): ServerMessage | null {
     case 'welcome':
       return isStr(m.sessionId) && isStr(m.playerId) ? (m as unknown as ServerMessage) : null;
     case 'ack':
-      return isStr(m.actionId) && typeof m.ok === 'boolean' ? (m as unknown as ServerMessage) : null;
+      if (!(isStr(m.actionId) && typeof m.ok === 'boolean')) return null;
+      normalizeMeta(m);
+      return m as unknown as ServerMessage;
     case 'notice':
-    case 'error':
       return isStr(m.message) ? (m as unknown as ServerMessage) : null;
+    case 'error':
+      if (!isStr(m.message)) return null;
+      normalizeMeta(m);
+      return m as unknown as ServerMessage;
     case 'room':
       return 'room' in m && validRoom(m.room) ? (m as unknown as ServerMessage) : null;
     case 'state':
@@ -131,9 +158,13 @@ export function parseServerMessage(raw: unknown): ServerMessage | null {
     case 'slotState':
       return validSlot(m.view) ? (m as unknown as ServerMessage) : null;
     case 'chat':
-      return validChat(m.message) ? (m as unknown as ServerMessage) : null;
+      if (!validChat(m.message)) return null;
+      normalizeSys(m.message as Obj);
+      return m as unknown as ServerMessage;
     case 'chatHistory':
-      return isArr(m.messages) && m.messages.every(validChat) ? (m as unknown as ServerMessage) : null;
+      if (!(isArr(m.messages) && m.messages.every(validChat))) return null;
+      for (const c of m.messages) normalizeSys(c as Obj);
+      return m as unknown as ServerMessage;
     case 'pong':
       return isNum(m.time) ? (m as unknown as ServerMessage) : null;
     case 'account':

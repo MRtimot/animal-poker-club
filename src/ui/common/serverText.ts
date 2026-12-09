@@ -1,157 +1,33 @@
-// 服务器 / 牌局主机发来的中文提示 → 稳定代码 → 当前语言（Phase 7.2.3.4a）。
-// 协议不变：服务器仍然只发中文 message，旧客户端照常显示原文。这是客户端唯一的对照表，界面组件不各自比较文字。
-// - 简体中文：原样显示服务器的原文（与以前完全相同）。
-// - 英文：按原文找到代码与词典的一条，换成英文；认不出的不显示中文，改用英文通用说明。
-// 词典里每一条的简体中文都与服务器原文逐字相同（测试从源代码核对），所以两边不会悄悄对不上。
+// 服务器 / 牌局主机发来的提示 → 当前语言（Phase 7.2.3.4a；7.2.3.4-e E1 起优先用可选的 code / params）。
+// 显示顺序：
+//   1. 消息带 code，代码认得、参数通过白名单（src/core/messageCodes.ts）→ 按代码 + 参数显示（不解析中文）
+//   2. 否则按中文原文反查（ed5ceb0 的做法，旧服务器只发中文）
+//   3. 仍认不出：简体中文界面显示原文；英文界面显示通用说明（不显示中文）
+// 简体中文界面永远原样显示服务器的中文原文（与以前完全相同）。显示方式（错误 / 警告 / 通知）按代码决定，见 messageRegistry.ts。
+// 词典里每一条服务器原文的简体中文都与源代码逐字相同（测试从源代码核对），所以反查不会悄悄对不上。
 import { getLanguage, translate, type Language, type MessageKey } from '../../i18n';
+import { checkMsgMeta, type MsgCode, type MsgParams } from '../../core/messageCodes';
+import { MSG_REGISTRY, entryKeys, pickKey, type Severity } from './messageRegistry';
 
-/** 稳定的内部代码（只在客户端使用；以后协议新增可选的 code 字段时沿用这些名字） */
-export type ServerCode =
-  | 'SERVER_ERROR'
-  | 'BAD_MESSAGE'
-  | 'RATE_LIMIT_DISCONNECT'
-  | 'RATE_LIMITED'
-  | 'NOT_CONNECTED'
-  | 'SERVER_BUSY'
-  | 'SERVER_SHUTDOWN'
-  | 'SESSION_REPLACED'
-  | 'INVALID_ROOM_SETTINGS'
-  | 'INVALID_SOLO_SETTINGS'
-  | 'ROOM_CREATE_FAILED'
-  | 'ROOM_NOT_FOUND'
-  | 'ROOM_EXPIRED'
-  | 'ROOM_FINISHED'
-  | 'ROOM_IN_PROGRESS'
-  | 'ROOM_FULL'
-  | 'NOT_IN_ROOM'
-  | 'HOST_ONLY'
-  | 'ROOM_NOT_IN_LOBBY'
-  | 'GAME_ALREADY_STARTED'
-  | 'NOT_ENOUGH_PLAYERS'
-  | 'PLAYERS_NOT_READY'
-  | 'MODE_LOCKED'
-  | 'MODE_UNAVAILABLE'
-  | 'NOT_SOLO'
-  | 'GAME_IN_PROGRESS'
-  | 'WAIT_ROUND_END'
-  | 'MODE_SOLO_ONLY'
-  | 'ROOM_CLOSED'
-  | 'NO_ACTIVE_GAME'
-  | 'INVALID_ACTION'
-  | 'STALE_ROUND'
-  | 'NOT_YOUR_TURN'
-  | 'NOT_SEATED'
-  | 'DEALING'
-  | 'ACTION_NOT_ALLOWED'
-  | 'ALREADY_BET'
-  | 'DUPLICATE_ACTION'
-  | 'ILLEGAL_MOVE'
-  | 'INVALID_RAISE'
-  | 'INSUFFICIENT_CHIPS'
-  | 'INVALID_BET'
-  | 'INSUFFICIENT_FUNDS'
-  | 'REFILL_NOT_NEEDED'
-  | 'REFILL_UNAVAILABLE'
-  | 'REFILL_DAILY_LIMIT'
-  | 'ROOM_REBUY_LIMIT'
-  | 'GAME_ERROR';
+/** 稳定代码（与协议的可选 code 字段相同） */
+export type ServerCode = MsgCode;
 
-/** 对照表：代码 → 词典的一条（简体中文 = 服务器原文）。同一个代码可以有几种原文说法 */
-export const SERVER_MESSAGES: readonly (readonly [ServerCode, MessageKey])[] = [
-  ['SERVER_ERROR', 'server.conn.serverError'],
-  ['BAD_MESSAGE', 'server.conn.badMessage'],
-  ['RATE_LIMIT_DISCONNECT', 'server.conn.floodDisconnect'],
-  ['RATE_LIMITED', 'server.conn.rateLimited'],
-  ['NOT_CONNECTED', 'server.conn.notConnected'],
-  ['SERVER_BUSY', 'server.conn.busy'],
-  ['SERVER_SHUTDOWN', 'server.conn.shutdown'],
-  ['SESSION_REPLACED', 'server.conn.replaced'],
-  ['INVALID_ROOM_SETTINGS', 'server.room.invalidSettings'],
-  ['INVALID_SOLO_SETTINGS', 'server.room.invalidSolo'],
-  ['ROOM_CREATE_FAILED', 'server.room.createFailed'],
-  ['ROOM_NOT_FOUND', 'server.room.notFound'],
-  ['ROOM_EXPIRED', 'server.room.expired'],
-  ['ROOM_FINISHED', 'server.room.finished'],
-  ['ROOM_IN_PROGRESS', 'server.room.inProgress'],
-  ['ROOM_FULL', 'server.room.full'],
-  ['NOT_IN_ROOM', 'server.room.notInRoom'],
-  ['HOST_ONLY', 'server.room.hostAddAI'],
-  ['HOST_ONLY', 'server.room.hostRemove'],
-  ['HOST_ONLY', 'server.room.hostStart'],
-  ['HOST_ONLY', 'server.room.hostMode'],
-  ['HOST_ONLY', 'server.room.hostLobby'],
-  ['ROOM_NOT_IN_LOBBY', 'server.room.lockedAddAI'],
-  ['ROOM_NOT_IN_LOBBY', 'server.room.lockedRemove'],
-  ['GAME_ALREADY_STARTED', 'server.room.alreadyStarted'],
-  ['NOT_ENOUGH_PLAYERS', 'server.room.notEnough'],
-  ['PLAYERS_NOT_READY', 'server.room.notReady'],
-  ['MODE_LOCKED', 'server.room.modeLocked'],
-  ['MODE_UNAVAILABLE', 'server.room.modeUnavailable'],
-  ['NOT_SOLO', 'server.room.notSolo'],
-  ['GAME_IN_PROGRESS', 'server.room.inGame'],
-  ['WAIT_ROUND_END', 'server.room.waitRound'],
-  ['MODE_SOLO_ONLY', 'server.room.slotSolo'],
-  ['ROOM_CLOSED', 'server.room.closedWaiting'],
-  ['ROOM_CLOSED', 'server.room.closedFinished'],
-  ['ROOM_CLOSED', 'server.room.closedEmpty'],
-  ['NO_ACTIVE_GAME', 'server.game.noGame'],
-  ['NO_ACTIVE_GAME', 'server.game.noRound'],
-  ['NO_ACTIVE_GAME', 'server.game.noBaccarat'],
-  ['NO_ACTIVE_GAME', 'server.game.noSlot'],
-  ['NO_ACTIVE_GAME', 'server.game.notStarted'],
-  ['NO_ACTIVE_GAME', 'server.game.roundNotStarted'],
-  ['NO_ACTIVE_GAME', 'server.game.machineNotReady'],
-  ['INVALID_ACTION', 'server.game.invalidAction'],
-  ['STALE_ROUND', 'server.game.handOver'],
-  ['STALE_ROUND', 'server.game.roundOver'],
-  ['STALE_ROUND', 'server.game.spinStarted'],
-  ['NOT_YOUR_TURN', 'server.game.notYourTurn'],
-  ['NOT_YOUR_TURN', 'server.game.notYourTurnAct'],
-  ['NOT_SEATED', 'server.game.invalidPlayer'],
-  ['NOT_SEATED', 'server.game.notAtTable'],
-  ['NOT_SEATED', 'server.game.notAtMachine'],
-  ['NOT_SEATED', 'server.game.leftMachine'],
-  ['DEALING', 'server.game.dealing'],
-  ['ACTION_NOT_ALLOWED', 'server.game.notAllowed'],
-  ['ACTION_NOT_ALLOWED', 'server.game.cantBet'],
-  ['ACTION_NOT_ALLOWED', 'server.game.cantAct'],
-  ['ACTION_NOT_ALLOWED', 'server.game.bettingClosed'],
-  ['ACTION_NOT_ALLOWED', 'server.game.noBetsYet'],
-  ['ACTION_NOT_ALLOWED', 'server.game.spinning'],
-  ['ACTION_NOT_ALLOWED', 'server.game.cantSpin'],
-  ['ALREADY_BET', 'server.game.alreadyBet'],
-  ['DUPLICATE_ACTION', 'server.game.duplicate'],
-  ['ILLEGAL_MOVE', 'server.game.cantCheck'],
-  ['ILLEGAL_MOVE', 'server.game.cantCall'],
-  ['ILLEGAL_MOVE', 'server.game.cantRaise'],
-  ['ILLEGAL_MOVE', 'server.game.cantAllIn'],
-  ['ILLEGAL_MOVE', 'server.game.cantDouble'],
-  ['ILLEGAL_MOVE', 'server.game.cantSplit'],
-  ['INVALID_RAISE', 'server.game.raiseInvalid'],
-  ['INVALID_RAISE', 'server.game.raiseMin'],
-  ['INVALID_RAISE', 'server.game.raiseAbove'],
-  ['INSUFFICIENT_CHIPS', 'server.game.notEnoughChips'],
-  ['INVALID_BET', 'server.game.slotBet'],
-  // 21 点 / 百家乐规则模块的下注错误：沿用 7.2.3.3 的 house.betError（本机下注面板也用同一组）
-  ['INVALID_BET', 'house.betError.invalidAmount'],
-  ['INVALID_BET', 'house.betError.min'],
-  ['INVALID_BET', 'house.betError.max'],
-  ['INSUFFICIENT_FUNDS', 'house.betError.noCoins'],
-  ['INVALID_BET', 'house.betError.invalid'],
-  ['INVALID_BET', 'house.betError.noSpot'],
-  ['INVALID_BET', 'house.betError.spotMin'],
-  ['INVALID_BET', 'house.betError.spotMax'],
-  ['INVALID_BET', 'house.betError.pickSpot'],
-  ['REFILL_NOT_NEEDED', 'server.game.refillNotNeeded'],
-  ['REFILL_NOT_NEEDED', 'server.game.coinsNotNeeded'],
-  ['REFILL_UNAVAILABLE', 'server.game.refillUnavailable'],
-  ['REFILL_UNAVAILABLE', 'server.game.coinsUnavailable'],
-  ['REFILL_DAILY_LIMIT', 'server.game.refillDaily'],
-  ['ROOM_REBUY_LIMIT', 'server.game.roomRebuy'],
-  ['GAME_ERROR', 'server.game.actionFailed'],
-  ['GAME_ERROR', 'server.game.tableStuck'],
-  ['GAME_ERROR', 'server.game.machineStuck'],
-];
+/**
+ * 反查表：代码 → 服务器原文对应的词典条目（由集中对照表 MSG_REGISTRY 展开；同一条只属于第一个代码）。
+ * 只给客户端用的通用说法（server.generic.*）不在原文里，不参与反查。
+ */
+export const SERVER_MESSAGES: readonly (readonly [ServerCode, MessageKey])[] = (() => {
+  const seen = new Set<MessageKey>();
+  const rows: [ServerCode, MessageKey][] = [];
+  for (const code of Object.keys(MSG_REGISTRY) as ServerCode[]) {
+    for (const key of entryKeys(MSG_REGISTRY[code])) {
+      if (key.startsWith('server.generic.') || seen.has(key)) continue;
+      seen.add(key);
+      rows.push([code, key]);
+    }
+  }
+  return rows;
+})();
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** 中文模板 → 正则：{x} 变成一个分组，首尾锚定 */
@@ -192,19 +68,71 @@ export function matchServerMessage(text: string): ServerMessageMatch | null {
 /** 认不出时的通用说明：error = 一般错误；action = 牌局操作没有完成 */
 export type ServerFallback = 'error' | 'action';
 
+/** 服务器发来的一条提示：中文原文（可能没有）+ 可选的代码与参数（都还没有校验） */
+export interface ServerNoticeInput {
+  message?: string;
+  code?: unknown;
+  params?: unknown;
+}
+
+export interface ServerNotice {
+  /** 当前语言的文字 */
+  text: string;
+  /** 显示方式（由代码决定；认不出的按错误显示） */
+  severity: Severity;
+  /** 认出的代码（来自 code 字段或原文反查）；认不出为 null */
+  code: ServerCode | null;
+  /** 文字来自哪里：code = 代码与参数；text = 原文反查；fallback = 通用说明 / 原样显示 */
+  via: 'code' | 'text' | 'fallback';
+}
+
+/** 参数 → 词典变量：数字照原样，名字列表按语言用分隔符连起来（名字本身不翻译） */
+function vars(params: MsgParams, lang: Language): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(params)) out[k] = Array.isArray(v) ? v.join(lang === 'zh-CN' ? '、' : ', ') : String(v);
+  return out;
+}
+
+const fallbackKey = (fallback: ServerFallback): MessageKey => (fallback === 'action' ? 'server.fallback.action' : 'server.fallback.error');
+
 /**
- * 服务器 / 牌局主机的提示 → 当前语言。
- * 简体中文原样返回；英文认不出时返回英文通用说明（不会显示中文原文）。
+ * 服务器 / 牌局主机的一条提示 → 当前语言的文字与显示方式（见文件开头的顺序）。
+ * 代码与原文不一致时以代码为准（代码是服务器明确给出的）；代码认不出或参数不合格时只当它不存在。
+ */
+export function describeServerMessage(input: ServerNoticeInput, lang: Language = getLanguage(), fallback: ServerFallback = 'error'): ServerNotice {
+  const message = typeof input.message === 'string' ? input.message : '';
+  const meta = input.code === undefined ? null : checkMsgMeta(input.code, input.params);
+  if (meta) {
+    const entry = MSG_REGISTRY[meta.code];
+    const key = pickKey(entry, meta.params);
+    if (key) {
+      const text = lang === 'zh-CN' && message ? message : translate(lang, key, vars(meta.params, lang));
+      return { text, severity: entry.severity, code: meta.code, via: 'code' };
+    }
+  }
+  const hit = message ? matchServerMessage(message) : null;
+  if (hit) {
+    const params: Record<string, string> = { ...hit.params };
+    // 玩家名字原样显示（不翻译），只把简体中文的列表分隔符换成英文的
+    if (params.names) params.names = params.names.split('、').join(', ');
+    const text = lang === 'zh-CN' ? message : translate(lang, hit.key, params);
+    return { text, severity: MSG_REGISTRY[hit.code].severity, code: hit.code, via: 'text' };
+  }
+  const severity = meta ? MSG_REGISTRY[meta.code].severity : 'error';
+  // 简体中文：只要服务器给了原文就原样显示（与以前相同，包括认不出的文字）
+  const text = lang === 'zh-CN' && typeof input.message === 'string' ? input.message : translate(lang, fallbackKey(fallback));
+  return { text, severity, code: meta?.code ?? null, via: 'fallback' };
+}
+
+/**
+ * 只有中文原文时的简写（本机牌局主机、旧服务器）：简体中文原样返回；英文认不出时返回英文通用说明。
  */
 export function serverText(text: string, lang: Language = getLanguage(), fallback: ServerFallback = 'error'): string {
-  if (lang === 'zh-CN') return text;
-  const hit = matchServerMessage(text);
-  if (!hit) return translate(lang, fallback === 'action' ? 'server.fallback.action' : 'server.fallback.error');
-  const params: Record<string, string> = { ...hit.params };
-  // 玩家名字原样显示（不翻译），只把简体中文的列表分隔符换成英文的
-  if (params.names) params.names = params.names.split('、').join(', ');
-  return translate(lang, hit.key, params);
+  return describeServerMessage({ message: text }, lang, fallback).text;
 }
+
+/** 显示方式 → 提示条的样式 */
+export const toastKind = (severity: Severity): 'error' | 'warning' | 'info' => (severity === 'notice' ? 'info' : severity);
 
 /** 服务器通知：按已有的 kind 选文字（不看原文）；简体中文原样显示服务器原文 */
 export function noticeText(kind: 'shutdown' | 'replaced', message: string, lang: Language = getLanguage()): string {

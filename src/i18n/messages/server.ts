@@ -97,6 +97,15 @@ export const serverPairs = {
     tableStuck: ['牌局暂时无法继续', 'The game can’t continue right now.'],
     machineStuck: ['机器暂时无法继续', 'The machine can’t continue right now.'],
   },
+  /**
+   * 代码的通用说法（Phase 7.2.3.4-e）：服务器只发了代码、没有细分参数时显示。服务器原文里没有这几句，
+   * 所以不参与按原文反查（简体中文界面收到原文时仍显示原文）。
+   */
+  generic: {
+    hostOnly: ['只有房主可以这样做', 'Only the host can do that.'],
+    duringGame: ['游戏进行中无法这样做', 'You can’t do that during a game.'],
+    roomClosed: ['房间已关闭。', 'The room has closed.'],
+  },
   /** 认不出的服务器提示：英文界面不显示中文原文，改用通用说明（简体中文界面仍显示原文） */
   fallback: {
     error: ['出了点问题，请重试', 'Something went wrong. Please try again.'],

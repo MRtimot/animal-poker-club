@@ -14,7 +14,7 @@ import { serverWsUrl } from './serverAddress';
 import { parseServerMessage } from './validate';
 import { startTabSession } from './tabSession';
 import { getLanguage, t } from '../i18n';
-import { noticeText, serverText } from '../ui/common/serverText';
+import { describeServerMessage, noticeText, toastKind } from '../ui/common/serverText';
 
 const SESSION_KEY = 'apc-session';
 const LAST_ROOM_KEY = 'apc-last-room';
@@ -470,7 +470,11 @@ class NetClient {
       case 'ack': {
         const p = g.pendingAction;
         if (p && p.id === msg.actionId) g.set({ pendingAction: null });
-        if (!msg.ok && !msg.duplicate && msg.message) g.toast(serverText(msg.message, getLanguage(), 'action'), 'error');
+        if (!msg.ok && !msg.duplicate && (msg.message || msg.code)) {
+          // 先用可选的 code / params，没有时按中文原文；显示方式（错误 / 警告 / 通知）按代码决定
+          const n = describeServerMessage(msg, getLanguage(), 'action');
+          g.toast(n.text, toastKind(n.severity));
+        }
         break;
       }
       case 'notice':
@@ -608,10 +612,10 @@ class NetClient {
         g.setChat(msg.messages);
         break;
       case 'error': {
-        // 服务器只发中文原文（协议不变）：按原文换成当前语言，认不出时英文界面显示通用说明
-        const text = serverText(msg.message);
-        g.toast(text, 'error');
-        this.creating?.done({ ok: false, message: text });
+        // 先用可选的 code / params，没有时按中文原文；认不出时英文界面显示通用说明。显示方式按代码决定（例如房间按时关闭是通知，不是红色错误）
+        const n = describeServerMessage(msg);
+        g.toast(n.text, toastKind(n.severity));
+        this.creating?.done({ ok: false, message: n.text });
         break;
       }
       case 'pong': {

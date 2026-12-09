@@ -429,6 +429,11 @@ h1, h2, h3 {
 .toast.success {
   border-color: rgba(76, 217, 123, 0.6);
 }
+/* 提醒（操作被拒绝、额度用完）：琥珀色，比错误温和 */
+.toast.warning {
+  border-color: rgba(232, 184, 92, 0.65);
+  color: #ffeccb;
+}
 /* 合并的奖励提示（一局里同时获得几项）：每项一行 */
 .toast {
   white-space: pre-line;

@@ -118,7 +118,7 @@ export function ChatPanel({ side = 'right' }: { side?: 'left' | 'right' }) {
           if (line === null) return null;
           return m.kind === 'system' ? (
             <div key={m.id} className="chat-msg system">
-              {systemChatText(m.text, lang)}
+              {systemChatText(m.text, lang, m.sys)}
             </div>
           ) : (
             <div key={m.id} className={`chat-msg ${m.kind}`}>
