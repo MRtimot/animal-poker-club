@@ -1,5 +1,5 @@
 // Phase 7.2.3.4-e E1：客户端协议兼容层（可选的 code / params / sys）。
-// 只测客户端：服务器还没有发送代码（E2 才做），这里用手写的原始消息模拟“新服务器”“旧服务器”和坏数据。
+// 只测客户端：这里用手写的原始消息模拟“新服务器”“旧服务器”和坏数据（服务器发送代码的测试在 protocol-codes-server.test.ts，E2）。
 // 这些都是进程内的单元测试，不是浏览器测试，也不是真人多人测试。
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
@@ -510,10 +510,12 @@ describe('E1-06 接线与显示样式', () => {
     expect(read('src/ui/common/ui.tsx')).toMatch(/t\.kind === 'error' \|\| t\.kind === 'warning'/);
   });
 
-  it('E1 不改服务器：server/ 还没有引用代码表（E2 才会）', () => {
+  it('服务器只通过 messageCodes.ts 引用代码与校验（E2 起）：只有 messageTags.ts 用它的值，rooms.ts 只用类型；server/ 不另外定义代码或参数', () => {
     const walk = (dir: string): string[] =>
       fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? walk(`${dir}/${d.name}`) : /\.ts$/.test(d.name) ? [`${dir}/${d.name}`] : []));
-    expect(walk('server').filter((f) => read(f).includes('messageCodes'))).toEqual([]);
+    expect(walk('server').filter((f) => read(f).includes('messageCodes'))).toEqual(['server/messageTags.ts', 'server/rooms.ts']);
+    expect(read('server/rooms.ts')).toMatch(/import type \{ SysRef \} from '\.\.\/src\/core\/messageCodes';/);
+    for (const f of walk('server')) expect(read(f)).not.toMatch(/MSG_PARAMS|SYS_PARAMS|ParamSpec|PARAM_LIMITS/);
     // protocol.ts 只引用类型（编译后消失），不会把代码表打包进服务器
     expect(read('src/core/protocol.ts')).toMatch(/import type \{ MsgCode, MsgParams, SysRef \} from '\.\/messageCodes';/);
   });

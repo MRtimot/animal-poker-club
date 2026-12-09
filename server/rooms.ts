@@ -43,8 +43,10 @@ import { effectiveBet, type GameFacts, type HandFacts } from '../src/progress/re
 import { randomId, randomRoomCode } from '../src/core/utils/random';
 import { nicknameError } from '../src/core/account/types';
 import { connectionLimiter } from './rateLimit';
+import { meta, sysRef, tagMessage, type MsgMeta } from './messageTags';
+import type { SysRef } from '../src/core/messageCodes';
 import { MemoryHub, type SharedStore } from './store';
-import { EXPIRY_MESSAGE, ROOM_LIFETIME, STORE_REFRESH_MS, STORE_SAFETY_MS, STORE_MARGIN_MS, roomExpiry } from './roomLifetime';
+import { EXPIRY_MESSAGE, type ExpiryReason, ROOM_LIFETIME, STORE_REFRESH_MS, STORE_SAFETY_MS, STORE_MARGIN_MS, roomExpiry } from './roomLifetime';
 
 export interface Connection {
   send(msg: ServerMessage): void;
@@ -178,6 +180,13 @@ export function fallbackName(seed?: string): string {
 const SESSION_TTL = 24 * 3600_000;
 const sessKey = (id: string) => `apc:sess:${id}`;
 
+/**
+ * 离开房间的原因 → 系统聊天里的中文原文（与 E2 之前逐字相同）。
+ * 键与 E1 的 MEMBER_REMOVED.reason（src/core/messageCodes.ts）一一相同，系统聊天的 sys 直接使用这个键。
+ */
+const REMOVED_TEXT = { left: '离开了房间', kicked: '已被房主移出房间', idle: '长时间离线，已移出房间', ai: '已被移出牌桌', closed: '房间已关闭' } as const;
+type RemoveReason = keyof typeof REMOVED_TEXT;
+
 /** 一次房间修改（可能因为冲突被重试，所以这里只修改数据、收集要发送的消息） */
 class Tx {
   notes: Note[] = [];
@@ -229,8 +238,9 @@ class Tx {
   table(): GameController | BlackjackController | BaccaratController | SlotController | null {
     return this.controller() ?? this.blackjack() ?? this.baccarat() ?? this.slot();
   }
-  error(message: string) {
-    this.direct.push({ t: 'error', message });
+  /** 只发给请求者的错误；tag = 稳定代码（server/messageTags.ts，经 E1 白名单校验；没有时只发中文原文） */
+  error(message: string, tag: MsgMeta = {}) {
+    this.direct.push({ t: 'error', message, ...tag });
   }
   chat(partial: Omit<ChatMessage, 'id' | 'time'>) {
     if (!this.room) return;
@@ -240,8 +250,9 @@ class Tx {
     this.notes.push({ to: 'all', msg: { t: 'chat', message } });
     this.touch();
   }
-  system(text: string) {
-    this.chat({ from: 'system', name: '系统', text, kind: 'system' });
+  /** 系统聊天：text 是中文原文（不变）；sys = 稳定代码 + 参数（server/messageTags.ts 的 sysRef，校验不通过时不附） */
+  system(text: string, sys?: SysRef) {
+    this.chat({ from: 'system', name: '系统', text, kind: 'system', ...(sys ? { sys } : {}) });
   }
   to(sessionId: string, msg: ServerMessage) {
     this.notes.push({ to: sessionId, msg });
@@ -322,7 +333,7 @@ export class RoomServer {
     const run = (fn: () => Promise<void>) => {
       chain = chain.then(fn).catch((err) => {
         console.error('[房间] 处理消息出错', err);
-        conn.send({ t: 'error', message: '服务器处理失败，请重试' });
+        conn.send({ t: 'error', message: '服务器处理失败，请重试', ...meta('SERVER_ERROR') });
       });
     };
     return {
@@ -331,20 +342,20 @@ export class RoomServer {
         try {
           msg = JSON.parse(raw);
         } catch {
-          return conn.send({ t: 'error', message: '消息格式错误' });
+          return conn.send({ t: 'error', message: '消息格式错误', ...meta('BAD_MESSAGE') });
         }
         if (!msg || typeof msg !== 'object' || typeof (msg as any).t !== 'string') return;
         // 限流：建房 / 加入、聊天、牌局动作、重连分别计数；明显刷屏直接断开
         const verdict = limiter.check(msg.t);
         if (verdict === 'flood') {
-          conn.send({ t: 'error', message: '请求过于频繁，连接已断开' });
+          conn.send({ t: 'error', message: '请求过于频繁，连接已断开', ...meta('RATE_LIMIT_DISCONNECT') });
           conn.close?.();
           return;
         }
         if (verdict === 'limited') {
           if ((msg.t === 'action' || msg.t === 'bj' || msg.t === 'bac') && typeof (msg as any).actionId === 'string')
-            conn.send({ t: 'ack', actionId: String((msg as any).actionId).slice(0, 40), ok: false, message: '操作太频繁，请稍后再试' });
-          else if (limiter.shouldWarn()) conn.send({ t: 'error', message: '操作太频繁，请稍后再试' });
+            conn.send({ t: 'ack', actionId: String((msg as any).actionId).slice(0, 40), ok: false, message: '操作太频繁，请稍后再试', ...meta('RATE_LIMITED') });
+          else if (limiter.shouldWarn()) conn.send({ t: 'error', message: '操作太频繁，请稍后再试', ...meta('RATE_LIMITED') });
           return;
         }
         if (msg.t === 'ping') {
@@ -361,7 +372,7 @@ export class RoomServer {
             if (prev && (prev as Session) !== next && (prev as Session).conn === conn) this.disconnect(prev);
             return;
           }
-          if (!session) return conn.send({ t: 'error', message: '请先连接服务器' });
+          if (!session) return conn.send({ t: 'error', message: '请先连接服务器', ...meta('NOT_CONNECTED') });
           await this.handle(session, m);
         });
       },
@@ -641,7 +652,7 @@ export class RoomServer {
         for (const m of tx.direct) requester?.conn?.send(m);
         return tx;
       }
-      requester?.conn?.send({ t: 'error', message: '服务器繁忙，请重试' });
+      requester?.conn?.send({ t: 'error', message: '服务器繁忙，请重试', ...meta('SERVER_BUSY') });
       return new Tx(null, this.hydrate, this.hydrateBj, this.hydrateBac, this.hydrateSlot);
     } finally {
       release();
@@ -882,7 +893,7 @@ export class RoomServer {
         if (room.status === 'lobby') m.profile = profile;
         room.emptySince = null;
         tx.table()?.setConnected(m.id, true);
-        if (wasOffline) tx.system(`${m.profile.name} 重新连接了`);
+        if (wasOffline) tx.system(`${m.profile.name} 重新连接了`, sysRef('PLAYER_RECONNECTED', { name: m.profile.name }));
         tx.touch();
       });
     }
@@ -922,7 +933,7 @@ export class RoomServer {
         m.connected = false;
         m.offlineSince = Date.now();
         tx.table()?.setConnected(m.id, false);
-        tx.system(`${m.profile.name} 断线了`);
+        tx.system(`${m.profile.name} 断线了`, sysRef('PLAYER_DISCONNECTED', { name: m.profile.name }));
         if (!room.members.some((x) => !x.isAI && x.connected)) room.emptySince = Date.now();
         tx.touch();
       }).catch((err) => console.error('[房间] 标记断线出错', err));
@@ -940,12 +951,13 @@ export class RoomServer {
   }
 
   /** 房间到期：每位真人都收到原因并离开（21 点一局中途的下注按离桌结算），最后删除房间 */
-  private expireRoom(tx: Tx, message: string) {
+  private expireRoom(tx: Tx, reason: ExpiryReason) {
     const room = tx.room;
     if (!room) return;
+    const message = EXPIRY_MESSAGE[reason];
     for (const m of room.members.filter((x) => !x.isAI)) {
-      if (m.sessionId) tx.to(m.sessionId, { t: 'error', message });
-      this.removeMember(tx, m.id, '房间已关闭');
+      if (m.sessionId) tx.to(m.sessionId, { t: 'error', message, ...meta('ROOM_CLOSED', { reason }) });
+      this.removeMember(tx, m.id, 'closed');
       if (tx.deleted) return;
     }
     tx.deleted = true;
@@ -967,7 +979,7 @@ export class RoomServer {
       if (exp && now >= exp.at) {
         this.background(this.mutate(code, null, (tx) => {
           const e = tx.room && this.expiry(tx.room);
-          if (tx.room && e && Date.now() >= e.at) this.expireRoom(tx, EXPIRY_MESSAGE[e.reason]);
+          if (tx.room && e && Date.now() >= e.at) this.expireRoom(tx, e.reason);
         }), '房间到期');
         continue;
       }
@@ -989,7 +1001,7 @@ export class RoomServer {
           const next = tx.room && hostAway(tx.room);
           if (!next) return;
           tx.room!.hostId = next.id;
-          tx.system(`${next.profile.name} 成为了新房主`);
+          tx.system(`${next.profile.name} 成为了新房主`, sysRef('NEW_HOST', { name: next.profile.name }));
         }), '转交房主');
         continue;
       }
@@ -1000,7 +1012,7 @@ export class RoomServer {
           if (!tx.room || tx.room.status !== 'lobby' || !someoneHere(tx.room)) return;
           for (const m of [...tx.room.members]) {
             if (m.isAI || m.connected || !m.offlineSince || Date.now() - m.offlineSince <= this.opts.lobbyGraceMs) continue;
-            this.removeMember(tx, m.id, '长时间离线，已移出房间');
+            this.removeMember(tx, m.id, 'idle');
             if (tx.deleted) break;
           }
         }), '清理房间');
@@ -1040,11 +1052,11 @@ export class RoomServer {
   // ───────────── 消息处理 ─────────────
 
   private async handle(s: Session, msg: ClientMessage) {
-    const err = (message: string) => s.conn?.send({ t: 'error', message });
+    const err = (message: string, tag: MsgMeta = {}) => s.conn?.send({ t: 'error', message, ...tag });
     switch (msg.t) {
       case 'createRoom': {
         const settings = this.cleanSettings(msg.settings);
-        if (!settings) return err('房间设置无效');
+        if (!settings) return err('房间设置无效', meta('INVALID_ROOM_SETTINGS'));
         const rid = typeof msg.requestId === 'string' && msg.requestId ? msg.requestId.slice(0, 40) : null;
         if (rid && s.lastCreate?.id === rid) {
           // 同一个创建请求重复到达（连续点击、断线后重发）：不创建第二个房间；
@@ -1060,7 +1072,7 @@ export class RoomServer {
       }
       case 'startSolo': {
         const solo = this.cleanSolo(msg.settings);
-        if (!solo) return err('对局设置无效');
+        if (!solo) return err('对局设置无效', meta('INVALID_SOLO_SETTINGS'));
         if (s.roomCode) await this.leave(s);
         await this.createRoom(
           s,
@@ -1071,16 +1083,16 @@ export class RoomServer {
       }
       case 'joinRoom': {
         const code = String(typeof msg.code === 'string' ? msg.code : '').trim().toUpperCase();
-        if (!/^[A-Z0-9]{4,8}$/.test(code)) return err('房间不存在，请检查房间代码');
+        if (!/^[A-Z0-9]{4,8}$/.test(code)) return err('房间不存在，请检查房间代码', meta('ROOM_NOT_FOUND'));
         const target = await this.getRoomRec(code);
-        if (!target || (target.room.solo && !target.room.members.some((m) => m.id === s.playerId))) return err('房间不存在，请检查房间代码');
+        if (!target || (target.room.solo && !target.room.members.some((m) => m.id === s.playerId))) return err('房间不存在，请检查房间代码', meta('ROOM_NOT_FOUND'));
         // 先确认进得去再离开现在的房间：目标房间已满 / 已开始时，不能让玩家连原来的座位也丢了
         const exp = this.expiry(target.room);
-        if (exp && Date.now() >= exp.at) return err('房间已过期，请让房主重新创建房间');
+        if (exp && Date.now() >= exp.at) return err('房间已过期，请让房主重新创建房间', meta('ROOM_EXPIRED'));
         if (!target.room.members.some((m) => m.id === s.playerId)) {
-          if (target.room.status === 'finished') return err('这个房间的牌局已经结束，无法加入');
-          if (target.room.status !== 'lobby') return err('游戏已经开始，暂时无法加入');
-          if (target.room.members.length >= target.room.settings.maxPlayers) return err('房间已满');
+          if (target.room.status === 'finished') return err('这个房间的牌局已经结束，无法加入', meta('ROOM_FINISHED'));
+          if (target.room.status !== 'lobby') return err('游戏已经开始，暂时无法加入', meta('ROOM_IN_PROGRESS'));
+          if (target.room.members.length >= target.room.settings.maxPlayers) return err('房间已满', meta('ROOM_FULL'));
         }
         if (s.roomCode && s.roomCode !== code) await this.leave(s);
         // 必须在修改之前清空：房间事件可能比 mutate 返回得更早处理，之后再清空就会漏发房间信息
@@ -1088,7 +1100,7 @@ export class RoomServer {
         s.sent = undefined;
         await this.mutate(code, s, (tx) => {
           const room = tx.room;
-          if (!room) return tx.error('房间不存在，请检查房间代码');
+          if (!room) return tx.error('房间不存在，请检查房间代码', meta('ROOM_NOT_FOUND'));
           const existing = room.members.find((m) => m.id === s.playerId);
           if (existing) {
             // 已经在房间里（重复加入）：只恢复连接，不会出现两个相同的玩家
@@ -1100,10 +1112,10 @@ export class RoomServer {
             tx.touch();
             return;
           }
-          if (room.status !== 'lobby') return tx.error('游戏已经开始，暂时无法加入');
-          if (room.members.length >= room.settings.maxPlayers) return tx.error('房间已满');
+          if (room.status !== 'lobby') return tx.error('游戏已经开始，暂时无法加入', meta('ROOM_IN_PROGRESS'));
+          if (room.members.length >= room.settings.maxPlayers) return tx.error('房间已满', meta('ROOM_FULL'));
           this.addHuman(tx, s);
-          tx.system(`${s.profile.name} 加入了房间`);
+          tx.system(`${s.profile.name} 加入了房间`, sysRef('PLAYER_JOINED', { name: s.profile.name }));
           tx.to(s.sessionId, { t: 'chatHistory', messages: room.chat });
         });
         return;
@@ -1117,10 +1129,10 @@ export class RoomServer {
 
     const code = s.roomCode;
     if (!code) {
-      if ((msg.t === 'action' || msg.t === 'bj' || msg.t === 'bac') && typeof msg.actionId === 'string') s.conn?.send({ t: 'ack', actionId: msg.actionId.slice(0, 40), ok: false, message: '当前没有进行中的游戏' });
+      if ((msg.t === 'action' || msg.t === 'bj' || msg.t === 'bac') && typeof msg.actionId === 'string') s.conn?.send({ t: 'ack', actionId: msg.actionId.slice(0, 40), ok: false, message: '当前没有进行中的游戏', ...meta('NO_ACTIVE_GAME') });
       else if (['ready', 'chat', 'emote', 'resync', 'pause'].includes(msg.t)) return;
       else if (msg.t === 'updateProfile') s.profile = this.profileFor(s.userId, msg.profile, s.playerId);
-      else err('你不在任何房间中');
+      else err('你不在任何房间中', meta('NOT_IN_ROOM'));
       return;
     }
 
@@ -1149,7 +1161,7 @@ export class RoomServer {
       const isHost = !!room && room.hostId === s.playerId;
       if (!room || !me) {
         // 已经不在这个房间（被移出 / 房间已关闭）：告诉客户端，并清掉本机记录
-        if ((msg.t === 'action' || msg.t === 'bj' || msg.t === 'bac') && typeof msg.actionId === 'string') tx.direct.push({ t: 'ack', actionId: msg.actionId.slice(0, 40), ok: false, message: '当前没有进行中的游戏' });
+        if ((msg.t === 'action' || msg.t === 'bj' || msg.t === 'bac') && typeof msg.actionId === 'string') tx.direct.push({ t: 'ack', actionId: msg.actionId.slice(0, 40), ok: false, message: '当前没有进行中的游戏', ...meta('NO_ACTIVE_GAME') });
         tx.direct.push({ t: 'room', room: null });
         tx.notMember = true;
         return;
@@ -1163,50 +1175,52 @@ export class RoomServer {
           }
           return;
         case 'addAI': {
-          if (!isHost) return tx.error('只有房主可以添加 AI');
-          if (room.status !== 'lobby') return tx.error('游戏进行中无法添加 AI');
-          if (room.members.length >= room.settings.maxPlayers) return tx.error('房间已满');
+          if (!isHost) return tx.error('只有房主可以添加 AI', meta('HOST_ONLY', { action: 'addAI' }));
+          if (room.status !== 'lobby') return tx.error('游戏进行中无法添加 AI', meta('ROOM_NOT_IN_LOBBY', { action: 'addAI' }));
+          if (room.members.length >= room.settings.maxPlayers) return tx.error('房间已满', meta('ROOM_FULL'));
           const { name, personality } = this.pushAI(room, msg.personality, msg.difficulty);
-          tx.system(`${name}（${PERSONALITIES[personality].name} · AI）加入了牌桌`);
+          tx.system(`${name}（${PERSONALITIES[personality].name} · AI）加入了牌桌`, sysRef('AI_JOINED', { name, personality }));
           return;
         }
         case 'removeMember': {
-          if (!isHost) return tx.error('只有房主可以移除玩家');
-          if (room.status !== 'lobby') return tx.error('游戏进行中无法移除玩家');
+          if (!isHost) return tx.error('只有房主可以移除玩家', meta('HOST_ONLY', { action: 'remove' }));
+          if (room.status !== 'lobby') return tx.error('游戏进行中无法移除玩家', meta('ROOM_NOT_IN_LOBBY', { action: 'remove' }));
           if (msg.id === s.playerId) return;
           const target = room.members.find((m) => m.id === msg.id);
           if (!target) return;
-          this.removeMember(tx, target.id, target.isAI ? '已被移出牌桌' : '已被房主移出房间');
+          this.removeMember(tx, target.id, target.isAI ? 'ai' : 'kicked');
           return;
         }
         case 'startGame': {
           // 只有房主可以开始：服务器根据房间记录判断，客户端无法伪造
-          if (!isHost) return tx.error('只有房主可以开始游戏');
-          if (room.status === 'playing') return tx.error('游戏已经开始');
+          if (!isHost) return tx.error('只有房主可以开始游戏', meta('HOST_ONLY', { action: 'start' }));
+          if (room.status === 'playing') return tx.error('游戏已经开始', meta('GAME_ALREADY_STARTED'));
           const mode = GAME_MODES[gameModeOf(room.settings)];
-          if (room.members.length < mode.minPlayers) return tx.error(`至少需要 ${mode.minPlayers} 名玩家（可以添加 AI）`);
+          if (room.members.length < mode.minPlayers) return tx.error(`至少需要 ${mode.minPlayers} 名玩家（可以添加 AI）`, meta('NOT_ENOUGH_PLAYERS', { n: mode.minPlayers }));
           const notReady = room.members.filter((m) => !m.isAI && !m.ready && m.id !== room.hostId);
-          if (notReady.length) return tx.error(`还有玩家没有准备：${notReady.map((m) => m.profile.name).join('、')}`);
+          if (notReady.length) return tx.error(`还有玩家没有准备：${notReady.map((m) => m.profile.name).join('、')}`, meta('PLAYERS_NOT_READY', { names: notReady.map((m) => m.profile.name) }));
           this.startGame(tx);
           return;
         }
         case 'setMode': {
-          if (!isHost) return tx.error('只有房主可以切换游戏模式');
-          if (room.status !== 'lobby' || room.solo) return tx.error('牌局进行中不能切换游戏模式');
-          if (!isRoomGameMode(msg.gameMode)) return tx.error('在线房间没有这个游戏模式');
+          if (!isHost) return tx.error('只有房主可以切换游戏模式', meta('HOST_ONLY', { action: 'mode' }));
+          if (room.status !== 'lobby' || room.solo) return tx.error('牌局进行中不能切换游戏模式', meta('MODE_LOCKED'));
+          if (!isRoomGameMode(msg.gameMode)) return tx.error('在线房间没有这个游戏模式', meta('MODE_UNAVAILABLE'));
           if (gameModeOf(room.settings) === msg.gameMode) return;
           room.settings.gameMode = msg.gameMode;
           // 换了玩法：请大家重新确认准备
           for (const m of room.members) if (!m.isAI) m.ready = false;
-          tx.system(`房主把游戏模式切换为「${GAME_MODES[msg.gameMode].name}」`);
+          tx.system(`房主把游戏模式切换为「${GAME_MODES[msg.gameMode].name}」`, sysRef('MODE_CHANGED', { mode: msg.gameMode }));
           return;
         }
         case 'bac': {
           const actionId = typeof msg.actionId === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(msg.actionId) ? msg.actionId : null;
           const reply = (message: string | null, duplicate = false) => {
-            const ack: ServerMessage | null = actionId ? { t: 'ack', actionId, ok: !message, ...(message ? { message } : {}), ...(duplicate ? { duplicate } : {}) } : null;
+            // 稳定代码按原文查（重复动作也一样：recentActions 只保存原文，代码每次重新查，存储格式不变）
+            const tag = message ? tagMessage(message) : {};
+            const ack: ServerMessage | null = actionId ? { t: 'ack', actionId, ok: !message, ...(message ? { message } : {}), ...tag, ...(duplicate ? { duplicate } : {}) } : null;
             if (!ack) {
-              if (message) tx.error(message);
+              if (message) tx.error(message, tag);
             } else if (!message && !duplicate) tx.to(s.sessionId, ack);
             else tx.direct.push(ack);
           };
@@ -1231,9 +1245,11 @@ export class RoomServer {
         case 'slot': {
           const actionId = typeof msg.actionId === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(msg.actionId) ? msg.actionId : null;
           const reply = (message: string | null, duplicate = false) => {
-            const ack: ServerMessage | null = actionId ? { t: 'ack', actionId, ok: !message, ...(message ? { message } : {}), ...(duplicate ? { duplicate } : {}) } : null;
+            // 稳定代码按原文查（重复动作也一样：recentActions 只保存原文，代码每次重新查，存储格式不变）
+            const tag = message ? tagMessage(message) : {};
+            const ack: ServerMessage | null = actionId ? { t: 'ack', actionId, ok: !message, ...(message ? { message } : {}), ...tag, ...(duplicate ? { duplicate } : {}) } : null;
             if (!ack) {
-              if (message) tx.error(message);
+              if (message) tx.error(message, tag);
             } else if (!message && !duplicate) tx.to(s.sessionId, ack);
             else tx.direct.push(ack);
           };
@@ -1259,9 +1275,11 @@ export class RoomServer {
         case 'bj': {
           const actionId = typeof msg.actionId === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(msg.actionId) ? msg.actionId : null;
           const reply = (message: string | null, duplicate = false) => {
-            const ack: ServerMessage | null = actionId ? { t: 'ack', actionId, ok: !message, ...(message ? { message } : {}), ...(duplicate ? { duplicate } : {}) } : null;
+            // 稳定代码按原文查（重复动作也一样：recentActions 只保存原文，代码每次重新查，存储格式不变）
+            const tag = message ? tagMessage(message) : {};
+            const ack: ServerMessage | null = actionId ? { t: 'ack', actionId, ok: !message, ...(message ? { message } : {}), ...tag, ...(duplicate ? { duplicate } : {}) } : null;
             if (!ack) {
-              if (message) tx.error(message);
+              if (message) tx.error(message, tag);
             } else if (!message && !duplicate) tx.to(s.sessionId, ack);
             else tx.direct.push(ack);
           };
@@ -1290,9 +1308,11 @@ export class RoomServer {
         case 'action': {
           const actionId = typeof msg.actionId === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(msg.actionId) ? msg.actionId : null;
           const reply = (message: string | null, duplicate = false) => {
-            const ack: ServerMessage | null = actionId ? { t: 'ack', actionId, ok: !message, ...(message ? { message } : {}), ...(duplicate ? { duplicate } : {}) } : null;
+            // 稳定代码按原文查（重复动作也一样：recentActions 只保存原文，代码每次重新查，存储格式不变）
+            const tag = message ? tagMessage(message) : {};
+            const ack: ServerMessage | null = actionId ? { t: 'ack', actionId, ok: !message, ...(message ? { message } : {}), ...tag, ...(duplicate ? { duplicate } : {}) } : null;
             if (!ack) {
-              if (message) tx.error(message);
+              if (message) tx.error(message, tag);
             } else if (!message && !duplicate) tx.to(s.sessionId, ack); // 成功：随状态广播一起送达
             else tx.direct.push(ack);
           };
@@ -1333,9 +1353,9 @@ export class RoomServer {
           return;
         }
         case 'restartSolo': {
-          if (!room.solo || !isHost || room.bj || room.bac || room.slot) return tx.error('当前不是单人对局');
+          if (!room.solo || !isHost || room.bj || room.bac || room.slot) return tx.error('当前不是单人对局', meta('NOT_SOLO'));
           const c = tx.controller();
-          if (room.status === 'playing' && !c?.isGameOver()) return tx.error('游戏仍在进行中');
+          if (room.status === 'playing' && !c?.isGameOver()) return tx.error('游戏仍在进行中', meta('GAME_IN_PROGRESS'));
           for (const m of room.members) m.chips = room.settings.startingChips;
           this.startGame(tx);
           return;
@@ -1349,10 +1369,10 @@ export class RoomServer {
           return;
         }
         case 'backToLobby': {
-          if (!isHost) return tx.error('只有房主可以返回大厅');
+          if (!isHost) return tx.error('只有房主可以返回大厅', meta('HOST_ONLY', { action: 'lobby' }));
           const c = tx.controller();
           const tableGame = tx.blackjack() ?? tx.baccarat() ?? tx.slot();
-          if (tableGame ? !tableGame.betweenRounds() : room.status === 'playing' && !c?.isGameOver()) return tx.error(tableGame ? '这一局结束后才能返回大厅' : '游戏仍在进行中');
+          if (tableGame ? !tableGame.betweenRounds() : room.status === 'playing' && !c?.isGameOver()) return tableGame ? tx.error('这一局结束后才能返回大厅', meta('WAIT_ROUND_END')) : tx.error('游戏仍在进行中', meta('GAME_IN_PROGRESS'));
           tx.ctrl = null;
           tx.bjc = null;
           tx.bacc = null;
@@ -1371,7 +1391,7 @@ export class RoomServer {
             m.chips = room.settings.startingChips;
             m.recentActions = undefined;
           }
-          tx.system('房主将大家带回了大厅');
+          tx.system('房主将大家带回了大厅', sysRef('BACK_TO_LOBBY'));
           return;
         }
       }
@@ -1426,17 +1446,21 @@ export class RoomServer {
         this.addHuman(t, s);
         if (solo) {
           for (const o of solo.opponents) this.pushAI(room, o.personality, o.difficulty, o.character);
-          t.system(solo.slot ? `欢迎来到${machineById(solo.slot.machine).name}（${machineById(solo.slot.machine).en}）！虚拟金币，仅供娱乐` : solo.baccarat ? `欢迎来到百家乐牌桌！${bacTierById(solo.baccarat.tier).name}，闲 1:1 · 庄 1:1 抽 5% · 和 8:1` : solo.blackjack ? `欢迎来到 21 点牌桌！${tierById(solo.blackjack.tier).name}，祝你好运 🍀` : `欢迎来到动物扑克俱乐部！本局盲注 ${solo.smallBlind}/${solo.bigBlind}，祝你好运 🍀`);
+          // 欢迎语：参数用与原文相同的数据（机器 ID、牌桌等级 ID、盲注），客户端按自己的语言显示
+          if (solo.slot) t.system(`欢迎来到${machineById(solo.slot.machine).name}（${machineById(solo.slot.machine).en}）！虚拟金币，仅供娱乐`, sysRef('WELCOME_SLOT', { machine: machineById(solo.slot.machine).id }));
+          else if (solo.baccarat) t.system(`欢迎来到百家乐牌桌！${bacTierById(solo.baccarat.tier).name}，闲 1:1 · 庄 1:1 抽 5% · 和 8:1`, sysRef('WELCOME_BACCARAT', { tier: bacTierById(solo.baccarat.tier).id }));
+          else if (solo.blackjack) t.system(`欢迎来到 21 点牌桌！${tierById(solo.blackjack.tier).name}，祝你好运 🍀`, sysRef('WELCOME_BLACKJACK', { tier: tierById(solo.blackjack.tier).id }));
+          else t.system(`欢迎来到动物扑克俱乐部！本局盲注 ${solo.smallBlind}/${solo.bigBlind}，祝你好运 🍀`, sysRef('WELCOME_TEXAS', { sb: solo.smallBlind, bb: solo.bigBlind }));
           t.to(s.sessionId, { t: 'chatHistory', messages: room.chat });
           this.startGame(t);
         } else {
-          t.system(`房间 ${code} 已创建，把房间代码发给朋友吧！`);
+          t.system(`房间 ${code} 已创建，把房间代码发给朋友吧！`, sysRef('ROOM_CREATED', { code }));
           t.to(s.sessionId, { t: 'chatHistory', messages: room.chat });
         }
       });
       if (!tx.collision) return;
     }
-    s.conn?.send({ t: 'error', message: '暂时无法创建房间，请重试' });
+    s.conn?.send({ t: 'error', message: '暂时无法创建房间，请重试', ...meta('ROOM_CREATE_FAILED') });
   }
 
   private cleanSettings(s: any): RoomSettings | null {
@@ -1518,14 +1542,14 @@ export class RoomServer {
     if (!code) return;
     await this.mutate(code, s, (tx) => {
       tx.sess.set(s.sessionId, null);
-      if (tx.room?.members.some((m) => m.id === s.playerId)) this.removeMember(tx, s.playerId, '离开了房间', true);
+      if (tx.room?.members.some((m) => m.id === s.playerId)) this.removeMember(tx, s.playerId, 'left', true);
       else tx.touch();
     });
     s.roomCode = null;
     s.lastRoomJson = undefined;
   }
 
-  private removeMember(tx: Tx, id: string, reason: string, self = false) {
+  private removeMember(tx: Tx, id: string, reason: RemoveReason, self = false) {
     const room = tx.room;
     if (!room) return;
     const m = room.members.find((x) => x.id === id);
@@ -1556,11 +1580,11 @@ export class RoomServer {
     }
     // 剩下的真人都不在线：开始计算空房间的保留时间（否则这个房间没有人会清理）
     if (!humans.some((x) => x.connected)) room.emptySince ??= Date.now();
-    tx.system(`${m.profile.name} ${reason}`);
+    tx.system(`${m.profile.name} ${REMOVED_TEXT[reason]}`, sysRef('MEMBER_REMOVED', { name: m.profile.name, reason }));
     if (room.hostId === id) {
       const next = humans.find((x) => x.connected) ?? humans[0];
       room.hostId = next.id;
-      tx.system(`${next.profile.name} 成为了新房主`);
+      tx.system(`${next.profile.name} 成为了新房主`, sysRef('NEW_HOST', { name: next.profile.name }));
     }
   }
 
@@ -1600,7 +1624,7 @@ export class RoomServer {
     tx.slotc = null;
     tx.ctrl = c;
     this.wire(tx, c);
-    if (!room.solo) tx.system('游戏开始！祝大家好运 🍀');
+    if (!room.solo) tx.system('游戏开始！祝大家好运 🍀', sysRef('GAME_STARTED', { mode: 'texas-holdem' }));
     c.start();
     tx.touch();
   }
@@ -1645,7 +1669,7 @@ export class RoomServer {
       const chips = m.isAI ? null : c.hooks.balanceOf?.(m.id);
       if (typeof chips === 'number') c.engine.setBalance(m.id, chips);
     }
-    if (!room.solo) tx.system('21 点开始！祝大家好运 🍀');
+    if (!room.solo) tx.system('21 点开始！祝大家好运 🍀', sysRef('GAME_STARTED', { mode: 'blackjack-21' }));
     c.start();
     tx.touch();
   }
@@ -1689,7 +1713,7 @@ export class RoomServer {
       const chips = m.isAI ? null : c.hooks.balanceOf?.(m.id);
       if (typeof chips === 'number') c.engine.setBalance(m.id, chips);
     }
-    if (!room.solo) tx.system('百家乐开始！闲 1:1 · 庄 1:1 抽 5% · 和 8:1');
+    if (!room.solo) tx.system('百家乐开始！闲 1:1 · 庄 1:1 抽 5% · 和 8:1', sysRef('GAME_STARTED', { mode: 'baccarat' }));
     c.start();
     tx.touch();
   }
@@ -1700,7 +1724,7 @@ export class RoomServer {
     const machine = room.solo ? room.soloSettings?.slot?.machine : undefined;
     const me = room.members.find((m) => !m.isAI);
     if (!machine || !me) {
-      tx.error('老虎机只有单人模式');
+      tx.error('老虎机只有单人模式', meta('MODE_SOLO_ONLY'));
       return;
     }
     const wallet = !!this.accounts && !!me.userId;

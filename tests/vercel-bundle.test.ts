@@ -48,10 +48,12 @@ function client(name: string) {
     rotateInMs: 0,
     room: null as RoomInfo | null,
     view: null as TableView | null,
+    raw: [] as any[],
     send: (m: unknown) => c.ws.send(JSON.stringify(m)),
   };
   c.ws.on('message', (d) => {
     const m = JSON.parse(d.toString()) as ServerMessage;
+    c.raw.push(m);
     if (m.t === 'welcome') {
       c.playerId = m.playerId;
       c.rotateInMs = m.rotateInMs ?? 0;
@@ -84,6 +86,26 @@ describe('Vercel 函数打包产物（api/ws.js）', () => {
     a.send({ t: 'startGame' });
     await until(() => !!a.view && !!b.view && a.view.handNumber >= 1 && b.view.handNumber >= 1, 10000);
     expect(a.room!.status).toBe('playing');
+    a.ws.close();
+    b.ws.close();
+  }, 30000);
+
+  it('E2：打包产物也附加稳定代码（error 的 code / params、系统聊天的 sys），中文原文不变', async () => {
+    const a = await client('Tomato');
+    const b = await client('Alex');
+    await until(() => !!a.playerId && !!b.playerId);
+    a.send({ t: 'joinRoom', code: 'ZZZZZZ' });
+    await until(() => a.raw.some((m) => m.t === 'error'));
+    expect(a.raw.find((m) => m.t === 'error')).toEqual({ t: 'error', message: '房间不存在，请检查房间代码', code: 'ROOM_NOT_FOUND' });
+    a.send({ t: 'createRoom', settings: { maxPlayers: 6, startingChips: 1000, smallBlind: 10, bigBlind: 20, turnSeconds: 30 } });
+    await until(() => !!a.room);
+    b.send({ t: 'joinRoom', code: a.room!.code });
+    await until(() => a.raw.some((m) => m.t === 'chat' && m.message.sys?.code === 'PLAYER_JOINED'));
+    const joined = a.raw.find((m) => m.t === 'chat' && m.message.sys?.code === 'PLAYER_JOINED').message;
+    expect([joined.text, joined.sys]).toEqual(['Alex 加入了房间', { code: 'PLAYER_JOINED', params: { name: 'Alex' } }]);
+    b.send({ t: 'startGame' });
+    await until(() => b.raw.some((m) => m.t === 'error'));
+    expect(b.raw.find((m) => m.t === 'error')).toEqual({ t: 'error', message: '只有房主可以开始游戏', code: 'HOST_ONLY', params: { action: 'start' } });
     a.ws.close();
     b.ws.close();
   }, 30000);
