@@ -5,12 +5,16 @@ import { useCollection, ownedAll, equipped } from '../../store/collectionStore';
 import { XMAS_EMOTE_BY_EMOJI } from '../../core/season/christmasEmotes';
 import { useSettings } from '../../store/settingsStore';
 import { localizeDialogue } from '../../i18n/dialogue';
-import { useLanguage } from '../../i18n';
-import { CHRISTMAS_EMOTES, EMOTES, QUICK_CHATS } from '../../core/protocol';
+import { useLanguage, useT } from '../../i18n';
+import { CHRISTMAS_EMOTES, EMOTES } from '../../core/protocol';
 import { useSeason } from '../../store/seasonStore';
 import { session } from '../../net/session';
 import { sound } from '../../audio/sound';
 import { isPC } from '../../utils/pc';
+import { systemChatText } from '../common/systemChat';
+
+/** 快捷聊天：与 QUICK_CHATS 一一对应（测试核对中文逐字相同） */
+const QUICK_KEYS = ['table.chat.quick.niceHand', 'table.chat.quick.thanks', 'table.chat.quick.haha', 'table.chat.quick.bluff', 'table.chat.quick.allIn', 'table.chat.quick.next'] as const;
 
 const NAME_COLORS = ['#ffb36b', '#5fe1ff', '#ff8cc4', '#9ff0b8', '#d6a8ff', '#ffe08a', '#8ab8ff', '#ff9a9a'];
 function colorFor(id: string) {
@@ -29,6 +33,7 @@ export function ChatPanel({ side = 'right' }: { side?: 'left' | 'right' }) {
   const me = useGame((s) => s.playerId);
   const profanity = useSettings((s) => s.profanity);
   const lang = useLanguage();
+  const t = useT();
   const xmas = useSeason((s) => s.active === 'christmas');
   // 圣诞表情：在圣诞收藏里解锁后才出现在表情栏
   const collectionSave = useCollection((s) => s.save);
@@ -89,7 +94,7 @@ export function ChatPanel({ side = 'right' }: { side?: 'left' | 'right' }) {
             sound.play('button');
             setOpen(true);
           }}
-          title="聊天"
+          title={t('table.chat.title')}
         >
           💬
           {unread > 0 && <span className="unread">{unread > 99 ? '99+' : unread}</span>}
@@ -101,26 +106,26 @@ export function ChatPanel({ side = 'right' }: { side?: 'left' | 'right' }) {
   return (
     <div className="chat-panel panel" style={isNarrow() ? undefined : (sideStyle as any)}>
       <div className="chat-head">
-        <span>💬 聊天</span>
-        <button className="icon-btn" style={{ width: 30, height: 30, fontSize: 14 }} onClick={() => setOpen(false)} title="收起">
+        <span>{t('table.chat.head')}</span>
+        <button className="icon-btn" style={{ width: 30, height: 30, fontSize: 14 }} onClick={() => setOpen(false)} title={t('table.chat.collapse')}>
           ✕
         </button>
       </div>
       <div className="chat-list" ref={listRef}>
-        {chat.length === 0 && <div className="chat-msg system">还没有消息，打个招呼吧 👋</div>}
+        {chat.length === 0 && <div className="chat-msg system">{t('table.chat.empty')}</div>}
         {chat.map((m) => {
           // 角色台词按当前语言显示；当前语言还没有这一句时不列出（不显示中文台词，D3）
           const line = m.dialogue ? localizeDialogue(m.dialogue, m.text, lang, profanity) : m.text;
           if (line === null) return null;
           return m.kind === 'system' ? (
             <div key={m.id} className="chat-msg system">
-              {m.text}
+              {systemChatText(m.text, lang)}
             </div>
           ) : (
             <div key={m.id} className={`chat-msg ${m.kind}`}>
               <span className="who" style={{ color: m.from === me ? '#5fe1ff' : colorFor(m.from) }}>
                 {m.name}
-                {m.from === me ? '（你）' : ''}:
+                {m.from === me ? t('table.hud.youMark') : ''}:
               </span>
               <span className="txt">{line}</span>
             </div>
@@ -128,15 +133,18 @@ export function ChatPanel({ side = 'right' }: { side?: 'left' | 'right' }) {
         })}
       </div>
       <div className="quick-chats">
-        {QUICK_CHATS.map((q) => (
-          <button key={q} onClick={() => session.chat(q)}>
-            {q}
-          </button>
-        ))}
+        {QUICK_KEYS.map((k) => {
+          const q = t(k);
+          return (
+            <button key={k} onClick={() => session.chat(q)}>
+              {q}
+            </button>
+          );
+        })}
       </div>
       <div className="emotes">
         {emoteBar.map((e) => (
-          <button key={e} onClick={() => sendEmote(e)} title={XMAS_EMOTE_BY_EMOJI.get(e)?.name ?? '发送表情'}>
+          <button key={e} onClick={() => sendEmote(e)} title={(lang === 'zh-CN' && XMAS_EMOTE_BY_EMOJI.get(e)?.name) || t('table.chat.emote')}>
             {e}
           </button>
         ))}
@@ -146,7 +154,7 @@ export function ChatPanel({ side = 'right' }: { side?: 'left' | 'right' }) {
           className="input"
           value={text}
           maxLength={100}
-          placeholder="说点什么…"
+          placeholder={t('table.chat.placeholder')}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             e.stopPropagation();
@@ -154,7 +162,7 @@ export function ChatPanel({ side = 'right' }: { side?: 'left' | 'right' }) {
           }}
         />
         <button className="btn btn-sm" onClick={send}>
-          发送
+          {t('table.chat.send')}
         </button>
       </div>
     </div>

@@ -9,6 +9,7 @@ import { quickCreateRoom, roomCtaState, useQuickRoom, type RoomCtaState } from '
 import { sound } from '../../audio/sound';
 import { useIsPC } from '../../utils/pc';
 import { homeTimeline, type HomeTimeline } from './homeTimeline';
+import { t, useLanguage } from '../../i18n';
 
 /** 滚到结尾段落（那里有自己的“创建房间”按钮与页脚）时入口让开 */
 export const ctaAway = (t: HomeTimeline) => t.progress.cta > 0.2;
@@ -52,27 +53,42 @@ interface View {
 function describe(st: RoomCtaState, slow: boolean): View {
   switch (st.kind) {
     case 'create':
-      return { eyebrow: 'PRIVATE TABLE', title: '创建房间', sub: '开一桌 · 邀请朋友', label: '创建房间：开一个在线牌桌，把房间代码发给朋友', tip: '创建一个新的在线牌局' };
+      return { eyebrow: 'PRIVATE TABLE', title: t('status.cta.create'), sub: t('status.cta.createSub'), label: t('status.cta.createLabel'), tip: t('status.cta.createTip') };
     case 'creating': {
-      const sub = st.conn === 'connected' ? '正在生成房间代码' : slow ? '服务器正在唤醒，通常不到 1 分钟' : '正在连接游戏服务器';
-      return { eyebrow: 'PRIVATE TABLE', title: '正在创建房间…', sub, busy: true, label: `正在创建房间，${sub}`, tip: sub };
+      const sub = t(st.conn === 'connected' ? 'status.cta.generating' : slow ? 'status.cta.waking' : 'status.cta.connecting');
+      return { eyebrow: 'PRIVATE TABLE', title: t('status.cta.creating'), sub, busy: true, label: t('status.cta.creatingLabel', { sub }), tip: sub };
     }
     case 'error':
-      return { eyebrow: 'PRIVATE TABLE', title: '创建失败', sub: '点击重试', note: st.message, tone: 'error', label: `创建房间失败：${st.message}。点击重试`, tip: st.message };
+      return {
+        eyebrow: 'PRIVATE TABLE',
+        title: t('status.cta.failed'),
+        sub: t('status.cta.retry'),
+        note: st.message,
+        tone: 'error',
+        label: t('status.cta.failedLabel', { message: st.message }),
+        tip: st.message,
+      };
     case 'lobby':
-      return { eyebrow: 'YOUR TABLE', title: '返回房间', sub: st.code, tone: 'return', label: `返回房间 ${st.code}`, tip: '回到房间大厅' };
+      return { eyebrow: 'YOUR TABLE', title: t('status.cta.backToRoom'), sub: st.code, tone: 'return', label: t('status.cta.backToRoomLabel', { code: st.code }), tip: t('status.cta.backToRoomTip') };
     case 'game':
-      return { eyebrow: 'YOUR TABLE', title: '返回牌桌', sub: st.code ? `房间 ${st.code} · 牌局进行中` : '牌局进行中', tone: 'return', label: '返回牌桌', tip: '回到正在进行的牌局' };
+      return {
+        eyebrow: 'YOUR TABLE',
+        title: t('status.cta.backToTable'),
+        sub: st.code ? t('status.cta.roomInPlay', { code: st.code }) : t('status.cta.inPlay'),
+        tone: 'return',
+        label: t('status.cta.backToTable'),
+        tip: t('status.cta.backToTableTip'),
+      };
     case 'reconnect': {
       const busy = st.conn === 'connecting';
       return {
         eyebrow: 'YOUR TABLE',
-        title: busy ? '正在重新连接…' : '重新连接',
-        sub: `房间 ${st.code}`,
+        title: t(busy ? 'status.cta.reconnecting' : 'status.cta.reconnect'),
+        sub: t('status.cta.room', { code: st.code }),
         busy,
         tone: 'return',
-        label: busy ? `正在重新连接房间 ${st.code}` : `重新连接房间 ${st.code}`,
-        tip: '回到刷新前所在的房间',
+        label: t(busy ? 'status.cta.reconnectingLabel' : 'status.cta.reconnectLabel', { code: st.code }),
+        tip: t('status.cta.reconnectTip'),
       };
     }
   }
@@ -111,6 +127,7 @@ export function DesktopRoomCTA() {
 }
 
 function RoomCTAInner() {
+  useLanguage(); // 切换语言时重新显示
   const st = useCtaState();
   const slow = useSlow(st.kind === 'creating' && st.conn !== 'connected');
   const v = describe(st, slow);
@@ -177,7 +194,7 @@ function RoomCTAInner() {
       </button>
       {/* 状态变化（正在创建 / 失败）告诉读屏软件 */}
       <span className="rcta-live" role="status" aria-live="polite">
-        {st.kind === 'creating' ? '正在创建房间' : st.kind === 'error' ? `创建房间失败：${st.message}` : ''}
+        {st.kind === 'creating' ? t('status.cta.liveCreating') : st.kind === 'error' ? t('status.cta.liveFailed', { message: st.message }) : ''}
       </span>
     </div>
   );

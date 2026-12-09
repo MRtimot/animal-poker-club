@@ -5,6 +5,9 @@ import { HudCard, SeatAvatar } from '../game/hud/bits';
 import { useBacCine } from '../../animation/baccarat/cineStore';
 import { useSettings } from '../../store/settingsStore';
 import { useLandedCards } from './presented';
+import { useLanguage, useT } from '../../i18n';
+import { bacSpotName } from '../common/gameText';
+import { dealerName } from '../../i18n/names';
 
 function Hand({ view, side, live, paid }: { view: BaccaratView; side: BacSide; live: boolean; paid: boolean }) {
   const cards = view.hands[side].cards;
@@ -15,11 +18,14 @@ function Hand({ view, side, live, paid }: { view: BaccaratView; side: BacSide; l
   const won = paid && view.result && (view.result.winner === side || view.result.winner === 'tie');
   const lost = paid && view.result && view.result.winner !== side && view.result.winner !== 'tie';
   const placeholders = view.phase === 'closed' || view.phase === 'dealing' ? Math.max(0, 2 - open.length) : 0;
+  const t = useT();
+  const lang = useLanguage();
   return (
-    <div className={`bac-hand ${side}${won ? ' won' : ''}${lost ? ' lost' : ''}`} aria-label={`${side === 'player' ? '闲' : '庄'} ${score ?? ''} 点`}>
+    <div className={`bac-hand ${side}${won ? ' won' : ''}${lost ? ' lost' : ''}`} aria-label={t('bac.sideScore', { side: bacSpotName(side, lang), n: score ?? '' })}>
       <div className="bac-hand-label">
-        <b>{side === 'player' ? '闲' : '庄'}</b>
-        <small>{side === 'player' ? 'PLAYER' : 'BANKER'}</small>
+        <b>{bacSpotName(side, lang)}</b>
+        {/* 英文界面：上面已经是英文，不重复（D4） */}
+        {lang === 'zh-CN' && <small>{side === 'player' ? 'PLAYER' : 'BANKER'}</small>}
       </div>
       <div className="bac-hand-cards">
         {open.map((c) => (
@@ -31,7 +37,7 @@ function Hand({ view, side, live, paid }: { view: BaccaratView; side: BacSide; l
       </div>
       <div className="bac-hand-score" role="status" aria-live="polite">
         <b>{score ?? ''}</b>
-        {natural && <small>例牌</small>}
+        {natural && <small>{t('bac.natural')}</small>}
       </div>
     </div>
   );
@@ -40,12 +46,14 @@ function Hand({ view, side, live, paid }: { view: BaccaratView; side: BacSide; l
 /** 最近的真实结果（珠盘）：闲 = 蓝、庄 = 红、和 = 绿；同时写字，不只靠颜色 */
 export function HistoryRoad({ view, limit = 24 }: { view: BaccaratView; limit?: number }) {
   const h = view.history.slice(-limit);
+  const t = useT();
+  const lang = useLanguage();
   if (!h.length) return null;
   return (
-    <div className="bac-road" aria-label="最近的结果（只是记录，每一局都是独立的）" title="只是记录：每一局都是独立的，过去的结果不能预测下一局">
+    <div className="bac-road" aria-label={t('bac.road')} title={t('bac.roadTitle')}>
       {h.map((x) => (
-        <span key={x.round} className={`bac-bead ${x.winner}${x.natural ? ' nat' : ''}`} aria-label={`第 ${x.round} 局 ${x.winner === 'player' ? '闲' : x.winner === 'banker' ? '庄' : '和'} ${x.player}:${x.banker}`}>
-          {x.winner === 'player' ? '闲' : x.winner === 'banker' ? '庄' : '和'}
+        <span key={x.round} className={`bac-bead ${x.winner}${x.natural ? ' nat' : ''}`} aria-label={t('bac.bead', { n: x.round, winner: bacSpotName(x.winner, lang), p: x.player, b: x.banker })}>
+          {t(`bac.beadShort.${x.winner}`)}
         </span>
       ))}
     </div>
@@ -56,15 +64,17 @@ export function BacBoard({ view }: { view: BaccaratView }) {
   const paid = useBacCine((s) => s.paidRound === view.roundId);
   const live = view.phase === 'closed' || view.phase === 'dealing';
   const theme = useSettings((s) => s.bacCards);
+  const t = useT();
+  const lang = useLanguage();
   return (
-    <section className={`bac-board cards-${theme}${view.phase === 'dealing' ? ' acting' : ''}`} aria-label="牌桌">
+    <section className={`bac-board cards-${theme}${view.phase === 'dealing' ? ' acting' : ''}`} aria-label={t('bac.boardLabel')}>
       <Hand view={view} side="player" live={live} paid={paid} />
       <div className="bac-board-dealer">
         <SeatAvatar p={view.dealer} size="sm" />
-        <span>{view.dealer.profile.name}</span>
+        <span>{dealerName(view.dealer.profile.name, view.dealer.profile.animal.species, lang)}</span>
       </div>
       <Hand view={view} side="banker" live={live} paid={paid} />
-      {view.phase === 'betting' && <div className="bac-board-hint">请下注 · 闲 1:1 · 庄 1:1 抽 5% · 和 8:1</div>}
+      {view.phase === 'betting' && <div className="bac-board-hint">{t('bac.boardHint')}</div>}
       <HistoryRoad view={view} />
     </section>
   );

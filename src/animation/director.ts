@@ -1,6 +1,8 @@
 // 事件导演：把服务器 / 本地引擎产生的牌局事件转换为动物动作、筹码飞行、音效和镜头
 import { useEffect, useRef } from 'react';
 import { localizeDialogue } from '../i18n/dialogue';
+import { t } from '../i18n';
+import { actionName, handName, phaseName } from '../ui/common/gameText';
 import { TimerBag } from './timerBag';
 import type { TableView } from '../core/game/view';
 import type { GameEvent } from '../core/table/types';
@@ -226,7 +228,7 @@ export function useTableDirector(view: TableView | null) {
               sound.play('allin');
               fx.setCue({ type: 'allin', playerId: e.playerId, duration: 2400 });
               fx.boostLight(0.7, 2200);
-              fx.shout('全押', 'allin');
+              fx.shout(actionName('allin'), 'allin');
               // 全押：环境声降低、音乐进入高强度
               sound.duck(0.45, 1600);
               sound.setIntensity(1, 9000);
@@ -260,7 +262,7 @@ export function useTableDirector(view: TableView | null) {
             fx.setCue({ type: street === 'flop' ? 'flop' : street === 'turn' ? 'turn' : 'river', duration: street === 'river' ? 2300 : street === 'flop' ? 2000 : 1600 });
             fx.boostLight(street === 'river' ? 0.45 : 0.25, street === 'river' ? 2200 : 1500);
             if (street === 'river') sound.duck(0.35, 1800);
-            fx.shout(street === 'flop' ? '翻牌' : street === 'turn' ? '转牌' : '河牌', 'street');
+            fx.shout(phaseName(street === 'flop' ? 'flop' : street === 'turn' ? 'turn' : 'river'), 'street');
           });
           // 牌翻开后，动物们的反应
           const revealAt = street === 'flop' ? 1500 : street === 'turn' ? 1000 : 1500;
@@ -294,7 +296,8 @@ export function useTableDirector(view: TableView | null) {
           let best = -1;
           for (const sh of view.summary?.shown ?? []) if (winners.has(sh.playerId)) best = Math.max(best, sh.category);
           const tier = e.uncontested ? -1 : best >= 9 ? 5 : best >= 8 ? 4 : best >= 7 ? 3 : best >= 4 ? 2 : best >= 2 ? 1 : 0;
-          const bestName = view.summary?.shown.find((sh) => winners.has(sh.playerId) && sh.category === best)?.handName;
+          // 牌型名字按牌型 ID 取当前语言（简体中文与引擎的 handName 相同）
+          const bestName = view.summary?.shown.some((sh) => winners.has(sh.playerId) && sh.category === best) ? handName(best) : undefined;
           // 自己输掉了关键一手：由失败演出接管自己的反应与声音（这里不再播放普通的“输了”动作和音效）
           const defeatPlanned = !!defeatVerdict(view, winners, e.uncontested);
           at(() => {
@@ -304,7 +307,7 @@ export function useTableDirector(view: TableView | null) {
             const cueMs = tier >= 5 ? 5200 : tier >= 3 ? 4200 : 3400;
             if (tie) {
               fx.setCue({ type: 'showdown', duration: 3000 });
-              fx.shout('平局', 'tie');
+              fx.shout(t('table.shout.tie'), 'tie');
             } else if (biggest && !e.uncontested) fx.setCue({ type: 'win', playerId: biggest.playerId, duration: cueMs });
             if (tier >= 3 && bestName) {
               fx.shout(bestName, 'hand');

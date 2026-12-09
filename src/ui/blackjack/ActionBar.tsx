@@ -1,6 +1,6 @@
 // 行动按钮：只显示引擎给出的合法动作（要牌 / 停牌 / 加倍 / 分牌）。每次点击带行动令牌，连点 / 重发不会多发牌
 import { useEffect, useRef, useState } from 'react';
-import { BJ_ACTION_NAME, type BjAction, type BlackjackView } from '../../core/blackjack/types';
+import type { BjAction, BlackjackView } from '../../core/blackjack/types';
 import { session } from '../../net/session';
 import { useGame } from '../../store/gameStore';
 import { sound } from '../../audio/sound';
@@ -10,6 +10,8 @@ import { TimerBar } from '../game/hud/bits';
 import { turnClock, useServerNow } from '../game/hud/clock';
 import { hotkeyBlocked } from './hotkeys';
 import { ConnLockNote, useConnLost } from '../game/hud/ConnBanner';
+import { useLanguage, useT } from '../../i18n';
+import { bjActionName } from '../common/gameText';
 
 const KEYS: Record<BjAction, string> = { hit: 'H', stand: 'S', double: 'D', split: 'P' };
 const EN: Record<BjAction, string> = { hit: 'HIT', stand: 'STAND', double: 'DOUBLE', split: 'SPLIT' };
@@ -20,6 +22,8 @@ export function ActionBar({ view, ready }: { view: BlackjackView; ready: boolean
   const pending = useGame((s) => s.pendingAction);
   const [sent, setSent] = useState<BjAction | null>(null);
   const lock = useRef(false);
+  const t = useT();
+  const lang = useLanguage();
   // 令牌变化 = 上一个动作已经执行：解锁
   useEffect(() => {
     lock.current = false;
@@ -27,11 +31,11 @@ export function ActionBar({ view, ready }: { view: BlackjackView; ready: boolean
   }, [view.token]);
   useEffect(() => {
     if (!sent) return;
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       lock.current = false;
       setSent(null);
     }, 2500);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [sent]);
 
   // 在线断线超过 1.5 秒：按钮暂时停用（断线时点的操作会排队到重新连上才送出，可能已经超时）
@@ -63,14 +67,15 @@ export function ActionBar({ view, ready }: { view: BlackjackView; ready: boolean
   if (!legal) return null;
   const list = (['hit', 'stand', 'double', 'split'] as BjAction[]).filter((a) => legal[a]);
   return (
-    <section className={`bj-panel bj-act${busy ? ' busy' : ''}${offline ? ' offline' : ''}`} aria-label="行动" aria-disabled={offline || undefined}>
+    <section className={`bj-panel bj-act${busy ? ' busy' : ''}${offline ? ' offline' : ''}`} aria-label={t('bj.actions')} aria-disabled={offline || undefined}>
       {offline && <ConnLockNote />}
       <div className={`bj-acts n${list.length}`}>
         {list.map((a) => (
           <button key={a} type="button" className={`bj-action ${a}`} disabled={busy} onClick={() => act(a)}>
-            <span className="bj-action-zh">{sent === a ? '提交中…' : BJ_ACTION_NAME[a]}</span>
+            <span className="bj-action-zh">{sent === a ? t('house.submitting') : bjActionName(a, lang)}</span>
             <span className="bj-action-en">
-              {EN[a]}
+              {/* 英文界面：上面已经是英文动作名，这里只留加倍 / 分牌的金额（D4） */}
+              {lang === 'zh-CN' && EN[a]}
               {(a === 'double' || a === 'split') && <em> +{formatChips(legal.cost)}</em>}
             </span>
             <kbd>{KEYS[a]}</kbd>

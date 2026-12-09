@@ -3,13 +3,14 @@ import { useEffect, useRef } from 'react';
 import type { TableView } from '../core/game/view';
 import { useProfile } from '../store/profileStore';
 import { useGame } from '../store/gameStore';
-import { ACHIEVEMENTS, levelFromXp } from './progression';
+import { levelFromXp } from './progression';
 import { applyGame, applyHand, effectiveBet } from './rewards';
-import { SPECIES, SPECIES_MAP } from '../core/player/profile';
+import { SPECIES } from '../core/player/profile';
 import { isSpeciesUnlocked } from './progression';
 import { sound } from '../audio/sound';
 import { isAccountMode } from '../store/profileStore';
 import { ProgressGate } from './progressGate';
+import { achievementToast, levelUpToast, animalToast } from '../ui/common/gameText';
 
 export function useProgressTracker(view: TableView | null, mode: 'local' | 'online' | null) {
   const gate = useRef(new ProgressGate()).current;
@@ -30,11 +31,11 @@ export function useProgressTracker(view: TableView | null, mode: 'local' | 'onli
     const toast = useGame.getState().toast;
     const report = (res: { newAchievements: string[]; levelUp: number | null }, before: { level: number; ach: Record<string, number> }) => {
       for (const id of res.newAchievements) {
-        const a = ACHIEVEMENTS.find((x) => x.id === id);
-        if (a) toast(`${a.icon} 达成成就：${a.name}`, 'unlock');
+        const text = achievementToast(id);
+        if (text) toast(text, 'unlock');
       }
       if (res.levelUp) {
-        toast(`🎉 升级！你现在是 ${res.levelUp} 级`, 'unlock');
+        toast(levelUpToast(res.levelUp), 'unlock');
       }
       if (res.levelUp || res.newAchievements.length) {
         sound.play('unlock', 0.6);
@@ -43,7 +44,7 @@ export function useProgressTracker(view: TableView | null, mode: 'local' | 'onli
         for (const s of SPECIES) {
           const was = isSpeciesUnlocked(s.id, before.level, before.ach);
           const now = isSpeciesUnlocked(s.id, lvl, st.achievements);
-          if (!was && now) toast(`${s.emoji} 解锁新动物：${SPECIES_MAP[s.id].name}！`, 'unlock');
+          if (!was && now) toast(animalToast(s.id), 'unlock');
         }
       }
     };

@@ -11,9 +11,10 @@ import { useSeason } from '../../store/seasonStore';
 import { useGameNotice } from '../../privacy/gameNotice';
 import { useConsent } from '../../privacy/consent';
 import { exportSave } from '../../save/saveFile';
-import { MOMENT_TEXT, dismissHints, dueMoment, readHints, reachedMoments, requestPersistence } from '../../save/backupHints';
+import { dismissHints, dueMoment, readHints, reachedMoments, requestPersistence } from '../../save/backupHints';
 import { playTotals } from '../../progress/progression';
 import { isPC } from '../../utils/pc';
+import { useT } from '../../i18n';
 
 const HINT_SCREENS = new Set(['home', 'quick']);
 /** 进入首页 / 大厅后稍等一下再出现（不和页面转场、欢迎提示挤在一起） */
@@ -31,6 +32,7 @@ export function BackupHintLayer() {
   const consent = useConsent((s) => s.consent);
   const [rev, setRev] = useState(0);
   const [armed, setArmed] = useState(false);
+  const t = useT();
 
   // 有进度之后申请持久存储（每次打开页面最多一次；登录玩家的进度在服务器上，不需要）
   useEffect(() => {
@@ -59,27 +61,27 @@ export function BackupHintLayer() {
   };
   const doExport = () => {
     exportSave();
-    useGame.getState().toast('存档已导出：animal-poker-save.json', 'success');
+    useGame.getState().toast(t('status.backup.exported'), 'success');
     setRev((r) => r + 1);
   };
 
   return (
-    <section className="backup-hint" role="region" aria-label="存档备份提醒">
+    <section className="backup-hint" role="region" aria-label={t('status.backup.region')}>
       <div className="bh-icon" aria-hidden>
         💾
       </div>
       <div className="bh-body">
-        <b>{MOMENT_TEXT[due]}</b>
-        <p>你的进度只保存在这台设备的浏览器里。导出一份备份，清理浏览器或换设备时也能找回。</p>
+        <b>{t(`status.backup.${due}`)}</b>
+        <p>{t('status.backup.body')}</p>
         <div className="bh-actions">
           <button type="button" className="bh-btn primary" onClick={doExport}>
-            导出备份
+            {t('status.backup.export')}
           </button>
           <button type="button" className="bh-btn" onClick={() => close()}>
-            以后再说
+            {t('status.backup.later')}
           </button>
           <button type="button" className="bh-btn quiet" onClick={() => close(true)}>
-            不再提醒
+            {t('status.backup.never')}
           </button>
         </div>
       </div>

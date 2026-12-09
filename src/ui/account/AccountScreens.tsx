@@ -26,6 +26,7 @@ import { BaccaratStatsGrid } from '../baccarat/BaccaratStats';
 import { normalizeBaccarat } from '../../progress/baccaratStats';
 import { SlotStatsGrid } from '../slot/SlotStats';
 import { normalizeSlot } from '../../progress/slotStats';
+import { useT, type MessageKey } from '../../i18n';
 
 // ───────────── Google 登录按钮（Google Identity Services，标准 OpenID Connect） ─────────────
 
@@ -327,19 +328,20 @@ export function SyncBadge() {
   const sync = useAccount((s) => s.sync);
   const cached = useAccount((s) => s.cached);
   const status = useAccount((s) => s.status);
+  const tr = useT();
   if (status !== 'signedIn') return null;
-  const label =
+  const key: MessageKey | null =
     sync === 'syncing'
-      ? '正在同步……'
+      ? 'home.account.syncing'
       : sync === 'saved'
-        ? '✓ 已保存'
+        ? 'home.account.saved'
         : sync === 'retrying'
-          ? '同步失败，正在重试'
+          ? 'home.account.retrying'
           : sync === 'offline' || cached
-            ? '离线 · 恢复网络后自动同步'
+            ? 'home.account.offline'
             : null;
-  if (!label) return null;
-  return <div className={`sync-badge ${sync}`}>{label}</div>;
+  if (!key) return null;
+  return <div className={`sync-badge ${sync}`}>{tr(key)}</div>;
 }
 
 // ───────────── 首页右上角：玩家身份 ─────────────
@@ -353,15 +355,16 @@ export function AccountChip() {
   const stats = useProfile((s) => s.stats);
   const totals = playTotals(stats);
   const canLogin = useAccount((s) => !!s.config && s.config.accounts !== false && (!!s.config.googleClientId || s.config.devLogin));
+  const tr = useT();
 
   if (status === 'signedIn' && account) {
     return (
-      <button className="panel profile-chip account-chip" onClick={() => setScreen('profile')} title="查看玩家档案">
+      <button className="panel profile-chip account-chip" onClick={() => setScreen('profile')} title={tr('home.account.viewProfile')}>
         <Avatar animal={animal} src={account.avatarUrl} />
         <div className="grow" style={{ textAlign: 'left' }}>
           <div className="ac-name">{name}</div>
           <div className="ac-meta">
-            <span className="gold">🪙 {formatChips(account.chips)} 筹码</span>
+            <span className="gold">🪙 {tr('home.account.coins', { n: formatChips(account.chips) })}</span>
           </div>
           <LevelBar />
         </div>
@@ -373,20 +376,20 @@ export function AccountChip() {
       <Avatar animal={animal} />
       <div className="grow">
         <div style={{ fontWeight: 800 }}>
-          {name} <span className="muted small">· 游客</span>
+          {name} <span className="muted small">{tr('home.account.guest')}</span>
         </div>
         <LevelBar />
         <div className="small muted" style={{ marginTop: 4 }}>
           {/* 四种玩法合计（德州按手、21 点与百家乐按局、老虎机按转）；各玩法的分项在大厅与“我的收藏”里 */}
-          已玩 {totals.played} 局 · 赢 {totals.won} 局
+          {tr('home.account.played', { played: totals.played, won: totals.won })}
         </div>
         {canLogin ? (
           <button className="guest-save" onClick={() => setScreen('login')} disabled={status === 'checking'}>
-            登录以保存游戏进度 →
+            {tr('home.account.login')}
           </button>
         ) : (
           <button className="guest-save" onClick={() => setScreen('settings')}>
-            进度保存在本机 · 导出存档备份 →
+            {tr('home.account.localSave')}
           </button>
         )}
       </div>
@@ -422,8 +425,9 @@ export function OnboardingScreen() {
     const e = await submitProfile({ nickname: nick, animal, onboarded: true });
     setSaving(false);
     if (e) {
-      setErr(e);
-      if (e.includes('昵称')) setStep(0);
+      setErr(e.message);
+      // 按错误代码判断（不看提示文字）：昵称不合格时回到昵称这一步
+      if (e.code === 'nickname') setStep(0);
       return;
     }
     sound.play('unlock', 0.4);
@@ -598,7 +602,7 @@ export function ProfileScreen() {
     setBusy(true);
     const e = await submitProfile({ nickname: nick });
     setBusy(false);
-    if (e) setErr(e);
+    if (e) setErr(e.message);
     else {
       setEditing(false);
       setErr(null);

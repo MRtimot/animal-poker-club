@@ -2,10 +2,13 @@
 // 计算界面要显示的内容。这里不做任何扑克判断——谁赢、底池多少、轮到谁，全部来自引擎。
 import type { SeatView, TableView } from '../../../core/game/view';
 import type { GameEvent, LegalActions } from '../../../core/table/types';
-import { ACTION_NAME } from '../../../core/table/types';
 import { SPECIES_MAP } from '../../../core/player/profile';
 import { rankLabel, SUIT_SYMBOL, type Card } from '../../../core/cards/card';
 import { formatChips } from '../../../utils/format';
+// 显示文字按调用当时的语言（简体中文与原来的文字逐字相同，tests/hud-model.test.ts 核对）
+import { t } from '../../../i18n';
+import { actionName, handNameFromText, phaseName } from '../../common/gameText';
+import { seatName } from '../../../i18n/names';
 
 export interface Shown {
   hand: number;
@@ -63,8 +66,8 @@ export function feedEntries(view: TableView, shown: Shown, limit = 5): FeedEntry
   const seat = new Map(view.players.map((p) => [p.id, p]));
   const who = (id: string) => {
     const p = seat.get(id);
-    if (!p) return { icon: '🐾', name: '玩家' };
-    return { icon: speciesEmoji(p), name: id === view.viewerId ? '你' : p.name };
+    if (!p) return { icon: '🐾', name: t('table.feed.player') };
+    return { icon: speciesEmoji(p), name: id === view.viewerId ? t('table.feed.you') : seatName(p) };
   };
   const out: FeedEntry[] = [];
   // sub：同一个事件产生多行时（平分底池：每位赢家一行）区分每一行，否则列表的 key 会重复
@@ -78,34 +81,33 @@ export function feedEntries(view: TableView, shown: Shown, limit = 5): FeedEntry
     switch (e.type) {
       case 'blind': {
         const w = who(e.playerId);
-        push(e, { icon: w.icon, text: `${w.name} ${e.kind === 'sb' ? '小盲' : '大盲'} ${formatChips(e.amount)}`, tone: 'blind' });
+        push(e, { icon: w.icon, text: t(e.kind === 'sb' ? 'table.feed.sb' : 'table.feed.bb', { name: w.name, n: formatChips(e.amount) }), tone: 'blind' });
         break;
       }
       case 'action': {
         const w = who(e.playerId);
-        const name = ACTION_NAME[e.action];
         const opening = e.action === 'raise' && !streetBet;
         if (e.action === 'raise' || e.action === 'allin') streetBet = true;
         const text =
           e.action === 'raise'
             ? opening
-              ? `${w.name} 下注 ${formatChips(e.betTo)}`
-              : `${w.name} 加注到 ${formatChips(e.betTo)}`
+              ? t('table.feed.bet', { name: w.name, n: formatChips(e.betTo) })
+              : t('table.feed.raiseTo', { name: w.name, n: formatChips(e.betTo) })
             : e.action === 'call'
-              ? `${w.name} 跟注 ${formatChips(e.added)}`
+              ? t('table.feed.call', { name: w.name, n: formatChips(e.added) })
               : e.action === 'allin'
-                ? `${w.name} 全押 ${formatChips(e.betTo)}`
-                : `${w.name} ${name}`;
+                ? t('table.feed.allIn', { name: w.name, n: formatChips(e.betTo) })
+                : t(e.action === 'fold' ? 'table.feed.fold' : 'table.feed.check', { name: w.name });
         push(e, { icon: w.icon, text, tone: e.action === 'fold' ? 'fold' : e.action === 'raise' || e.action === 'allin' ? 'raise' : 'action' });
         break;
       }
       case 'board': {
-        const label = e.street === 'flop' ? '翻牌' : e.street === 'turn' ? '转牌' : '河牌';
+        const label = phaseName(e.street === 'flop' ? 'flop' : e.street === 'turn' ? 'turn' : 'river');
         push(e, { icon: '🂠', text: `${label} ${e.cards.map(cardText).join(' ')}`, tone: 'street' });
         break;
       }
       case 'showdown':
-        push(e, { icon: '👀', text: '摊牌', tone: 'street' });
+        push(e, { icon: '👀', text: phaseName('showdown'), tone: 'street' });
         break;
       case 'win': {
         const merged = new Map<string, number>();
@@ -113,7 +115,8 @@ export function feedEntries(view: TableView, shown: Shown, limit = 5): FeedEntry
         for (const [id, amount] of merged) {
           const w = who(id);
           const hand = e.uncontested ? '' : view.summary?.winners.find((x) => x.playerId === id && x.handName)?.handName;
-          push(e, { icon: '🏆', text: `${w.name} 赢得 ${formatChips(amount)}${hand ? `（${hand}）` : ''}`, tone: 'win' }, id);
+          const n = formatChips(amount);
+          push(e, { icon: '🏆', text: hand ? t('table.feed.winHand', { name: w.name, n, hand: handNameFromText(hand) }) : t('table.feed.win', { name: w.name, n }), tone: 'win' }, id);
         }
         break;
       }
@@ -127,21 +130,20 @@ export function feedEntries(view: TableView, shown: Shown, limit = 5): FeedEntry
  * left：玩家已经离开房间（不是暂时断线）——座位保留到本局结束只为筹码结算
  */
 export function seatStatus(p: SeatView, view: Pick<TableView, 'currentPlayerId'>, left = false): { text: string; cls: string } {
-  if (left && !p.isAI) return { text: '已离开', cls: 'out' };
-  if (!p.connected && !p.isAI) return { text: '重新连接中…', cls: 'offline' };
-  if (p.busted) return { text: '已出局', cls: 'out' };
-  if (p.sittingOut) return { text: '暂时离开', cls: 'out' };
-  if (view.currentPlayerId === p.id) return { text: '思考中…', cls: 'thinking' };
-  if (p.folded) return { text: '已弃牌', cls: 'fold' };
-  if (p.allIn) return { text: '全押', cls: 'allin' };
+  if (left && !p.isAI) return { text: t('table.seat.left'), cls: 'out' };
+  if (!p.connected && !p.isAI) return { text: t('table.seat.reconnecting'), cls: 'offline' };
+  if (p.busted) return { text: t('table.seat.busted'), cls: 'out' };
+  if (p.sittingOut) return { text: t('table.seat.sittingOut'), cls: 'out' };
+  if (view.currentPlayerId === p.id) return { text: t('table.seat.thinking'), cls: 'thinking' };
+  if (p.folded) return { text: t('table.seat.folded'), cls: 'fold' };
+  if (p.allIn) return { text: actionName('allin'), cls: 'allin' };
   const la = p.lastAction;
   if (la) {
-    if (la.type === 'sb') return { text: `小盲 ${formatChips(la.amount)}`, cls: 'blind' };
-    if (la.type === 'bb') return { text: `大盲 ${formatChips(la.amount)}`, cls: 'blind' };
-    const name = ACTION_NAME[la.type];
-    if (la.type === 'raise') return { text: `加注到 ${formatChips(la.amount)}`, cls: 'raise' };
-    if (la.type === 'call') return { text: `跟注 ${formatChips(la.amount)}`, cls: 'call' };
-    return { text: name, cls: la.type };
+    if (la.type === 'sb') return { text: t('table.seat.sb', { n: formatChips(la.amount) }), cls: 'blind' };
+    if (la.type === 'bb') return { text: t('table.seat.bb', { n: formatChips(la.amount) }), cls: 'blind' };
+    if (la.type === 'raise') return { text: t('table.seat.raiseTo', { n: formatChips(la.amount) }), cls: 'raise' };
+    if (la.type === 'call') return { text: t('table.seat.call', { n: formatChips(la.amount) }), cls: 'call' };
+    return { text: actionName(la.type), cls: la.type };
   }
   return { text: '', cls: '' };
 }
@@ -149,10 +151,10 @@ export function seatStatus(p: SeatView, view: Pick<TableView, 'currentPlayerId'>
 /** 位置标记：庄家 / 小盲 / 大盲（跟随引擎给出的真实座位） */
 export function positionBadges(view: Pick<TableView, 'dealerId' | 'sbId' | 'bbId' | 'phase'>, id: string): { key: 'd' | 'sb' | 'bb'; label: string }[] {
   const out: { key: 'd' | 'sb' | 'bb'; label: string }[] = [];
-  if (view.dealerId === id) out.push({ key: 'd', label: '庄' });
+  if (view.dealerId === id) out.push({ key: 'd', label: t('table.badge.dealer') });
   if (view.phase !== 'idle') {
-    if (view.sbId === id) out.push({ key: 'sb', label: '小盲' });
-    if (view.bbId === id) out.push({ key: 'bb', label: '大盲' });
+    if (view.sbId === id) out.push({ key: 'sb', label: t('table.badge.sb') });
+    if (view.bbId === id) out.push({ key: 'bb', label: t('table.badge.bb') });
   }
   return out;
 }
@@ -185,13 +187,13 @@ export function raisePresets(view: Pick<TableView, 'phase' | 'currentBet' | 'big
   }
   if (view.phase !== 'preflop') {
     const potAfterCall = view.potTotal + legal.toCall;
-    add('⅓ 底池', view.currentBet + potAfterCall / 3);
-    add('½ 底池', view.currentBet + potAfterCall / 2);
-    add('¾ 底池', view.currentBet + potAfterCall * 0.75);
-    add('底池', view.currentBet + potAfterCall);
+    add(t('table.preset.third'), view.currentBet + potAfterCall / 3);
+    add(t('table.preset.half'), view.currentBet + potAfterCall / 2);
+    add(t('table.preset.threeQuarter'), view.currentBet + potAfterCall * 0.75);
+    add(t('table.preset.pot'), view.currentBet + potAfterCall);
   }
-  if (!out.length) add('最小', legal.minRaiseTo);
-  out.push({ label: '全押', to: legal.maxRaiseTo, allIn: true });
+  if (!out.length) add(t('table.preset.min'), legal.minRaiseTo);
+  out.push({ label: actionName('allin'), to: legal.maxRaiseTo, allIn: true });
   return out;
 }
 

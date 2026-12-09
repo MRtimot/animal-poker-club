@@ -2,9 +2,9 @@
 // 所有数字来自视图（引擎 / 服务器）；这里不做任何百家乐判断。
 import { DefeatOverlay } from '../game/hud/DefeatOverlay';
 import { useEffect, useRef, useState } from 'react';
-import { BAC_PHASE_NAME, type BaccaratView } from '../../core/baccarat/types';
-import { SPOT_NAME, betTotal } from '../../core/baccarat/rules';
-import { WINNER_TITLE, buildBacCine, useBacCine } from '../../animation/baccarat/cineStore';
+import type { BaccaratView } from '../../core/baccarat/types';
+import { betTotal } from '../../core/baccarat/rules';
+import { buildBacCine, useBacCine } from '../../animation/baccarat/cineStore';
 import { session } from '../../net/session';
 import { net } from '../../net/netClient';
 import { useGame } from '../../store/gameStore';
@@ -25,49 +25,53 @@ import { BacCosmetics } from './Cosmetics';
 import { BacResultOverlay } from './ResultOverlay';
 import '../game/hud/gameHud.css';
 import './baccarat.css';
+import { useLanguage, useT } from '../../i18n';
+import { bacPhaseName, bacSpotName } from '../common/gameText';
 
 function TopBar({ view, onRules, onSettings, onLook }: { view: BaccaratView; onRules: () => void; onSettings: () => void; onLook: () => void }) {
   const set = useGame((s) => s.set);
   const room = useGame((s) => s.room);
+  const t = useT();
+  const lang = useLanguage();
   return (
     <header className="gbar">
       <div className="gbar-left">
-        <button type="button" className="gbar-btn" aria-label="离开牌桌" title="离开牌桌" onClick={() => set({ modal: 'leave' })}>
+        <button type="button" className="gbar-btn" aria-label={t('table.bar.leave')} title={t('table.bar.leave')} onClick={() => set({ modal: 'leave' })}>
           <span aria-hidden>←</span>
         </button>
         <div className="gbar-brand">
           <span className="gbar-mark" aria-hidden>
             🐾
           </span>
-          <span className="gbar-name">动物扑克俱乐部</span>
+          <span className="gbar-name">{t('brand.name')}</span>
         </div>
       </div>
       <div className="gbar-center">
         <div className="gbar-meta">
           <span className="gbar-game">BACCARAT</span>
           <span className="gbar-item gbar-round">
-            <small>局</small>
+            <small>{t('house.round')}</small>
             <b>#{Math.max(1, view.round)}</b>
           </span>
           <span className="gbar-item">
-            <small>每区</small>
+            <small>{t('bac.perSpot')}</small>
             <b>
               {view.rules.minBet}–{formatChips(view.rules.maxBet)}
             </b>
           </span>
           {room && !room.solo && (
             <span className="gbar-item gbar-room">
-              <small>房间</small>
+              <small>{t('house.room')}</small>
               <b>{room.code}</b>
             </span>
           )}
         </div>
-        <span className="bac-phase" aria-label={`当前阶段：${BAC_PHASE_NAME[view.phase]}`}>
-          {BAC_PHASE_NAME[view.phase]}
+        <span className="bac-phase" aria-label={t('house.phaseNow', { phase: bacPhaseName(view.phase, lang) })}>
+          {bacPhaseName(view.phase, lang)}
         </span>
       </div>
       <div className="bac-tools">
-        <button type="button" className="gbar-btn" aria-label="牌桌外观" title="牌桌外观（只是画面）" onClick={onLook}>
+        <button type="button" className="gbar-btn" aria-label={t('bac.lookLabel')} title={t('bac.lookTitle')} onClick={onLook}>
           <span aria-hidden>🎨</span>
         </button>
         <TableTools onRules={onRules} onSettings={onSettings} />
@@ -80,20 +84,22 @@ function TopBar({ view, onRules, onSettings, onLook }: { view: BaccaratView; onR
 function MySeat({ view }: { view: BaccaratView }) {
   const me = view.players.find((p) => p.id === view.viewerId);
   const paid = useBacCine((s) => s.paidRound === view.roundId);
+  const t = useT();
+  const lang = useLanguage();
   if (!me) return null;
   const settled = view.phase === 'round-end' && !!me.returns;
   const balance = settled && !paid ? me.balance - betTotal(me.returns!) : me.balance;
   const profit = settled && paid ? betTotal(me.returns!) - betTotal(me.bets) : null;
   return (
-    <section className="bac-me" aria-label="我的座位">
+    <section className="bac-me" aria-label={t('house.mySeat')}>
       <div className="bac-id">
         <SeatAvatar p={me} size="lg" />
         <div className="bac-who">
           <div className="me-name">
             <span className="me-name-text">{me.name}</span>
-            <span className="me-you">你</span>
+            <span className="me-you">{t('house.you')}</span>
           </div>
-          <div className="me-chips" aria-label={`${view.economy === 'profile' ? '金币' : '桌上筹码'} ${formatChips(balance)}`}>
+          <div className="me-chips" aria-label={`${t(view.economy === 'profile' ? 'house.coins' : 'house.tableChips')} ${formatChips(balance)}`}>
             <span className="chip-ico" aria-hidden />
             <AnimatedChips value={balance} />
           </div>
@@ -102,9 +108,9 @@ function MySeat({ view }: { view: BaccaratView }) {
       <div className="bac-mybets">
         {(['player', 'tie', 'banker'] as const).map((s) => (
           <span key={s} className={`bac-mybet ${s}${me.bets[s] > 0 ? '' : ' none'}`}>
-            <i>{SPOT_NAME[s]}</i>
+            <i>{bacSpotName(s, lang)}</i>
             <b>{me.bets[s] > 0 ? formatChips(me.bets[s]) : '—'}</b>
-            {paid && me.returns && me.bets[s] > 0 && <em className={me.returns[s] > me.bets[s] ? 'up' : me.returns[s] === me.bets[s] ? '' : 'down'}>{me.returns[s] > me.bets[s] ? `+${formatChips(me.returns[s] - me.bets[s])}` : me.returns[s] === me.bets[s] ? '退回' : '输'}</em>}
+            {paid && me.returns && me.bets[s] > 0 && <em className={me.returns[s] > me.bets[s] ? 'up' : me.returns[s] === me.bets[s] ? '' : 'down'}>{me.returns[s] > me.bets[s] ? `+${formatChips(me.returns[s] - me.bets[s])}` : me.returns[s] === me.bets[s] ? t('bac.returned') : t('bac.lost')}</em>}
           </span>
         ))}
       </div>
@@ -116,25 +122,27 @@ function MySeat({ view }: { view: BaccaratView }) {
 /** 停止下注 → 开牌：说明现在在开哪一张，以及按规则补牌 */
 function Dealing({ view }: { view: BaccaratView }) {
   const last = [...view.events].reverse().find((e) => e.type === 'rule' || e.type === 'natural' || e.type === 'closed' || e.type === 'card');
+  const t = useT();
+  const lang = useLanguage();
   const text =
     view.phase === 'idle'
-      ? '牌桌准备中'
+      ? t('house.preparing')
       : view.phase === 'result' || view.phase === 'payout' || view.phase === 'round-end'
-        ? '结算中'
+        ? t('house.settling')
       : view.phase === 'closed'
-        ? '停止下注 · 发牌'
+        ? t('bac.status.closed')
         : last?.type === 'natural'
-          ? `例牌 ${last.score}！双方不再补牌`
+          ? t('bac.status.natural', { n: last.score })
           : last?.type === 'rule'
-            ? `${last.side === 'player' ? '闲' : '庄'} ${last.total} 点：${last.action === 'draw' ? '补第三张' : '停牌'}`
-            : '开牌中';
+            ? t(last.action === 'draw' ? 'bac.status.draw' : 'bac.status.stand', { side: bacSpotName(last.side === 'player' ? 'player' : 'banker', lang), n: last.total })
+            : t('bac.status.opening');
   return (
     <section className="bac-panel bac-wait" role="status" aria-live="polite">
       <div className="bac-panel-title">
         {text}
         <span className="wait-dots" aria-hidden />
       </div>
-      <p className="bac-hint">补牌完全按规则，没有人可以选择。</p>
+      <p className="bac-hint">{t('bac.status.rule')}</p>
     </section>
   );
 }
@@ -145,6 +153,7 @@ function RoundEnd({ view }: { view: BaccaratView }) {
   const playerId = useGame((s) => s.playerId);
   const pending = useGame((s) => s.pendingAction);
   const offset = useGame((s) => s.clockOffset);
+  const tr = useT();
   const lock = useRef(false);
   const [sent, setSent] = useState(false);
   const [, tick] = useState(0);
@@ -183,38 +192,38 @@ function RoundEnd({ view }: { view: BaccaratView }) {
   const secs = view.nextRoundAt ? Math.max(0, Math.ceil((view.nextRoundAt - (Date.now() + offset)) / 1000)) : null;
   const isHost = !!room && !room.solo && room.hostId === playerId;
   return (
-    <section className="bac-panel bac-end" aria-label="本局结果">
+    <section className="bac-panel bac-end" aria-label={tr('house.roundResult')}>
       <div className="bac-panel-title">
         {cine ? (
           <>
             <span className={`bac-result ${cine.winner}`}>
-              {WINNER_TITLE[cine.winner].zh} {cine.player}:{cine.banker}
+              {tr(`bac.outcome.${cine.winner}`)} {cine.player}:{cine.banker}
             </span>
             {cine.profit !== null && <b className={cine.profit > 0 ? 'up' : cine.profit < 0 ? 'down' : ''}>{cine.profit > 0 ? `+${formatChips(cine.profit)}` : cine.profit < 0 ? `−${formatChips(-cine.profit)}` : '±0'}</b>}
           </>
         ) : (
-          '本局结束'
+          tr('house.roundOver')
         )}
       </div>
       <div className="bac-row">
         {view.solo ? (
           <>
             <button type="button" className="bac-btn ghost" onClick={() => (sound.play('button'), session.leave('quick'))}>
-              返回大厅
+              {tr('house.backToHub')}
             </button>
             <button type="button" className="bac-btn primary" disabled={!!pending || sent} onClick={next}>
-              下一局 <kbd>N</kbd>
+              {tr('house.next')} <kbd>N</kbd>
             </button>
           </>
         ) : (
           <>
             {isHost && (
               <button type="button" className="bac-btn ghost" onClick={() => (sound.play('button'), net.backToLobby())}>
-                全桌返回大厅
+                {tr('house.allBack')}
               </button>
             )}
             <span className="bac-hint" role="status">
-              {secs !== null ? `${secs} 秒后开始下一局…` : '等待下一局…'}
+              {secs !== null ? tr('house.nextIn', { s: secs }) : tr('house.waitNext')}
             </span>
           </>
         )}
@@ -232,6 +241,7 @@ export function BaccaratHUD({ view }: { view: BaccaratView }) {
   const [rules, setRules] = useState(false);
   const [settings, setSettings] = useState(false);
   const [look, setLook] = useState(false);
+  const t = useT();
   const cineOn = useBacCine((s) => s.cine !== null);
   const me = view.players.find((p) => p.id === view.viewerId);
 
@@ -281,23 +291,23 @@ export function BaccaratHUD({ view }: { view: BaccaratView }) {
       <DefeatOverlay />
       {rules && <BaccaratRulesModal rules={view.rules} onClose={() => setRules(false)} />}
       {look && (
-        <Modal title="🎨 牌桌外观" onClose={() => setLook(false)} actions={<Btn onClick={() => setLook(false)}>完成</Btn>}>
+        <Modal title={t('bac.look')} onClose={() => setLook(false)} actions={<Btn onClick={() => setLook(false)}>{t('house.done')}</Btn>}>
           <BacCosmetics />
         </Modal>
       )}
       {settings && (
-        <Modal title="⚙️ 设置" onClose={() => setSettings(false)} actions={<Btn onClick={() => setSettings(false)}>完成</Btn>}>
+        <Modal title={t('house.settings')} onClose={() => setSettings(false)} actions={<Btn onClick={() => setSettings(false)}>{t('house.done')}</Btn>}>
           <QuickSettings />
         </Modal>
       )}
       {modal === 'leave' && (
         <Modal
-          title="确定要离开百家乐牌桌吗？"
+          title={t('bac.leaveTitle')}
           onClose={() => set({ modal: null })}
           actions={
             <>
               <Btn kind="ghost" onClick={() => set({ modal: null })}>
-                继续游戏
+                {t('house.keepPlaying')}
               </Btn>
               {isHost && !midRound && (
                 <Btn
@@ -307,17 +317,17 @@ export function BaccaratHUD({ view }: { view: BaccaratView }) {
                     net.backToLobby();
                   }}
                 >
-                  全桌返回大厅
+                  {t('house.allBack')}
                 </Btn>
               )}
               <Btn kind="red" onClick={() => session.leave(session.exitTarget())}>
-                离开
+                {t('house.leave')}
               </Btn>
             </>
           }
         >
           <p className="muted">
-            {midRound ? `这一局已经停止下注：结果已经确定，你的 ${formatChips(staked)} 下注会照常按结果结算。` : mode === 'online' && !room?.solo ? '离开后会退出房间。' : '你的金币、经验和统计都已经保存。'}
+            {midRound ? t('bac.leaveMid', { n: formatChips(staked) }) : t(mode === 'online' && !room?.solo ? 'house.leaveOnline' : 'house.leaveSaved')}
           </p>
         </Modal>
       )}

@@ -39,6 +39,8 @@ const read = (f: string) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8
 import { HINTS_KEY, dismissHints, dueMoment, noteExported, reachedMoments, readHints, requestPersistence, resetPersistenceForTest } from '../src/save/backupHints';
 import { EMPTY_STATS, normalizeStats, playTotals, xpForLevel } from '../src/progress/progression';
 import { modeTiles } from '../src/ui/home/hubStats';
+import { translate } from '../src/i18n';
+import { GAME_MODES } from '../src/core/gameMode';
 import { useSettings } from '../src/store/settingsStore';
 import { useGame } from '../src/store/gameStore';
 import { session } from '../src/net/session';
@@ -170,12 +172,15 @@ describe('PB1-03 统计覆盖四种玩法', () => {
     const t = playTotals(stats);
     expect([t.texas.played, t.blackjack.played, t.baccarat.played, t.slot.played, t.played]).toEqual([1, 1, 4, 10, 16]);
     expect(t.won).toBe(0 + 1 + 2 + 3);
-    expect(read('src/ui/account/AccountScreens.tsx')).toMatch(/已玩 \{totals\.played\} 局 · 赢 \{totals\.won\} 局/);
+    // Phase 7.2.3.3：文字移到字典，简体中文与原来逐字相同
+    expect(read('src/ui/account/AccountScreens.tsx')).toMatch(/tr\('home\.account\.played', \{ played: totals\.played, won: totals\.won \}\)/);
+    expect(translate('zh-CN', 'home.account.played', { played: 16, won: 6 })).toBe('已玩 16 局 · 赢 6 局');
   });
 
   it('大厅统计跟着选中的玩法；数值来自存档，不改变任何统计', () => {
     const before = JSON.stringify(stats);
-    const tile = (m: Parameters<typeof modeTiles>[0]) => Object.fromEntries(modeTiles(m, stats, 7));
+    // 标签是翻译键（Phase 7.2.3.3）；这里按简体中文核对，与原来的标签逐字相同
+    const tile = (m: Parameters<typeof modeTiles>[0]) => Object.fromEntries(modeTiles(m, stats, 7).map(([k, v]) => [translate('zh-CN', k), v]));
     expect(tile('texas-holdem')).toMatchObject({ 完成局数: 1, 获胜局数: 0, 胜率: '0%', 成就: 7 });
     expect(tile('blackjack-21')).toMatchObject({ 完成局数: 1, 赢: 1, 黑杰克: 1, 最高连胜: 1, 成就: 7 });
     expect(tile('baccarat')).toMatchObject({ 完成局数: 4, 净赢局数: 2, 押中和: 1, 最高连胜: 2 });
@@ -208,7 +213,9 @@ describe('PB1-04 记住上次的玩法', () => {
     const home = read('src/ui/home/HomeScreen.tsx');
     expect(home).toMatch(/const resume = created && hasPlayed \? lastMode : null;/);
     expect(home).toMatch(/resume === 'slot-machine' \? 'slots' : 'quick'/);
-    expect(read('src/ui/home/sections/HeroSection.tsx')).toMatch(/a\.resume \? `继续 · \$\{GAME_MODES\[a\.resume\]\.name\}` : '开始游戏'/);
+    expect(read('src/ui/home/sections/HeroSection.tsx')).toMatch(/a\.resume \? t\('home\.hero\.resume', \{ mode: modeName\(a\.resume, lang\) \}\) : t\('common\.play'\)/);
+    for (const m of Object.values(GAME_MODES)) expect(translate('zh-CN', 'home.hero.resume', { mode: translate('zh-CN', `game.mode.${m.id}`) })).toBe(`继续 · ${m.name}`);
+    expect(translate('zh-CN', 'common.play')).toBe('开始游戏');
   });
 });
 
@@ -241,10 +248,12 @@ describe('PB1-05 离开单人牌桌回到大厅', () => {
   it('界面上的入口：21 点 / 百家乐结果条是“返回大厅”；离开确认与失败演出走单人回大厅（源码约束）', () => {
     for (const f of ['src/ui/blackjack/BlackjackHUD.tsx', 'src/ui/baccarat/BaccaratHUD.tsx']) {
       const src = read(f);
-      expect(src).toMatch(/session\.leave\('quick'\)\)\}>\s*返回大厅/);
-      expect(src).not.toMatch(/返回首页/);
+      // 文字来自词典（Phase 7.2.3.3）：简体中文仍是“返回大厅”
+      expect(src).toMatch(/session\.leave\('quick'\)\)\}>\s*\{tr\('house\.backToHub'\)\}/);
+      expect(src).not.toMatch(/返回首页|common\.home|slot\.backHome/);
       expect(src).toMatch(/<Btn kind="red" onClick=\{\(\) => session\.leave\(session\.exitTarget\(\)\)\}>/);
     }
+    expect(translate('zh-CN', 'house.backToHub')).toBe('返回大厅');
     expect(read('src/ui/game/GameHUD.tsx')).toMatch(/onClick=\{\(\) => session\.leave\(session\.exitTarget\(\)\)\}/);
     expect(read('src/ui/game/hud/DefeatOverlay.tsx')).toMatch(/session\.leave\(mode === 'online' \? 'online' : slot \? 'slots' : 'quick'\)/);
     expect(read('src/ui/useBrowserBack.ts')).toMatch(/session\.leave\(g\.screen === 'game' \? session\.exitTarget\(\) : 'home'\)/);
@@ -353,13 +362,18 @@ describe('PB1-10 文案提到四种玩法', () => {
       for (const mode of ['德州扑克', '21 点', '百家乐', '老虎机']) expect(m![1], `${name}：${mode}`).toContain(mode);
     }
     expect(read('src/ui/account/AccountScreens.tsx')).toMatch(/<p className="login-sub">德州扑克 · 21 点 · 百家乐 · 老虎机<\/p>/);
-    expect(read('src/ui/home/sections/HeroSection.tsx')).toMatch(/德州扑克、21 点、百家乐，或者转一转老虎机/);
+    expect(read('src/ui/home/sections/HeroSection.tsx')).toContain("t('home.hero.note')");
+    expect(translate('zh-CN', 'home.hero.note')).toMatch(/德州扑克、21 点、百家乐，或者转一转老虎机/);
   });
 
   it('本机存储说明列出新的记录（备份提醒、节日收藏、上次选的玩法）', () => {
+    // 文字移到词典（Phase 7.2.3.3）：说明面板按 ID 列出，中文与原来相同
     const ui = read('src/ui/privacy/ConsentUI.tsx');
-    expect(ui).toContain('apc-backup-hints');
-    expect(ui).toContain('apc-xmas-collection');
-    expect(ui).toContain('上次选的玩法');
+    expect(ui).toMatch(/'backup'/);
+    expect(ui).toMatch(/'collection'/);
+    expect(translate('zh-CN', 'status.consent.item.backup.name')).toBe('存档备份提醒（apc-backup-hints）');
+    expect(translate('zh-CN', 'status.consent.item.collection.name')).toBe('节日收藏（apc-xmas-collection）');
+    expect(translate('zh-CN', 'status.consent.prefsNote')).toContain('上次选的玩法');
+    expect(translate('en', 'status.consent.item.backup.name')).toContain('apc-backup-hints');
   });
 });

@@ -2,13 +2,15 @@
 import { memo } from 'react';
 import { Html } from '@react-three/drei';
 import { evaluateBlackjack, valueText } from '../../core/blackjack/hand';
-import { RESULT_NAME } from '../../core/blackjack/rules';
 import { DEALER_ID, type BjHandView, type BjSeatView, type BlackjackView } from '../../core/blackjack/types';
 import { useGame } from '../../store/gameStore';
 import { AnimatedChips } from '../../ui/common/AnimatedNumber';
 import { SeatAvatar } from '../../ui/game/hud/bits';
 import { usePresentedCards } from '../../ui/blackjack/presented';
 import { formatChips } from '../../utils/format';
+import { t, useLanguage } from '../../i18n';
+import { bjResultName } from '../../ui/common/gameText';
+import { seatName } from '../../i18n/names';
 import type { SeatLayout } from '../layout';
 import { Bubble, MoodBadge, SeatTimer, clampedPositionBlackjack } from '../scenes/SeatHud';
 
@@ -29,30 +31,32 @@ function HandTag({ h, view, owner, paid }: { h: BjHandView; view: BlackjackView;
   const cards = h.cards.filter((c) => shown.has(c.uid));
   if (!cards.length) return null;
   const v = evaluateBlackjack(cards, h.fromSplit);
-  const text = paid && h.result ? RESULT_NAME[h.result] : v.blackjack ? '黑杰克' : v.bust ? `爆牌 ${v.value}` : valueText(v);
+  const text = paid && h.result ? bjResultName(h.result) : v.blackjack ? t('bj.value.blackjack') : v.bust ? t('bj.value.bustN', { n: v.value }) : valueText(v);
   const cls = paid && h.result ? h.result : v.bust ? 'bust' : v.blackjack ? 'blackjack' : h.done ? 'done' : '';
   return <span className={`bjp-val ${cls}`}>{text}</span>;
 }
 
 export const BjSeatPlate = memo(function BjSeatPlate({ p, view, layout, paid }: { p: BjSeatView; view: BlackjackView; layout: SeatLayout; paid: boolean }) {
   const left = useGame((s) => p.left || (!!s.room && !s.room.solo && !s.room.members.some((m) => m.id === p.id)));
+  // 语言改变时名牌立即重新显示（下面的文字按当前语言取）
+  const lang = useLanguage();
   const current = view.currentPlayerId === p.id;
   const offline = !p.connected && !p.isAI && !left;
   const profit = p.hands.length && p.hands.every((h) => h.result) ? p.hands.reduce((s, h) => s + h.payout - h.bet, 0) : 0;
   const status = left
-    ? { text: '已离开', cls: 'out' }
+    ? { text: t('house.seat.left'), cls: 'out' }
     : offline
-      ? { text: '重新连接中…', cls: 'offline' }
+      ? { text: t('house.seat.reconnecting'), cls: 'offline' }
       : view.phase === 'betting'
         ? p.bet
-          ? { text: `已下注 ${formatChips(p.bet)}`, cls: 'call' }
+          ? { text: t('house.seat.bet', { n: formatChips(p.bet) }), cls: 'call' }
           : p.skipped
-            ? { text: '这局不下注', cls: 'fold' }
-            : { text: '选择下注…', cls: 'thinking' }
+            ? { text: t('house.seat.skipped'), cls: 'fold' }
+            : { text: t('house.seat.choosing'), cls: 'thinking' }
         : !p.hands.length
-          ? { text: '旁观这一局', cls: 'fold' }
+          ? { text: t('house.seat.watching'), cls: 'fold' }
           : current
-            ? { text: '思考中…', cls: 'thinking' }
+            ? { text: t('house.seat.thinking'), cls: 'thinking' }
             : null;
   const cls = [current && 'current', offline && 'offline', left && 'out', paid && profit > 0 && 'winner'].filter(Boolean).join(' ');
   return (
@@ -64,7 +68,7 @@ export const BjSeatPlate = memo(function BjSeatPlate({ p, view, layout, paid }: 
           <SeatAvatar p={p} size="sm" />
           <div className="sp-body">
             <div className="sp-name">
-              <span className="sp-name-text">{p.name}</span>
+              <span className="sp-name-text">{seatName(p, lang)}</span>
               {p.isAI && <i className="sp-tag">AI</i>}
               {!p.isAI && p.profile.level ? <i className="sp-lv">Lv.{p.profile.level}</i> : null}
             </div>

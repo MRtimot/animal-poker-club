@@ -1,25 +1,31 @@
 // 进入扑克世界：镜头推向牌桌，公共牌与筹码出现
 import { Eyebrow, Reveal, StorySection } from '../HomeParts';
+import { useLanguage, useT } from '../../../i18n';
 
 export function TableSection() {
+  const t = useT();
+  const en = useLanguage() === 'en';
   return (
-    <StorySection id="table" label="牌桌">
+    <StorySection id="table" label={t('nav.table')}>
       <div className="story-copy story-left">
         <Reveal at={0.04} out={0.36} span={0.08}>
           <Eyebrow n="01">ENTER THE CLUB</Eyebrow>
-          <h2 className="story-title">欢迎来到俱乐部。</h2>
-          <p className="story-text">暖色吊灯、绒布牌桌、木质下注圈。每一个细节，都在等你入座。</p>
+          <h2 className="story-title">{t('home.table.title')}</h2>
+          <p className="story-text">{t('home.table.text')}</p>
         </Reveal>
       </div>
       <div className="story-copy story-center story-low">
-        <Reveal at={0.62} span={0.1}>
-          <Eyebrow>THE TABLE IS READY</Eyebrow>
-        </Reveal>
+        {/* 英文界面：下面的标题已经是 “The table is ready.”，不重复英文眉题（D4） */}
+        {!en && (
+          <Reveal at={0.62} span={0.1}>
+            <Eyebrow>THE TABLE IS READY</Eyebrow>
+          </Reveal>
+        )}
         <Reveal at={0.7} span={0.1}>
-          <h2 className="story-title story-title-xl">牌桌已就绪。</h2>
+          <h2 className="story-title story-title-xl">{t('home.table.ready')}</h2>
         </Reveal>
         <Reveal at={0.8} span={0.1}>
-          <p className="story-text">每一局，都从这里开始。</p>
+          <p className="story-text">{t('home.table.start')}</p>
         </Reveal>
       </div>
     </StorySection>

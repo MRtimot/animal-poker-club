@@ -7,6 +7,7 @@ import { useGame } from '../../store/gameStore';
 import { useProfile } from '../../store/profileStore';
 import { levelProgress } from '../../progress/progression';
 import { sound } from '../../audio/sound';
+import { useT } from '../../i18n';
 
 export function Btn({ children, kind = 'gold', size, block, onClick, disabled, title, className = '' }: {
   children: ReactNode;
@@ -210,8 +211,9 @@ export function Avatar({ animal, size, src, frame }: { animal: AnimalConfig; siz
 export function LevelBar() {
   const xp = useProfile((s) => s.xp);
   const p = levelProgress(xp);
+  const tr = useT();
   return (
-    <div className="levelbar" title={`经验值 ${p.into}/${p.need}`}>
+    <div className="levelbar" title={tr('home.account.xp', { into: p.into, need: p.need })}>
       <span className="lv">Lv.{p.level}</span>
       <div className="bar">
         <div style={{ width: `${Math.round(p.ratio * 100)}%` }} />
@@ -223,11 +225,12 @@ export function LevelBar() {
   );
 }
 
-export function BackButton({ onClick, label = '返回' }: { onClick: () => void; label?: string }) {
+export function BackButton({ onClick, label }: { onClick: () => void; label?: string }) {
+  const tr = useT();
   return (
     <div className="back-btn">
       <Btn kind="ghost" size="sm" onClick={onClick}>
-        ← {label}
+        ← {label ?? tr('common.back')}
       </Btn>
     </div>
   );

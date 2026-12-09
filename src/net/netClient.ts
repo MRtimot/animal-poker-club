@@ -13,6 +13,7 @@ import { safeStorage } from '../utils/format';
 import { serverWsUrl } from './serverAddress';
 import { parseServerMessage } from './validate';
 import { startTabSession } from './tabSession';
+import { t } from '../i18n';
 
 const SESSION_KEY = 'apc-session';
 const LAST_ROOM_KEY = 'apc-last-room';
@@ -352,7 +353,7 @@ class NetClient {
     this.retry = 0;
     this.queue = [];
     this.soloWaiter?.(false);
-    this.creating?.done({ ok: false, message: '与服务器的连接已断开，请重试' });
+    this.creating?.done({ ok: false, message: t('status.net.disconnected') });
     useGame.getState().set({ conn: 'idle', latency: null });
   }
 
@@ -446,7 +447,7 @@ class NetClient {
         // 服务器已经更新到新版本，而这个页面还是旧代码：提示刷新（只提示一次，不自动刷新）
         if (typeof msg.protocol === 'number' && msg.protocol !== PROTOCOL_VERSION && !this.versionWarned) {
           this.versionWarned = true;
-          g.toast('游戏已经更新，请刷新页面以使用最新版本（当前页面的在线功能可能不正常）。', 'error');
+          g.toast(t('status.net.updated'), 'error');
         }
         tabStorage()?.setItem(SESSION_KEY, msg.sessionId);
         if (msg.rotateInMs) this.scheduleRotate(msg.rotateInMs);
@@ -455,7 +456,7 @@ class NetClient {
         const lastRoom = tabStorage()?.getItem(LAST_ROOM_KEY);
         if (msg.resumed === false && lastRoom) {
           rememberRoom(null);
-          g.toast(`房间 ${lastRoom} 已失效：服务器刚刚重启过。在线房间只在服务器运行期间存在，请重新创建房间。`, 'error');
+          g.toast(t('status.net.roomExpired', { code: lastRoom }), 'error');
           if (g.mode === 'online') {
             g.set({ mode: null, view: null, bj: null, bac: null, slot: null, room: null, chat: [] });
             if (g.screen === 'room' || g.screen === 'game') g.setScreen('online');
@@ -694,7 +695,7 @@ class NetClient {
       const timer = window.setTimeout(() => {
         // 还没发出去的请求（一直没连上服务器）撤回：之后连上也不会再创建
         this.queue = this.queue.filter((m) => !(m.t === 'createRoom' && m.requestId === id));
-        done({ ok: false, message: '暂时无法连接游戏服务器，请稍后重试' });
+        done({ ok: false, message: t('status.net.unreachable') });
       }, timeoutMs);
       done = (r) => {
         clearTimeout(timer);

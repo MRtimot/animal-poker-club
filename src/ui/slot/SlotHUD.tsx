@@ -25,6 +25,9 @@ import { SlotPaytable } from './SlotPaytable';
 import { useRewardHold } from '../common/rewardHold';
 import '../game/hud/gameHud.css';
 import './slot.css';
+import { useLanguage, useT } from '../../i18n';
+import { machineName, winTierName } from '../common/gameText';
+import { dealerName } from '../../i18n/names';
 
 /** 每台机器记住上一次的下注（只是界面方便；转动时由引擎重新校验） */
 const lastBets = new Map<string, number>();
@@ -41,30 +44,33 @@ function useNow(on: boolean, ms = 50) {
 function TopBar({ view, onInfo, onSettings }: { view: SlotView; onInfo: () => void; onSettings: () => void }) {
   const set = useGame((s) => s.set);
   const m = machineById(view.machineId);
+  const t = useT();
+  const lang = useLanguage();
   return (
     <header className="gbar">
       <div className="gbar-left">
-        <button type="button" className="gbar-btn" aria-label="离开机器，回到老虎机大厅" title="回到老虎机大厅" onClick={() => set({ modal: 'leave' })}>
+        <button type="button" className="gbar-btn" aria-label={t('slot.leaveLabel')} title={t('slot.leaveTitle')} onClick={() => set({ modal: 'leave' })}>
           <span aria-hidden>←</span>
         </button>
         <div className="gbar-brand">
           <span className="gbar-mark" aria-hidden>
             🐾
           </span>
-          <span className="gbar-name">动物扑克俱乐部</span>
+          <span className="gbar-name">{t('brand.name')}</span>
         </div>
       </div>
       <div className="gbar-center">
         <div className="gbar-meta">
           <span className="gbar-game">{m.en}</span>
           <span className="gbar-item">
-            <small>{m.name}</small>
+            {/* 英文界面：左边已经是机器的英文名，这里只写“第几转”（D4） */}
+            <small>{lang === 'zh-CN' ? m.name : t('slot.round')}</small>
             <b>#{Math.max(1, view.round)}</b>
           </span>
         </div>
       </div>
       <div className="slot-tools">
-        <button type="button" className="gbar-btn" aria-label="赔付表与规则" title="赔付表与规则（I）" onClick={onInfo}>
+        <button type="button" className="gbar-btn" aria-label={t('slot.infoLabel')} title={t('slot.infoTitle')} onClick={onInfo}>
           <span aria-hidden>ℹ️</span>
         </button>
         <TableTools onRules={onInfo} onSettings={onSettings} />
@@ -77,10 +83,11 @@ function TopBar({ view, onInfo, onSettings }: { view: SlotView; onInfo: () => vo
 function HostLine({ view }: { view: SlotView }) {
   const bubble = useFx((s) => [...s.bubbles].reverse().find((b) => b.playerId === SLOT_HOST_ID && b.kind === 'dialogue'));
   useNow(!!bubble, 500);
+  const lang = useLanguage();
   if (!bubble || bubble.until < performance.now()) return null;
   return (
     <div className="slot-hostline" role="status" aria-live="polite">
-      <b>{view.host.profile.name}</b>
+      <b>{dealerName(view.host.profile.name, view.host.profile.animal.species, lang)}</b>
       <span>{bubble.text}</span>
     </div>
   );
@@ -93,38 +100,43 @@ function WinBanner() {
   useNow(show && c.phase === 'presenting');
   // 转动与中奖演出期间，成就 / 升级 / 收藏提示先排队（转轮停下、派彩数完之后再显示）
   useRewardHold('slot-result', c.phase === 'spinning' || c.phase === 'tease' || c.phase === 'presenting');
+  const t = useT();
+  const lang = useLanguage();
   if (!show) return null;
   const big = c.tier === 'big' || c.tier === 'mega' || c.tier === 'epic';
   const amount = countedAmount(c);
   const fading = c.phase === 'complete';
   return (
-    <div className={`slot-win ${c.tier}${fading ? ' done' : ''}`} role="status" aria-live="polite" aria-label={`${WIN_TIER_NAME[c.tier].zh}：赢得 ${formatChips(c.payout)} 虚拟金币`} onClick={() => skipSlotCine()}>
+    <div className={`slot-win ${c.tier}${fading ? ' done' : ''}`} role="status" aria-live="polite" aria-label={t('slot.winLabel', { tier: winTierName(c.tier, lang), n: formatChips(c.payout) })} onClick={() => skipSlotCine()}>
       {big && (
         <div className="slot-win-title">
           <b>{WIN_TIER_NAME[c.tier].en}</b>
-          <small>{WIN_TIER_NAME[c.tier].zh}</small>
+          {/* 英文界面：上面的英文大标题已经说明，不重复（D4） */}
+          {lang === 'zh-CN' && <small>{winTierName(c.tier, lang)}</small>}
         </div>
       )}
       <div className="slot-win-amount">
         <span>+{formatChips(amount)}</span>
-        <small>虚拟金币 · {c.bet > 0 ? `${(c.payout / c.bet).toFixed(c.payout % c.bet ? 1 : 0)}×` : ''}</small>
+        <small>{t('slot.winSub', { x: c.bet > 0 ? `${(c.payout / c.bet).toFixed(c.payout % c.bet ? 1 : 0)}×` : '' })}</small>
       </div>
-      {big && c.phase === 'presenting' && <div className="slot-win-skip">点击或按空格跳过</div>}
+      {big && c.phase === 'presenting' && <div className="slot-win-skip">{t('slot.skipHint')}</div>}
     </div>
   );
 }
 
 function Refill({ view }: { view: SlotView }) {
   const pending = useGame((s) => s.pendingAction);
-  const copy = refillCopy(view);
+  const t = useT();
+  const lang = useLanguage();
+  const copy = refillCopy(view, lang);
   const m = machineById(view.machineId);
   return (
     <section className="slot-refill" role="alert">
-      <div className="slot-refill-title">虚拟金币不够最低下注（{m.bets[0]}）</div>
+      <div className="slot-refill-title">{t('slot.refillTitle', { n: m.bets[0] })}</div>
       {copy.note && <p className="slot-refill-note">{copy.note}</p>}
       <div className="slot-row">
         <button type="button" className="slot-btn ghost" onClick={() => (sound.play('button'), session.leave('slots'))}>
-          换一台机器
+          {t('slot.otherMachine')}
         </button>
         <button type="button" className="slot-btn primary" disabled={!copy.canRefill || !!pending} onClick={() => (sound.play('button'), session.slot({ type: 'rebuy' }))}>
           {copy.button}
@@ -140,6 +152,7 @@ function Controls({ view }: { view: SlotView }) {
   const phase = useSlotCine((s) => s.phase);
   const cineBalance = useSlotCine((s) => (s.phase === 'presenting' && s.spinId === view.spin?.spinId ? s : null));
   const defeat = useDefeat((s) => !!s.seq);
+  const t = useT();
   const [bet, setBet] = useState(() => {
     const remembered = lastBets.get(view.machineId) ?? view.lastBet;
     return m.bets.includes(remembered) ? remembered : m.bets[0];
@@ -185,7 +198,7 @@ function Controls({ view }: { view: SlotView }) {
       return;
     }
     if (!canSpin) {
-      if (tooBig && view.balance >= m.bets[0]) useGame.getState().toast('虚拟金币不够这一注，已经换成买得起的下注', 'error');
+      if (tooBig && view.balance >= m.bets[0]) useGame.getState().toast(t('slot.tooBig'), 'error');
       return;
     }
     sound.play('button');
@@ -218,42 +231,44 @@ function Controls({ view }: { view: SlotView }) {
   // 上一转的派彩：中奖演出中跟着数字一起数（最后恰好是真实派彩）
   const lastWin = view.outcome && view.phase !== 'spinning' ? (cineBalance ? countedAmount(cineBalance) : view.outcome.payout) : null;
   const act = spinning ? 'stop' : phase === 'presenting' || phase === 'revealed' ? 'skip' : 'spin';
-  const label = act === 'stop' ? (view.spin?.quick ? '停止中…' : '停') : act === 'skip' ? '跳过' : '转动';
+  const label = t(act === 'stop' ? (view.spin?.quick ? 'slot.stopping' : 'slot.stop') : act === 'skip' ? 'slot.skip' : 'slot.spin');
+  // 英文界面不再重复一行英文小字（D4）
+  const en = useLanguage() === 'en';
   return (
     <div className="slot-controls">
       <div className="slot-meter">
-        <small>虚拟金币</small>
-        <b aria-label={`余额 ${formatChips(view.balance)} 虚拟金币`}>{cineBalance ? formatChips(shownBalance) : <AnimatedChips value={view.balance} />}</b>
+        <small>{t('slot.coins')}</small>
+        <b aria-label={t('slot.balance', { n: formatChips(view.balance) })}>{cineBalance ? formatChips(shownBalance) : <AnimatedChips value={view.balance} />}</b>
       </div>
       <div className="slot-meter win">
-        <small>{view.phase === 'spinning' ? '下注中' : '上一转'}</small>
+        <small>{t(view.phase === 'spinning' ? 'slot.inPlay' : 'slot.lastSpin')}</small>
         <b>{view.phase === 'spinning' ? formatChips(view.inPlay) : lastWin !== null ? (lastWin > 0 ? `+${formatChips(lastWin)}` : '—') : '—'}</b>
       </div>
-      <div className="slot-bet" role="group" aria-label="下注（虚拟金币）">
-        <button type="button" className="slot-step" aria-label="减少下注" disabled={spinning || bet === m.bets[0]} onClick={() => step(-1)}>
+      <div className="slot-bet" role="group" aria-label={t('slot.betGroup')}>
+        <button type="button" className="slot-step" aria-label={t('slot.betLess')} disabled={spinning || bet === m.bets[0]} onClick={() => step(-1)}>
           −
         </button>
         <div className="slot-bet-value">
-          <small>下注</small>
+          <small>{t('slot.bet')}</small>
           <b>{formatChips(bet)}</b>
         </div>
-        <button type="button" className="slot-step" aria-label="增加下注" disabled={spinning || bet === m.bets[m.bets.length - 1] || (m.bets[m.bets.indexOf(bet) + 1] ?? Infinity) > view.balance} onClick={() => step(1)}>
+        <button type="button" className="slot-step" aria-label={t('slot.betMore')} disabled={spinning || bet === m.bets[m.bets.length - 1] || (m.bets[m.bets.indexOf(bet) + 1] ?? Infinity) > view.balance} onClick={() => step(1)}>
           +
         </button>
       </div>
       <button
         type="button"
         className={`slot-spin ${act}${act === 'spin' && !canSpin ? ' off' : ''}`}
-        aria-label={act === 'stop' ? '快速停止（结果已经确定，只是更快停下）' : act === 'skip' ? '跳过中奖演出' : `转动，下注 ${bet} 虚拟金币`}
+        aria-label={act === 'stop' ? t('slot.stopLabel') : act === 'skip' ? t('slot.skipLabel') : t('slot.spinLabel', { n: bet })}
         aria-disabled={act === 'spin' && !canSpin}
         onClick={primary}
       >
         <span className="slot-spin-ring" aria-hidden />
         <b>{label}</b>
-        <small>{act === 'spin' ? 'SPIN' : act === 'stop' ? 'STOP' : 'SKIP'}</small>
+        {!en && <small>{act === 'spin' ? 'SPIN' : act === 'stop' ? 'STOP' : 'SKIP'}</small>}
       </button>
       <div className="slot-status" role="status" aria-live="polite">
-        {spinning ? 'SPINNING…' : pending ? '处理中…' : ''}
+        {spinning ? 'SPINNING…' : pending ? t('slot.processing') : ''}
       </div>
     </div>
   );
@@ -264,6 +279,8 @@ export function SlotHUD({ view }: { view: SlotView }) {
   const set = useGame((s) => s.set);
   const [info, setInfo] = useState(false);
   const [settings, setSettings] = useState(false);
+  const t = useT();
+  const lang = useLanguage();
   const look = useMachineLook(view.machineId);
   const m = machineById(view.machineId);
   const broke = view.phase === 'ready' && view.balance < m.bets[0];
@@ -299,29 +316,29 @@ export function SlotHUD({ view }: { view: SlotView }) {
       <DefeatOverlay />
       {info && <SlotPaytable machineId={view.machineId} onClose={() => setInfo(false)} />}
       {settings && (
-        <Modal title="⚙️ 设置" onClose={() => setSettings(false)} actions={<Btn onClick={() => setSettings(false)}>完成</Btn>}>
+        <Modal title={t('house.settings')} onClose={() => setSettings(false)} actions={<Btn onClick={() => setSettings(false)}>{t('house.done')}</Btn>}>
           <QuickSettings />
         </Modal>
       )}
       {modal === 'leave' && (
         <Modal
-          title={`确定要离开${m.name}吗？`}
+          title={t('slot.leaveConfirm', { name: machineName(m, lang) })}
           onClose={() => set({ modal: null })}
           actions={
             <>
               <Btn kind="ghost" onClick={() => set({ modal: null })}>
-                继续
+                {t('slot.stay')}
               </Btn>
               <Btn kind="ghost" onClick={() => session.leave('home')}>
-                返回首页
+                {t('slot.backHome')}
               </Btn>
               <Btn kind="red" onClick={() => session.leave('slots')}>
-                回到老虎机大厅
+                {t('slot.backToSlots')}
               </Btn>
             </>
           }
         >
-          <p className="muted">{view.phase === 'spinning' ? `这一转已经开始：结果在转动开始时就确定了，你的 ${formatChips(view.inPlay)} 下注会照常按结果结算。` : '你的虚拟金币、经验和统计都已经保存。'}</p>
+          <p className="muted">{view.phase === 'spinning' ? t('slot.leaveMid', { n: formatChips(view.inPlay) }) : t('slot.leaveSaved')}</p>
         </Modal>
       )}
     </div>

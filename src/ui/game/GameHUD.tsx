@@ -24,6 +24,8 @@ import { BoardRail } from './hud/BoardRail';
 import { ConnBanner } from './hud/ConnBanner';
 import { useIsPC } from '../../utils/pc';
 import { defeatActive, useDefeat } from '../../animation/defeat/defeatStore';
+import { useLanguage, useT, type MessageKey } from '../../i18n';
+import { seatName } from '../../i18n/names';
 
 /** 屏幕中央的大字提示：全押！/ 翻牌 / 转牌 / 河牌 / 平局！ */
 function Announcer() {
@@ -45,6 +47,7 @@ function Announcer() {
 
 function NextHandCountdown({ view }: { view: TableView }) {
   const offset = useGame((s) => s.clockOffset);
+  const t = useT();
   const [, tick] = useState(0);
   useEffect(() => {
     const iv = setInterval(() => tick((x) => x + 1), 500);
@@ -55,7 +58,7 @@ function NextHandCountdown({ view }: { view: TableView }) {
   if (s <= 0 || s > 4) return null;
   return (
     <div className="next-hand" role="status">
-      下一局 {s} 秒后开始…
+      {t('table.hud.nextHand', { s })}
     </div>
   );
 }
@@ -65,6 +68,8 @@ function GameOver({ view }: { view: TableView }) {
   const room = useGame((s) => s.room);
   const playerId = useGame((s) => s.playerId);
   const go = view.gameOver;
+  const tr = useT();
+  const lang = useLanguage();
   const [show, setShow] = useState(false);
   // 失败演出进行中：先让演出（包括“出局”画面）播完，再显示结算
   const defeatOn = useDefeat((s) => s.seq !== null);
@@ -82,33 +87,33 @@ function GameOver({ view }: { view: TableView }) {
   const medal = (n: number) => (n === 1 ? '🥇' : n === 2 ? '🥈' : n === 3 ? '🥉' : `${n}`);
   return (
     <Modal
-      title={meWon ? '👑 你是今天的扑克王！' : '🏁 游戏结束'}
+      title={tr(meWon ? 'table.hud.champion' : 'table.hud.over')}
       actions={
         <>
           <Btn kind="ghost" onClick={() => session.leave('home')}>
-            🏠 返回首页
+            {tr('common.backToHome')}
           </Btn>
           {room?.solo || mode === 'local' ? (
             <>
               <Btn kind="ghost" onClick={() => session.leave('quick')}>
-                返回大厅
+                {tr('table.hud.backToHub')}
               </Btn>
               <Btn kind="pink" onClick={() => session.playAgain()}>
-                再来一局
+                {tr('table.hud.again')}
               </Btn>
             </>
           ) : (
             <>
               <Btn kind="ghost" onClick={() => session.leave('online')}>
-                离开房间
+                {tr('table.hud.leaveRoom')}
               </Btn>
               {isHost ? (
                 <Btn kind="pink" onClick={() => net.backToLobby()}>
-                  返回房间大厅
+                  {tr('table.hud.backToRoom')}
                 </Btn>
               ) : (
                 <span className="muted small" style={{ alignSelf: 'center' }}>
-                  等待房主返回房间大厅…
+                  {tr('table.hud.waitHost')}
                 </span>
               )}
             </>
@@ -117,14 +122,14 @@ function GameOver({ view }: { view: TableView }) {
       }
     >
       <div className="muted small" style={{ marginBottom: 12 }}>
-        共进行了 {view.handNumber} 手牌
+        {tr('table.hud.handsPlayed', { n: view.handNumber })}
       </div>
       {go.rankings.map((r) => (
         <div key={r.playerId} className={`rank-row ${r.playerId === view.viewerId ? 'me' : ''}`}>
           <div className="place">{medal(r.place)}</div>
           <div className="grow" style={{ fontWeight: 800 }}>
-            {r.name}
-            {r.playerId === view.viewerId ? '（你）' : ''}
+            {seatName({ name: r.name, isAI: view.players.find((p) => p.id === r.playerId)?.isAI }, lang)}
+            {r.playerId === view.viewerId ? tr('table.hud.youMark') : ''}
           </div>
           <div className="gold">🪙 {formatChips(r.chips)}</div>
         </div>
@@ -133,12 +138,12 @@ function GameOver({ view }: { view: TableView }) {
   );
 }
 
-const TUTORIAL = [
-  { icon: '🃏', title: '你的手牌', text: '每局你会拿到 2 张底牌。左下角是你的座位：底牌、当前牌型、筹码，轮到你时会亮起并开始倒计时。' },
-  { icon: '🌲', title: '公共牌与底池', text: '桌子中央会依次翻出 3 张翻牌、1 张转牌、1 张河牌，所有玩家共用；底池金额显示在公共牌上方。' },
-  { icon: '🪙', title: '行动按钮', text: '轮到你时，右下角会出现「弃牌 / 过牌 / 跟注 / 加注 / 全押」。加注可以拖动滑块或点 2× / ½ 底池 等快捷金额。电脑上也可以用键盘 F / C / R / A。' },
-  { icon: '💬', title: '聊天与表情', text: '在聊天窗口发送文字或表情，你的动物会做出对应的动作，比如 😂 大笑、😎 戴上墨镜！' },
-  { icon: '🎥', title: '镜头', text: '右上角 🎥 可以切换牌桌视角、玩家视角和自由视角。全押和摊牌时镜头会自动推进（可在设置里关闭）。' },
+const TUTORIAL: { icon: string; title: MessageKey; text: MessageKey }[] = [
+  { icon: '🃏', title: 'table.tutorial.hand', text: 'table.tutorial.handText' },
+  { icon: '🌲', title: 'table.tutorial.board', text: 'table.tutorial.boardText' },
+  { icon: '🪙', title: 'table.tutorial.actions', text: 'table.tutorial.actionsText' },
+  { icon: '💬', title: 'table.tutorial.chat', text: 'table.tutorial.chatText' },
+  { icon: '🎥', title: 'table.tutorial.camera', text: 'table.tutorial.cameraText' },
 ];
 
 function Tutorial() {
@@ -146,6 +151,7 @@ function Tutorial() {
   const setS = useSettings((s) => s.set);
   const mode = useGame((s) => s.mode);
   const [step, setStep] = useState(0);
+  const t = useT();
   const solo = useGame((s) => !!s.room?.solo);
   useEffect(() => {
     if (done) return;
@@ -167,22 +173,22 @@ function Tutorial() {
   };
   return (
     <Modal
-      title={`新手教程 ${step + 1}/${TUTORIAL.length}`}
+      title={t('table.tutorial.title', { i: step + 1, n: TUTORIAL.length })}
       actions={
         <>
           <Btn kind="ghost" onClick={finish}>
-            跳过
+            {t('table.tutorial.skip')}
           </Btn>
-          {step < TUTORIAL.length - 1 ? <Btn onClick={() => setStep(step + 1)}>下一步</Btn> : <Btn kind="pink" onClick={finish}>开始游戏！</Btn>}
+          {step < TUTORIAL.length - 1 ? <Btn onClick={() => setStep(step + 1)}>{t('table.tutorial.next')}</Btn> : <Btn kind="pink" onClick={finish}>{t('table.tutorial.start')}</Btn>}
         </>
       }
     >
       <div className="tutorial-step">
         <div className="big">{s.icon}</div>
         <h3 className="center" style={{ margin: '8px 0' }}>
-          {s.title}
+          {t(s.title)}
         </h3>
-        <p className="center muted">{s.text}</p>
+        <p className="center muted">{t(s.text)}</p>
       </div>
     </Modal>
   );
@@ -194,6 +200,7 @@ export function GameHUD({ view }: { view: TableView }) {
   const mode = useGame((s) => s.mode);
   const [rules, setRules] = useState(false);
   const [settings, setSettings] = useState(false);
+  const t = useT();
   // 手机 / 平板：底部显示清晰的公共牌条（电脑版牌桌上的牌已经足够大）
   const pc = useIsPC();
   // 自己的筹码用完（出局）：手机触感反馈（只在状态变化的那一刻触发一次）
@@ -229,29 +236,29 @@ export function GameHUD({ view }: { view: TableView }) {
       <Tutorial />
       {rules && <RulesModal onClose={() => setRules(false)} />}
       {settings && (
-        <Modal title="⚙️ 设置" onClose={() => setSettings(false)} actions={<Btn onClick={() => setSettings(false)}>完成</Btn>}>
+        <Modal title={t('table.hud.settings')} onClose={() => setSettings(false)} actions={<Btn onClick={() => setSettings(false)}>{t('table.hud.done')}</Btn>}>
           <QuickSettings />
         </Modal>
       )}
       {modal === 'leave' && (
         <Modal
-          title="确定要离开牌桌吗？"
+          title={t('table.hud.leaveTitle')}
           onClose={() => set({ modal: null })}
           actions={
             <>
               <Btn kind="ghost" onClick={() => set({ modal: null })}>
-                继续游戏
+                {t('table.hud.keepPlaying')}
               </Btn>
               <Btn
                 kind="red"
                 onClick={() => session.leave(session.exitTarget())}
               >
-                离开
+                {t('table.hud.leave')}
               </Btn>
             </>
           }
         >
-          <p className="muted">{mode === 'online' ? '离开后你在本局中的手牌会自动弃牌，并退出房间。' : '当前的对局进度将不会保存。'}</p>
+          <p className="muted">{t(mode === 'online' ? 'table.hud.leaveOnline' : 'table.hud.leaveLocal')}</p>
         </Modal>
       )}
     </div>

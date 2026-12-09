@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react';
 import { sound, type AudioStatus } from '../../audio/sound';
 import { useSettings } from '../../store/settingsStore';
+import { useT } from '../../i18n';
 
 export function useAudioStatus(): AudioStatus {
   return useSyncExternalStore(sound.subscribe, sound.getStatus, sound.getStatus);
@@ -11,10 +12,11 @@ export function useAudioStatus(): AudioStatus {
 export function AudioResumeHint() {
   const status = useAudioStatus();
   const muted = useSettings((s) => s.muted);
+  const t = useT();
   if (status !== 'locked' || !sound.everReady || muted) return null;
   return (
     <button type="button" className="audio-resume" onClick={() => sound.unlock()}>
-      🔊 点击继续声音
+      {t('status.audioResume')}
     </button>
   );
 }

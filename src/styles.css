@@ -6113,3 +6113,21 @@ html::backdrop {
 html[lang='en'] {
   --font: system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
 }
+/*
+ * 英文的大标题比中文长（“Animal Poker Club”17 个字母，中文 7 个字）：手机上按英文的长度缩小字号，
+ * 保持一行、不被裁切。中文的字号公式不变。
+ */
+@media (max-width: 760px) {
+  html[lang='en'] .hero-title {
+    font-size: calc((100vw - 48px) / 10.6);
+    letter-spacing: 2px;
+  }
+  html[lang='en'] .final-title {
+    font-size: calc((100vw - 56px) / 11.6);
+    letter-spacing: 1px;
+  }
+  /* 英文的“Virtual coins only · No real-money gambling”比中文长，不换行会把 21 点 / 百家乐下注页的“Rules”挤出屏幕 */
+  html[lang='en'] .mode-virtual span {
+    white-space: normal;
+  }
+}

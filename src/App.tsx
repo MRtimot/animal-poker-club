@@ -8,7 +8,7 @@ import { SeasonSnow } from './ui/season/SeasonSnow';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { useGame, type Screen } from './store/gameStore';
-import { useSettings, Quality, QUALITY_NAME } from './store/settingsStore';
+import { useSettings, Quality } from './store/settingsStore';
 import { useProfile } from './store/profileStore';
 import { CreatorScene, HomeScene, LobbyScene } from './three/scenes/ShowcaseScenes';
 import { HomeWorld } from './three/scenes/HomeWorld';
@@ -167,7 +167,7 @@ function AutoQuality() {
       const i = QUALITY_ORDER.indexOf(s.quality);
       if (i > 0) {
         s.set({ quality: QUALITY_ORDER[i - 1] });
-        useGame.getState().toast(`为保持流畅，画质已自动调整为「${QUALITY_NAME[QUALITY_ORDER[i - 1]]}」`);
+        useGame.getState().toast(t('status.graphics.autoLowered', { name: t(`status.graphics.quality.${QUALITY_ORDER[i - 1]}`) }));
       }
     }
   });
@@ -531,7 +531,7 @@ function AppContent() {
                 if (!gl.domElement.isConnected) return;
                 if (rebuilds.current < 2) {
                   rebuilds.current++;
-                  useGame.getState().toast('3D 画面重新加载中…');
+                  useGame.getState().toast(t('status.graphics.reloading'));
                   setCanvasKey((k) => k + 1);
                 }
               }, 3000);

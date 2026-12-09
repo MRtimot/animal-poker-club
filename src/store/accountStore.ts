@@ -3,8 +3,6 @@
 import { create } from 'zustand';
 import type { AccountSettings, AccountState, ProgressEvent } from '../core/account/types';
 import { nicknameError } from '../core/account/types';
-import { ACHIEVEMENTS } from '../progress/progression';
-import { SPECIES_MAP } from '../core/player/profile';
 import { ApiError, accountApi } from '../account/api';
 import { clearGuestSave, isAccountMode, readGuestSave, showAccount, showGuest, useProfile } from './profileStore';
 import { parseAccountCache } from '../account/cacheValidate';
@@ -12,6 +10,8 @@ import { useSettings } from './settingsStore';
 import { useGame } from './gameStore';
 import { safeStorage } from '../utils/format';
 import { sound } from '../audio/sound';
+import { achievementToast, levelUpToast, animalToast, chipsToast } from '../ui/common/gameText';
+import { t } from '../i18n';
 
 export type AccountStatus = 'checking' | 'guest' | 'signingIn' | 'loading' | 'signedIn';
 export type SyncStatus = 'idle' | 'syncing' | 'saved' | 'retrying' | 'offline';
@@ -194,7 +194,7 @@ export async function flush(): Promise<void> {
           continue;
         }
         if (e.status === 401) {
-          await endSession('登录已过期，请重新登录。你的进度已保存在云端。');
+          await endSession(t('status.account.expired'));
           return;
         }
         if (e.status === 400 || e.status === 403 || e.status === 413) {
@@ -237,7 +237,7 @@ if (typeof window !== 'undefined') {
     if (e.key !== CACHE_KEY) return;
     const A = useAccount.getState();
     if (!e.newValue && A.status === 'signedIn') {
-      void endSession('你已在其他页面退出登录。');
+      void endSession(t('status.account.signedOutElsewhere'));
     } else if (e.newValue && A.status === 'guest') {
       void refresh().then((ok) => {
         if (ok) reconnect?.();
@@ -334,7 +334,7 @@ export async function initAccount() {
     // 服务器暂时无法连接
     if (cache) {
       useAccount.getState().set({ cached: true, sync: 'offline' });
-      toast('服务器暂时无法同步你的资料，正在显示离线缓存。', 'error');
+      toast(t('status.account.offlineCache'), 'error');
     } else useAccount.getState().set({ status: 'guest' });
   } else if (ok === false) {
     useAccount.getState().set({ status: 'guest' });
@@ -357,9 +357,9 @@ async function afterLogin(first: AccountState) {
       const r = await accountApi.migrateGuest({ ...guest, settings: Object.fromEntries(SETTINGS_MAP.map((k) => [k, (s as any)[k]])) });
       state = { ...r.state, isNew: first.isNew };
       clearGuestSave();
-      toast(r.migrated ? '✅ 游戏进度已保存' : '这个账号已经合并过游客进度，本次游客进度未合并', r.migrated ? 'success' : 'info');
+      toast(t(r.migrated ? 'status.account.migrated' : 'status.account.alreadyMerged'), r.migrated ? 'success' : 'info');
     } catch {
-      toast('游客进度暂时无法上传，稍后登录时会再次尝试', 'error');
+      toast(t('status.account.migrateLater'), 'error');
     }
   } else if (Object.keys(first.settings).length === 0) {
     // 新账号：把本机的偏好设置保存到云端
@@ -389,7 +389,7 @@ async function afterLogin(first: AccountState) {
 }
 
 function loginFailed(e: unknown) {
-  const msg = e instanceof ApiError && (e.status === 429 || e.status === 503) ? e.message : '登录失败，请重新尝试。';
+  const msg = e instanceof ApiError && (e.status === 429 || e.status === 503) ? e.message : t('status.account.loginFailed');
   useAccount.getState().set({ status: 'guest', loginError: msg, loadStep: -1 });
   if (import.meta.env.DEV) console.warn('[登录] 失败', e);
 }
@@ -445,7 +445,7 @@ export async function signOut() {
   } catch {
     /* 即使网络断开，本机的登录状态也会被清除 */
   }
-  await endSession('已退出登录。你的游戏进度已安全保存在云端。');
+  await endSession(t('status.account.signedOut'));
   useGame.getState().setScreen('home');
 }
 
@@ -455,12 +455,12 @@ export async function deleteAccount(): Promise<boolean> {
   try {
     await accountApi.deleteAccount();
   } catch (e) {
-    toast(e instanceof ApiError ? e.message : '删除失败，请稍后再试', 'error');
+    toast(e instanceof ApiError ? e.message : t('status.account.deleteFailed'), 'error');
     return false;
   } finally {
     deleting = false;
   }
-  await endSession('账号与所有游戏数据已删除。');
+  await endSession(t('status.account.deleted'));
   useGame.getState().setScreen('home');
   return true;
 }
@@ -469,9 +469,19 @@ export async function deleteAccount(): Promise<boolean> {
  * 直接向服务器提交档案修改并等待结果（用于首次创建档案、修改昵称，需要立即知道是否通过校验）。
  * 返回 null 表示成功，否则返回中文错误提示。
  */
-export async function submitProfile(patch: Record<string, unknown>): Promise<string | null> {
+/**
+ * 保存资料失败的原因：界面按 code 决定下一步（例如回到昵称这一步），message 只用来显示。
+ * 不能拿 message 的文字做判断（翻译以后文字会变）。
+ */
+export type ProfileErrorCode = 'nickname' | 'offline' | 'failed';
+export interface ProfileError {
+  code: ProfileErrorCode;
+  message: string;
+}
+
+export async function submitProfile(patch: Record<string, unknown>): Promise<ProfileError | null> {
   const local = patch.nickname !== undefined ? nicknameError(patch.nickname) : null;
-  if (local) return local;
+  if (local) return { code: 'nickname', message: local };
   // 先把排队中的修改发出去，避免版本号冲突
   if (flushTimer) {
     clearTimeout(flushTimer);
@@ -491,11 +501,13 @@ export async function submitProfile(patch: Record<string, unknown>): Promise<str
         continue;
       }
       setSync('idle');
-      if (e instanceof ApiError && e.offline) return '网络连接失败，请检查网络后重试';
-      return e instanceof ApiError ? e.message : '保存失败，请稍后再试';
+      if (e instanceof ApiError && e.offline) return { code: 'offline', message: t('status.account.networkFailed') };
+      // 修改资料时服务器只在昵称不合格时返回 400（请求格式与字段由客户端保证），按状态码判断，不看文字
+      if (e instanceof ApiError && e.status === 400 && patch.nickname !== undefined) return { code: 'nickname', message: e.message };
+      return { code: 'failed', message: e instanceof ApiError ? e.message : t('status.account.saveFailed') };
     }
   }
-  return '保存失败，请稍后再试';
+  return { code: 'failed', message: t('status.account.saveFailed') };
 }
 
 // ───────────── 服务器推送 ─────────────
@@ -506,7 +518,7 @@ export function onServerAccount(state: AccountState | null) {
   if (A.status === 'checking' || A.status === 'signingIn' || A.status === 'loading') return;
   if (!state) {
     // 本机正在删除账号时，服务器的推送不需要重复提示
-    if (A.status === 'signedIn' && !deleting) void endSession('账号已在其他设备上删除。');
+    if (A.status === 'signedIn' && !deleting) void endSession(t('status.account.deletedElsewhere'));
     return;
   }
   if (A.status !== 'signedIn') return;
@@ -527,12 +539,12 @@ export function onServerProgress(event: ProgressEvent, state: AccountState) {
   if (!outbox.profile) setSync('saved');
   const announce = () => {
     for (const id of event.newAchievements) {
-      const a = ACHIEVEMENTS.find((x) => x.id === id);
-      if (a) toast(`${a.icon} 达成成就：${a.name}`, 'unlock');
+      const text = achievementToast(id);
+      if (text) toast(text, 'unlock');
     }
-    if (event.levelAfter > event.levelBefore) toast(`🎉 升级！你现在是 ${event.levelAfter} 级`, 'unlock');
-    for (const sp of event.newAnimals) toast(`${SPECIES_MAP[sp].emoji} 解锁新动物：${SPECIES_MAP[sp].name}！`, 'unlock');
-    if (event.chipsGained > 0 && before) toast(`🪙 获得 ${event.chipsGained.toLocaleString('en-US')} 虚拟筹码`, 'success');
+    if (event.levelAfter > event.levelBefore) toast(levelUpToast(event.levelAfter), 'unlock');
+    for (const sp of event.newAnimals) toast(animalToast(sp), 'unlock');
+    if (event.chipsGained > 0 && before) toast(chipsToast(event.chipsGained), 'success');
     if (event.newAchievements.length || event.levelAfter > event.levelBefore || event.newAnimals.length) sound.play('unlock', 0.6);
   };
   // 21 点：等结果演出之后再提示，不提前剧透

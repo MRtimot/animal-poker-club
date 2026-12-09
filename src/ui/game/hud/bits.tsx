@@ -4,12 +4,14 @@ import { isRed, rankLabel, SUIT_SYMBOL, type Card } from '../../../core/cards/ca
 import { SPECIES_MAP } from '../../../core/player/profile';
 import type { TurnClock } from './clock';
 import { positionBadges } from './model';
+import { useLanguage, useT } from '../../../i18n';
 
 /** 线性倒计时：用 CSS 动画平滑缩短（不靠每帧重渲染），最后 5 / 3 / 1 秒逐级变色 */
 export function TimerBar({ clock, deadline, showSecs = true }: { clock: TurnClock; deadline: number; showSecs?: boolean }) {
   const pct = (clock.remaining / clock.total) * 100;
+  const t = useT();
   return (
-    <div className={`tbar ${clock.level}`} role="timer" aria-label={clock.human ? `剩余 ${clock.secs} 秒` : '思考中'}>
+    <div className={`tbar ${clock.level}`} role="timer" aria-label={clock.human ? t('table.timer.left', { n: clock.secs }) : t('table.timer.thinking')}>
       <span className="tbar-track">
         <i key={deadline} style={{ width: `${pct}%`, animationDuration: `${clock.remaining}ms` }} />
       </span>
@@ -34,7 +36,8 @@ export function SeatAvatar({ p, size = 'md' }: { p: Pick<SeatView, 'profile'>; s
  * revealDelayMs：延迟出现（手机公共牌条等牌桌上的 3D 牌翻开后再显示）。
  */
 export function HudCard({ card, highlight, dim, size = 'md', revealDelayMs }: { card: Card | null; highlight?: boolean; dim?: boolean; size?: 'sm' | 'md' | 'lg' | 'board'; revealDelayMs?: number }) {
-  if (!card) return <span className={`hcard hcard-${size} back`} aria-label="未知的牌" />;
+  const t = useT();
+  if (!card) return <span className={`hcard hcard-${size} back`} aria-label={t('table.card.unknown')} />;
   const suit = SUIT_SYMBOL[card.suit];
   return (
     <span
@@ -50,12 +53,15 @@ export function HudCard({ card, highlight, dim, size = 'md', revealDelayMs }: { 
 
 /** 庄 / 小盲 / 大盲 */
 export function PosBadges({ view, id }: { view: Pick<TableView, 'dealerId' | 'sbId' | 'bbId' | 'phase'>; id: string }) {
+  // 语言改变时重新取标记文字
+  useLanguage();
+  const t = useT();
   const badges = positionBadges(view, id);
   if (!badges.length) return null;
   return (
     <span className="posb-row">
       {badges.map((b) => (
-        <span key={b.key} className={`posb posb-${b.key}`} title={b.key === 'd' ? '庄家' : b.label}>
+        <span key={b.key} className={`posb posb-${b.key}`} title={b.key === 'd' ? t('table.badge.dealerTitle') : b.label}>
           {b.key === 'd' ? 'D' : b.key === 'sb' ? 'SB' : 'BB'}
         </span>
       ))}

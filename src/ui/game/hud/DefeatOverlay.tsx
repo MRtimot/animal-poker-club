@@ -9,6 +9,7 @@ import { useSettings } from '../../../store/settingsStore';
 import { useGame } from '../../../store/gameStore';
 import { session } from '../../../net/session';
 import { formatChips } from '../../../utils/format';
+import { useLanguage, useT } from '../../../i18n';
 
 const BARS: DefeatPhase[] = ['realize', 'winner', 'reaction', 'tension', 'lastword', 'prep', 'ecu', 'insert', 'silence', 'impact', 'headfall', 'collapse', 'aftermath'];
 const TENSE: DefeatPhase[] = ['tension', 'lastword', 'prep', 'ecu', 'insert', 'silence'];
@@ -24,6 +25,8 @@ export function DefeatOverlay({ gameOver = false }: { gameOver?: boolean }) {
   const skipped = useDefeat((s) => s.skipped);
   const seen = useSettings((s) => s.defeatSeen);
   const mode = useGame((s) => s.mode);
+  const t = useT();
+  const lang = useLanguage();
 
   // 电脑：Esc 跳过演出 / 在“出局”画面上继续
   useEffect(() => {
@@ -45,9 +48,10 @@ export function DefeatOverlay({ gameOver = false }: { gameOver?: boolean }) {
   const canSkip = seen && SKIPPABLE.includes(phase) && !(skipped && full);
   const house = seq.mode !== 'texas-holdem';
   const slot = seq.mode === 'slot-machine';
-  // 老虎机按“转”、用虚拟金币；其他庄家游戏按“局”；德州按“手”
-  const unit = slot ? '转' : house ? '局' : '手';
-  const money = slot ? '虚拟金币' : '筹码';
+  // 老虎机按“转”、用虚拟金币；其他庄家游戏按“局”；德州按“手”（每种组合一条完整的句子，方便翻译）
+  const lostAll = slot ? 'table.defeat.lostAllSpin' : house ? 'table.defeat.lostAllRound' : 'table.defeat.lostAllHand';
+  const lostTitle = slot ? 'table.defeat.lostSpin' : house ? 'table.defeat.lostRound' : 'table.defeat.lostHand';
+  const lostLine = slot ? 'table.defeat.lostCoins' : 'table.defeat.lostChips';
 
   return (
     <div className={`dcine ${full ? 'full' : 'short'} ph-${phase}${seq.reduced ? ' reduced' : ''}`} aria-live="polite">
@@ -58,7 +62,8 @@ export function DefeatOverlay({ gameOver = false }: { gameOver?: boolean }) {
       {/* 处决的一瞬间：一道刀光横过画面（减少动态效果时不显示，只保留柔和的闪光） */}
       {full && phase === 'impact' && !skipped && !seq.reduced && <div key={seq.key + '-slash'} className={`dcine-slash${seq.decap?.side === -1 ? ' flip' : ''}`} aria-hidden />}
       {/* 最后一句话：字幕（声音由角色语音播放；关闭语音时只有字幕） */}
-      {full && phase === 'lastword' && !skipped && seq.decap?.lastWords && (
+      {/* 最后一句话是角色台词：英文台词完成之前，英文界面不显示中文字幕（D3） */}
+      {full && phase === 'lastword' && !skipped && seq.decap?.lastWords && lang === 'zh-CN' && (
         <div key={seq.key + '-lw'} className="dcine-lastword" role="status">
           「{seq.decap.lastWords}」
         </div>
@@ -71,27 +76,27 @@ export function DefeatOverlay({ gameOver = false }: { gameOver?: boolean }) {
         <div className="dcine-card" role="dialog" aria-modal="true" aria-labelledby="dcine-title">
           <div className="dcine-eyebrow">DEFEATED</div>
           <h2 id="dcine-title" className="dcine-title">
-            你出局了
+            {t('table.defeat.out')}
           </h2>
           <div className="dcine-rule" aria-hidden />
-          <p className="dcine-sub">{gameOver ? '牌桌会记住这一手。' : `这一${unit}，你输掉了全部${money}。`}</p>
+          <p className="dcine-sub">{t(gameOver ? 'table.defeat.remembers' : lostAll)}</p>
           <div className="dcine-actions">
             {gameOver ? (
               <>
                 <button type="button" className="dcine-btn primary" onClick={finishDefeat} autoFocus>
-                  查看结果
+                  {t('table.defeat.results')}
                 </button>
                 <button type="button" className="dcine-btn" onClick={() => session.leave(mode === 'online' ? 'online' : slot ? 'slots' : 'quick')}>
-                  返回俱乐部
+                  {t('table.defeat.backClub')}
                 </button>
               </>
             ) : (
               <>
                 <button type="button" className="dcine-btn primary" onClick={finishDefeat} autoFocus>
-                  {slot ? '回到机器' : house ? '回到牌桌' : '继续观战'}
+                  {t(slot ? 'table.defeat.backMachine' : house ? 'table.defeat.backTable' : 'table.defeat.watch')}
                 </button>
                 <button type="button" className="dcine-btn" onClick={() => session.leave(mode === 'online' ? 'online' : slot ? 'slots' : 'quick')}>
-                  {mode === 'online' ? '离开房间' : '返回俱乐部'}
+                  {t(mode === 'online' ? 'table.hud.leaveRoom' : 'table.defeat.backClub')}
                 </button>
               </>
             )}
@@ -102,16 +107,14 @@ export function DefeatOverlay({ gameOver = false }: { gameOver?: boolean }) {
       {!full && (phase === 'defeated' || phase === 'recover') && (
         <div className={`dcine-caption${phase === 'recover' ? ' out' : ''}`} role="status">
           <div className="dcine-eyebrow">DEFEATED</div>
-          <div className="dcine-caption-title">这一{unit}，你输了</div>
-          <div className="dcine-caption-sub">
-            输掉 {formatChips(seq.lost)} {money} · {Math.round(seq.ratio * 100)}%
-          </div>
+          <div className="dcine-caption-title">{t(lostTitle)}</div>
+          <div className="dcine-caption-sub">{t(lostLine, { n: formatChips(seq.lost), pct: Math.round(seq.ratio * 100) })}</div>
         </div>
       )}
 
       {canSkip && (
-        <button type="button" className="dcine-skip" onClick={skipDefeat} aria-label="跳过失败演出（结果不变）">
-          跳过 <span aria-hidden>›</span>
+        <button type="button" className="dcine-skip" onClick={skipDefeat} aria-label={t('table.defeat.skipLabel')}>
+          {t('table.defeat.skip')} <span aria-hidden>›</span>
         </button>
       )}
     </div>

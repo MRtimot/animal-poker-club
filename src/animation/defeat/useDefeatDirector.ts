@@ -20,6 +20,7 @@ import { sound } from '../../audio/sound';
 import { voice } from '../../audio/voice';
 import { haptic } from '../../display/haptics';
 import { computeLayout } from '../../three/layout';
+import { getLanguage } from '../../i18n';
 import { isPC } from '../../utils/pc';
 import { prefersReducedMotion } from '../../utils/reducedMotion';
 import {
@@ -58,6 +59,8 @@ function lastWords(me: CastMember) {
   const line = LAST_WORDS[me.profile.animal.species];
   const s = useSettings.getState();
   const text = lastWordsText(me.profile.animal.species, s.profanity);
+  // 最后一句话是中文台词：英文台词完成之前，英文界面不朗读（D3；字幕同样不显示）
+  if (getLanguage() !== 'zh-CN') return;
   if (!line || /^[…\s.]*$/.test(text) || !s.voiceEnabled || s.voiceVolume <= 0) return;
   const fx = useFx.getState();
   fx.speakStart(me.id, { emotion: line.emotion, until: performance.now() + 1400, voiced: false, rate: s.voiceRate });

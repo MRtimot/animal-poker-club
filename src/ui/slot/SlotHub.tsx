@@ -6,7 +6,7 @@ import { useSeason } from '../../store/seasonStore';
 import { machineLook } from '../../animation/slot/profiles';
 import { useMachineLook } from '../../animation/slot/useMachineLook';
 import { MACHINES, MACHINE_VOLATILITY } from '../../core/slot/machines';
-import { machineTheory, VOLATILITY_NAME } from '../../core/slot/theory';
+import { machineTheory } from '../../core/slot/theory';
 import { SLOT_HOSTS } from '../../core/slot/hosts';
 import { BLIND_OPTIONS, CHIP_OPTIONS } from '../../core/protocol';
 import { startLocalSlot } from '../../net/localSlot';
@@ -24,6 +24,9 @@ import { HUB_ORDER } from '../../three/slot/layout';
 import { symbolPreview } from '../../three/slot/symbolArt';
 import { SlotPaytable } from './SlotPaytable';
 import './slot.css';
+import { useLanguage, useT } from '../../i18n';
+import { machineBlurb, machineTagline, machineTheme, slotHostTrait, volatilityName } from '../common/gameText';
+import { dealerName } from '../../i18n/names';
 
 export function SlotHub() {
   const pick = useGame((s) => s.slotPick);
@@ -37,6 +40,8 @@ export function SlotHub() {
   const accountChips = useAccount((s) => s.account?.chips ?? null);
   const [starting, setStarting] = useState(false);
   const [info, setInfo] = useState(false);
+  const t = useT();
+  const lang = useLanguage();
   const lock = useRef(false);
   const listRef = useRef<HTMLDivElement>(null);
   const m = MACHINES[pick];
@@ -71,7 +76,7 @@ export function SlotHub() {
         setStarting(false);
         if (ok) return;
         if (useGame.getState().screen !== 'slots') return;
-        toast('服务器暂时无法同步你的资料。这次是练习机，不影响账号筹码。', 'error');
+        toast(t('slot.syncFailed'), 'error');
       }
       startLocalSlot(pick);
       setScreen('game');
@@ -105,20 +110,20 @@ export function SlotHub() {
   return (
     <div className="screen slot-hub" style={style}>
       <header className="slot-hub-top">
-        <button type="button" className="slot-btn ghost small" onClick={() => (sound.play('button'), setScreen('quick'))} aria-label="返回游戏模式选择">
-          ← 游戏模式
+        <button type="button" className="slot-btn ghost small" onClick={() => (sound.play('button'), setScreen('quick'))} aria-label={t('slot.backToModes')}>
+          {t('slot.modes')}
         </button>
         <div className="slot-hub-title">
           <b>SLOT MACHINE</b>
-          <small>老虎机 · 5 台机器</small>
+          <small>{t('slot.hubSub')}</small>
         </div>
-        <div className="slot-hub-wallet" aria-label={`虚拟金币 ${formatChips(wallet)}`}>
-          <small>虚拟金币</small>
+        <div className="slot-hub-wallet" aria-label={t('slot.coinsN', { n: formatChips(wallet) })}>
+          <small>{t('slot.coins')}</small>
           <b>{formatChips(wallet)}</b>
         </div>
       </header>
 
-      <div className="slot-hub-list" ref={listRef} role="listbox" aria-label="选择一台机器">
+      <div className="slot-hub-list" ref={listRef} role="listbox" aria-label={t('slot.pickMachine')}>
         {HUB_ORDER.map((id, i) => {
           const mm = MACHINES[id];
           const lk = machineLook(id, season);
@@ -139,9 +144,9 @@ export function SlotHub() {
               <img className="slot-card-sym" src={symbolPreview(id, wild.id, 128)} alt="" width={56} height={56} />
               <span className="slot-card-text">
                 <b>{mm.en}</b>
-                <small>{lk.tagline}</small>
+                <small>{machineTagline(id, lk.tagline, lang)}</small>
                 <i>
-                  {SPECIES_MAP[h.species].emoji} {h.name}
+                  {SPECIES_MAP[h.species].emoji} {dealerName(h.name, h.species, lang)}
                 </i>
               </span>
             </button>
@@ -154,51 +159,50 @@ export function SlotHub() {
           <span className="slot-hub-no">{String(HUB_ORDER.indexOf(pick) + 1).padStart(2, '0')}</span>
           <div>
             <h2>{m.en}</h2>
-            <small>
-              {m.name} · {m.theme}
-            </small>
+            <small>{lang === 'zh-CN' ? `${m.name} · ${m.theme}` : machineTheme(pick, m.theme, lang)}</small>
           </div>
         </div>
-        <p className="slot-hub-blurb">{look.blurb}</p>
+        <p className="slot-hub-blurb">{machineBlurb(pick, look.blurb, lang)}</p>
         <div className="slot-hub-facts">
           <span>
-            <small>主持</small>
+            <small>{t('slot.host')}</small>
             <b>
-              {SPECIES_MAP[host.species].emoji} {host.name}
+              {SPECIES_MAP[host.species].emoji} {dealerName(host.name, host.species, lang)}
             </b>
-            <em>{host.trait}</em>
+            <em>{slotHostTrait(pick, host.trait, lang)}</em>
           </span>
           <span>
-            <small>玩法</small>
-            <b>{m.mode === 'ways' ? '5 × 3 · 243 路' : `${m.reels} × ${m.rows} · ${m.lines.length} 线`}</b>
-            <em>波动性 {VOLATILITY_NAME[MACHINE_VOLATILITY[pick]]}</em>
+            <small>{t('slot.play')}</small>
+            <b>{m.mode === 'ways' ? t('slot.ways') : t('slot.lines', { reels: m.reels, rows: m.rows, n: m.lines.length })}</b>
+            <em>{t('slot.volatility', { v: volatilityName(MACHINE_VOLATILITY[pick], lang) })}</em>
           </span>
           <span>
-            <small>下注</small>
+            <small>{t('slot.bet')}</small>
             <b>
               {m.bets[0]}–{formatChips(m.bets[m.bets.length - 1])}
             </b>
-            <em>理论返还 {(rtp * 100).toFixed(1)}%</em>
+            <em>{t('slot.rtp', { n: (rtp * 100).toFixed(1) })}</em>
           </span>
           {ms.spins > 0 && (
             <span>
-              <small>你的记录</small>
-              <b>{ms.spins} 转</b>
-              <em>最大单转 +{formatChips(ms.biggestWin)}</em>
+              <small>{t('slot.yourRecord')}</small>
+              <b>{t('slot.spinsN', { n: ms.spins })}</b>
+              <em>{t('slot.biggest', { n: formatChips(ms.biggestWin) })}</em>
             </span>
           )}
         </div>
         <div className="slot-row">
           <button type="button" className="slot-btn ghost" onClick={() => (sound.play('button'), setInfo(true))}>
-            赔付表
+            {t('slot.paytable')}
           </button>
           <button type="button" className="slot-btn primary big" disabled={starting} onClick={() => void start()}>
-            {starting ? '正在入座…' : `开始 · ${m.en}`}
+            {starting ? t('slot.seating') : t('slot.start', { name: m.en })}
           </button>
         </div>
         <VirtualTag compact className="slot-vtag" />
         <p className="slot-hub-note">
-          {signedIn && !cached ? '由服务器裁决，输赢计入账号的虚拟筹码。' : '游客：在你的设备上运行，使用本机的虚拟金币。'} 只有虚拟金币，不能兑换、不能提现。
+          {t(signedIn && !cached ? 'slot.serverNote' : 'slot.guestNote')}
+          {t('slot.noCashNote')}
         </p>
       </section>
       {info && <SlotPaytable machineId={pick} onClose={() => setInfo(false)} />}

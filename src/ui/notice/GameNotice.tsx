@@ -1,10 +1,19 @@
 // 游戏说明：第一次进入首页 / 模式选择时出现一次（深色玻璃面板 + 柔和金边），点“继续”后不再出现。
 // 只是“这是一款虚拟娱乐游戏”的说明，不是用户协议或法律同意：没有勾选框、没有“同意”字样。
 // 另外提供各个模式 / 在线房间页面使用的轻量标识（VirtualTag / OnlineVirtualNote）。
-import { useEffect, useRef } from 'react';
+import { Fragment, useEffect, useRef } from 'react';
 import { acknowledgeGameNotice, shouldShowGameNotice, useGameNotice } from '../../privacy/gameNotice';
 import { useGame } from '../../store/gameStore';
+import { translate, useLanguage, useT, type MessageKey } from '../../i18n';
+import type { GameMode } from '../../core/gameMode';
+import { modeName } from '../common/gameText';
 import './notice.css';
+
+/** 简体中文界面里的英文小字：与英文界面同一句（只有一个来源） */
+const inEnglish = (key: MessageKey) => translate('en', key);
+/** 说明里四种玩法的英文名（原来的写法，简体中文界面显示“德州扑克 Texas Hold’em”） */
+const NOTICE_MODES: GameMode[] = ['texas-holdem', 'blackjack-21', 'baccarat', 'slot-machine'];
+const MODE_EN: Record<GameMode, string> = { 'texas-holdem': 'Texas Hold’em', 'blackjack-21': 'Blackjack 21', baccarat: 'Baccarat', 'slot-machine': 'Slot Machine' };
 
 /** 说明正在显示（Cookie 说明条等其他底部提示先让开） */
 export function useGameNoticeOpen(): boolean {
@@ -26,6 +35,9 @@ export function GameNoticeLayer() {
 export const NOTICE_ARM_MS = 600;
 
 function GameNoticeDialog() {
+  const t = useT();
+  const lang = useLanguage();
+  const en = lang === 'en';
   const box = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const openedAt = useRef(performance.now());
@@ -62,49 +74,54 @@ function GameNoticeDialog() {
             <i />
           </div>
           <h2 id="gnx-title" className="gnx-title">
+            {/* 原来的大标题就是英文：英文界面只保留它（D4），不再加一行同义的小标题 */}
             <span className="gnx-title-en">GAME NOTICE</span>
-            <span className="gnx-title-zh">游戏说明</span>
+            {!en && <span className="gnx-title-zh">{t('status.notice.title')}</span>}
           </h2>
 
           <div id="gnx-desc">
             <p className="gnx-lead">
-              动物扑克俱乐部是一款<b>虚拟娱乐游戏</b>。
-              <span className="gnx-en">Animal Poker Club is a virtual entertainment game.</span>
+              {t('status.notice.leadBefore')}
+              <b>{t('status.notice.leadBold')}</b>
+              {t('status.notice.leadAfter')}
+              {!en && <span className="gnx-en">{inEnglish('status.notice.leadBefore') + inEnglish('status.notice.leadBold') + inEnglish('status.notice.leadAfter')}</span>}
             </p>
 
-            <div className="gnx-modes" aria-label="游戏模式：德州扑克、21 点、百家乐、老虎机">
-              <span>德州扑克 Texas Hold&rsquo;em</span>
-              <i aria-hidden>•</i>
-              <span>21 点 Blackjack 21</span>
-              <i aria-hidden>•</i>
-              <span>百家乐 Baccarat</span>
-              <i aria-hidden>•</i>
-              <span>老虎机 Slot Machine</span>
+            <div className="gnx-modes" aria-label={t('status.notice.modesLabel')}>
+              {NOTICE_MODES.map((m, i) => (
+                <Fragment key={m}>
+                  {i > 0 && <i aria-hidden>•</i>}
+                  <span>{en ? MODE_EN[m] : `${modeName(m, lang)} ${MODE_EN[m]}`}</span>
+                </Fragment>
+              ))}
             </div>
 
             <p className="gnx-body">
-              以上均为虚拟游戏玩法，只使用游戏内的虚拟金币与筹码。
-              <span className="gnx-en">Presented as virtual game modes using virtual in-game Coins and Chips only.</span>
+              {t('status.notice.body')}
+              {!en && <span className="gnx-en">{inEnglish('status.notice.body')}</span>}
             </p>
 
             <ul className="gnx-list">
-              <li>
-                不提供真钱下注<span className="gnx-en">No real-money betting</span>
-              </li>
-              <li>
-                不提供提现<span className="gnx-en">No cash-out</span>
-              </li>
-              <li>
-                不提供现实货币奖励<span className="gnx-en">No real-world monetary rewards</span>
-              </li>
+              {(['noBetting', 'noCashOut', 'noRewards'] as const).map((k) => (
+                <li key={k}>
+                  {t(`status.notice.${k}`)}
+                  {!en && <span className="gnx-en">{inEnglish(`status.notice.${k}`)}</span>}
+                </li>
+              ))}
             </ul>
 
-            <p className="gnx-foot">仅供娱乐 · For entertainment purposes only</p>
+            <p className="gnx-foot">{en ? t('status.notice.foot') : `${t('status.notice.foot')} · ${inEnglish('status.notice.foot')}`}</p>
           </div>
         </div>
         <div className="gnx-actions">
           <button ref={btn} type="button" className="gnx-btn" onClick={onContinue}>
-            继续 <span aria-hidden>·</span> <span className="gnx-btn-en">CONTINUE</span>
+            {en ? (
+              <span className="gnx-btn-en">{t('status.notice.continue').toUpperCase()}</span>
+            ) : (
+              <>
+                {t('status.notice.continue')} <span aria-hidden>·</span> <span className="gnx-btn-en">CONTINUE</span>
+              </>
+            )}
           </button>
         </div>
       </div>
@@ -114,28 +131,31 @@ function GameNoticeDialog() {
 
 /** 各模式页面的轻量标识：VIRTUAL GAME · 虚拟金币 · 不涉及真钱赌博 */
 export function VirtualTag({ compact = false, className = '' }: { compact?: boolean; className?: string }) {
+  const t = useT();
   return (
-    <div className={`vtag${compact ? ' compact' : ''}${className ? ` ${className}` : ''}`} role="note" aria-label="虚拟游戏：只使用虚拟金币，不涉及真钱赌博">
+    <div className={`vtag${compact ? ' compact' : ''}${className ? ` ${className}` : ''}`} role="note" aria-label={t('status.virtualTag.label')}>
       <span className="vtag-en" aria-hidden>
         VIRTUAL GAME
       </span>
       <span className="vtag-sep" aria-hidden />
-      <span aria-hidden>仅限虚拟金币 · 不涉及真钱赌博</span>
+      <span aria-hidden>{t('status.virtualTag.text')}</span>
     </div>
   );
 }
 
 /** 在线房间：多人游戏同样只是虚拟游戏 */
 export function OnlineVirtualNote() {
+  const t = useT();
+  const en = useLanguage() === 'en';
   return (
     <div className="vnote" role="note">
       <div className="vnote-head">
-        <span className="vtag-en">VIRTUAL MULTIPLAYER GAME</span>
-        <b>虚拟多人游戏</b>
+        {!en && <span className="vtag-en">VIRTUAL MULTIPLAYER GAME</span>}
+        <b>{t('status.onlineNote.title')}</b>
       </div>
       <p>
-        房间里的所有金币与筹码都是虚拟的，没有任何现实货币价值；不提供真钱下注或提现。
-        <span className="gnx-en">All Coins and Chips are virtual and have no real-world monetary value. No real-money betting or cash-out.</span>
+        {t('status.onlineNote.body')}
+        {!en && <span className="gnx-en">{inEnglish('status.onlineNote.body')}</span>}
       </p>
     </div>
   );

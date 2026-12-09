@@ -3,6 +3,13 @@
 // Terminology follows the glossary in docs/PHASE_7_2_3_IMPLEMENTATION.md (coins ≠ chips).
 import type { PartialMessages } from '../types';
 import type { ZhMessages } from './zh-CN';
+import { enOf } from '../pairs';
+import { homePairs } from './home';
+import { gamePairs } from './game';
+import { tablePairs } from './table';
+import { bacPairs, bjPairs, housePairs } from './house';
+import { slotPairs } from './slot';
+import { statusPairs } from './status';
 
 export const en: PartialMessages<ZhMessages> = {
   meta: {
@@ -30,6 +37,7 @@ export const en: PartialMessages<ZhMessages> = {
     enteringTable: 'Joining the table…',
     errorDetail: 'Error details: {message}',
     version: 'Version {version}',
+    back: 'Back',
   },
   nav: {
     label: 'Home navigation',
@@ -125,4 +133,18 @@ export const en: PartialMessages<ZhMessages> = {
     chips: 'chips',
     virtualChips: 'virtual chips',
   },
+  time: {
+    justNow: 'just now',
+    minutes: { one: '{n} minute ago', other: '{n} minutes ago' },
+    hours: { one: '{n} hour ago', other: '{n} hours ago' },
+    days: { one: '{n} day ago', other: '{n} days ago' },
+  },
+  home: enOf(homePairs),
+  game: enOf(gamePairs),
+  table: enOf(tablePairs),
+  house: enOf(housePairs),
+  bj: enOf(bjPairs),
+  bac: enOf(bacPairs),
+  slot: enOf(slotPairs),
+  status: enOf(statusPairs),
 };

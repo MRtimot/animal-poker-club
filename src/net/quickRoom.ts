@@ -6,6 +6,7 @@ import { create } from 'zustand';
 import { BLIND_OPTIONS, type RoomInfo, type RoomSettings } from '../core/protocol';
 import { useGame, type ConnStatus } from '../store/gameStore';
 import { net } from './netClient';
+import { t } from '../i18n';
 
 export type QuickRoomRequest = { phase: 'idle' } | { phase: 'creating'; since: number } | { phase: 'error'; message: string };
 
@@ -27,7 +28,7 @@ export async function quickCreateRoom(timeoutMs?: number): Promise<void> {
   const r = await net.requestCreateRoom(QUICK_ROOM_SETTINGS, timeoutMs);
   if (r.ok) {
     useQuickRoom.setState({ phase: 'idle' });
-    useGame.getState().toast(`房间已创建 · ${r.code}，把房间代码发给朋友吧`, 'success');
+    useGame.getState().toast(t('status.net.roomCreated', { code: r.code }), 'success');
     return;
   }
   useQuickRoom.setState({ phase: 'error', message: r.message });

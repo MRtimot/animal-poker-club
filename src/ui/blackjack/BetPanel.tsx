@@ -1,5 +1,7 @@
 // 下注面板：点筹码加注、加减、清空、重复上一局、最大、确认；余额不够时补给。真正的校验由引擎 / 服务器完成
 import { refillCopy } from '../common/refill';
+import { useLanguage, useT } from '../../i18n';
+import { betErrorText } from '../common/gameText';
 import { useEffect, useRef, useState } from 'react';
 import type { BlackjackView } from '../../core/blackjack/types';
 import { betError } from '../../core/blackjack/rules';
@@ -32,6 +34,8 @@ export function BetPanel({ view }: { view: BlackjackView }) {
   const [draft, setDraft] = useState(() => rebetAmount(lastBet, balance, rules));
   const [sent, setSent] = useState(false);
   const lock = useRef(false);
+  const t = useT();
+  const lang = useLanguage();
 
   // 引擎 / 服务器已经接受（余额或下注变化）：解除锁定
   useEffect(() => {
@@ -41,11 +45,11 @@ export function BetPanel({ view }: { view: BlackjackView }) {
   // 被拒绝 / 网络异常：稍后自动解锁，按钮不会永久不可用
   useEffect(() => {
     if (!sent) return;
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       lock.current = false;
       setSent(false);
     }, 2500);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [sent]);
 
   const now = useServerNow(view.turnDeadline !== null);
@@ -100,13 +104,15 @@ export function BetPanel({ view }: { view: BlackjackView }) {
   });
 
   if (!me) return null;
-  const refill = refillCopy(view);
+  const refill = refillCopy(view, lang);
   if (broke)
     return (
-      <section className="bj-panel bj-bet" aria-label="补充筹码">
-        <div className="bj-panel-title">{view.economy === 'profile' ? '金币不足最低下注' : '筹码用完了'}</div>
+      <section className="bj-panel bj-bet" aria-label={t('house.refillTitle')}>
+        <div className="bj-panel-title">{t(view.economy === 'profile' ? 'house.lowCoins' : 'house.outOfChips')}</div>
         <p className="bj-hint">
-          最低下注 {formatChips(rules.minBet)}，你有 {formatChips(balance)}。俱乐部可以免费补给虚拟筹码（不是真钱）。{refill.note}
+          {t('bj.betBelowMin', { min: formatChips(rules.minBet), have: formatChips(balance) })}
+          {t('house.freeRefill')}
+          {refill.note}
         </p>
         <button type="button" className="bj-btn primary" disabled={!refill.canRefill || sent || !!pending || offline} onClick={() => once('rebuy')}>
           {refill.button}
@@ -116,58 +122,58 @@ export function BetPanel({ view }: { view: BlackjackView }) {
   if (waiting)
     return (
       <section className="bj-panel bj-wait" role="status" aria-live="polite">
-        <div className="bj-panel-title">{me.bet > 0 ? `已下注 ${formatChips(me.bet)}` : '这一局你不下注'}</div>
-        <p className="bj-hint">{view.players.some((p) => !p.isAI && p.id !== me.id && p.connected && !p.bet && !p.skipped) ? '等待其他玩家下注…' : me.bet > 0 ? '马上发牌…' : '等待有人下注…'}</p>
+        <div className="bj-panel-title">{me.bet > 0 ? t('bj.betPlaced', { n: formatChips(me.bet) }) : t('house.noBet')}</div>
+        <p className="bj-hint">{t(view.players.some((p) => !p.isAI && p.id !== me.id && p.connected && !p.bet && !p.skipped) ? 'house.waitOthers' : me.bet > 0 ? 'bj.dealingSoon' : 'bj.waitAnyone')}</p>
         {clock && view.turnDeadline && <TimerBar clock={clock} deadline={view.turnDeadline} />}
       </section>
     );
   return (
-    <section className={`bj-panel bj-bet${offline ? ' offline' : ''}`} aria-label="下注">
+    <section className={`bj-panel bj-bet${offline ? ' offline' : ''}`} aria-label={t('house.betLabel')}>
       {offline && <ConnLockNote />}
       <div className="bj-bet-head">
         <span className="bj-limits">
-          限额 {formatChips(rules.minBet)} – {formatChips(rules.maxBet)}
+          {t('bj.limitsRange', { min: formatChips(rules.minBet), max: formatChips(rules.maxBet) })}
         </span>
-        <div className="bj-amount" role="group" aria-label="下注金额">
-          <button type="button" {...noMouseFocus} aria-label="减少下注" disabled={draft <= 0 || sent} onClick={() => setDraft((d) => nudgeBet(d, -1, balance, rules))}>
+        <div className="bj-amount" role="group" aria-label={t('bj.betAmount')}>
+          <button type="button" {...noMouseFocus} aria-label={t('bj.betLess')} disabled={draft <= 0 || sent} onClick={() => setDraft((d) => nudgeBet(d, -1, balance, rules))}>
             −
           </button>
           <output className={err ? 'bad' : ''} aria-live="polite">
             <span className="chip-ico" aria-hidden />
             {formatChips(draft)}
           </output>
-          <button type="button" {...noMouseFocus} aria-label="增加下注" disabled={sent || draft >= Math.min(balance, rules.maxBet)} onClick={() => setDraft((d) => nudgeBet(d, 1, balance, rules))}>
+          <button type="button" {...noMouseFocus} aria-label={t('bj.betMore')} disabled={sent || draft >= Math.min(balance, rules.maxBet)} onClick={() => setDraft((d) => nudgeBet(d, 1, balance, rules))}>
             +
           </button>
         </div>
       </div>
-      <div className="bj-chips" role="group" aria-label="筹码">
+      <div className="bj-chips" role="group" aria-label={t('house.chips')}>
         {chips.map((c, i) => (
-          <button key={c} type="button" {...noMouseFocus} className="bj-chip" style={{ ['--chip' as string]: chipColor(c) }} disabled={sent || draft + c > Math.min(balance, rules.maxBet)} onClick={() => add(c)} aria-label={`加 ${c}`}>
+          <button key={c} type="button" {...noMouseFocus} className="bj-chip" style={{ ['--chip' as string]: chipColor(c) }} disabled={sent || draft + c > Math.min(balance, rules.maxBet)} onClick={() => add(c)} aria-label={t('house.addChip', { n: c })}>
             <b>{c >= 1000 ? `${c / 1000}K` : c}</b>
             <kbd>{i + 1}</kbd>
           </button>
         ))}
         <button type="button" {...noMouseFocus} className="bj-mini" disabled={draft === 0 || sent} onClick={() => setDraft(0)}>
-          清空
+          {t('house.clear')}
         </button>
         <button type="button" {...noMouseFocus} className="bj-mini" disabled={sent} onClick={() => setDraft(Math.min(balance, rules.maxBet))}>
-          最大
+          {t('house.max')}
         </button>
       </div>
       <div className="bj-row">
         {!view.solo && (
           <button type="button" className="bj-btn ghost" disabled={sent || !!pending || offline} onClick={() => once('skip')}>
-            这局不下注
+            {t('house.skip')}
           </button>
         )}
         <button type="button" className="bj-btn primary" disabled={!ready} onClick={confirm}>
-          {sent || pending ? '提交中…' : draft > 0 ? `确认下注 ${formatChips(draft)}` : '请选择筹码'}
+          {sent || pending ? t('house.submitting') : draft > 0 ? t('house.confirmBet', { n: formatChips(draft) }) : t('bj.pickChips')}
         </button>
       </div>
       {err ? (
         <div className="bj-err" role="alert">
-          {err}
+          {betErrorText(err, lang)}
         </div>
       ) : (
         clock && view.turnDeadline && <TimerBar clock={clock} deadline={view.turnDeadline} />

@@ -9,11 +9,11 @@ import { RARITY_COLOR, RARITY_NAME, SPECIES } from '../../core/player/profile';
 import { ACHIEVEMENTS, isSpeciesUnlocked, levelFromXp, unlockText } from '../../progress/progression';
 import { HAND_NAME } from '../../core/poker/handEvaluator';
 import { Avatar, BackButton, Btn, LevelBar, Seg } from '../common/ui';
-import { formatChips, timeAgo } from '../../utils/format';
+import { formatChips } from '../../utils/format';
 import { BlackjackStatsGrid } from '../blackjack/BlackjackStats';
 import { BaccaratStatsGrid } from '../baccarat/BaccaratStats';
 import { SlotStatsGrid } from '../slot/SlotStats';
-import { useLanguage } from '../../i18n';
+import { timeAgo, useLanguage } from '../../i18n';
 import { animalName } from '../../i18n/names';
 
 type Tab = 'xmas' | 'dex' | 'chars' | 'ach' | 'stats';

@@ -5,6 +5,7 @@ import { hapticsSupported } from '../../display/haptics';
 import { FULLSCREEN_PREF_NAME, type FullscreenPreference, useSettings } from '../../store/settingsStore';
 import { useIsPC } from '../../utils/pc';
 import { Btn, Seg } from './ui';
+import { useT } from '../../i18n';
 
 function FsIcon({ exit }: { exit: boolean }) {
   // 四个角：进入 = 向外展开，退出 = 向内收拢
@@ -25,9 +26,10 @@ export function FullscreenButton({ className = 'gbar-btn' }: { className?: strin
   const active = useFullscreen((s) => s.active);
   const standalone = useFullscreen((s) => s.standalone);
   const failed = useFullscreen((s) => s.failed);
+  const t = useT();
   // 不能真正网页全屏（iPhone 浏览器、请求被拒绝、应用模式）时不显示：游戏已经使用沉浸式显示
   if (pc || !supported || (failed && !active) || (standalone && !active)) return null;
-  const label = active ? '退出全屏' : '进入全屏';
+  const label = t(active ? 'status.fullscreen.exit' : 'status.fullscreen.enter');
   return (
     <button type="button" className={`${className} fs-btn${active ? ' on' : ''}`} aria-label={label} title={label} aria-pressed={active} onClick={() => void toggle()}>
       <FsIcon exit={active} />
@@ -39,9 +41,10 @@ export function FullscreenButton({ className = 'gbar-btn' }: { className?: strin
 export function FullscreenNotice() {
   const notice = useFullscreen((s) => s.notice);
   const pc = useIsPC();
+  const t = useT();
   if (!notice || pc) return null;
   // 不显示任何技术信息：没能全屏时只说明已经使用沉浸式显示
-  const text = notice.kind === 'entered' ? '已进入全屏' : '已使用沉浸式显示';
+  const text = t(notice.kind === 'entered' ? 'status.fullscreen.entered' : 'status.fullscreen.immersive');
   return (
     <div key={notice.id} className={`fs-notice ${notice.kind}`} role="status" aria-live="polite" onAnimationEnd={() => clearDisplayNotice(notice.id)}>
       <FsIcon exit={false} />

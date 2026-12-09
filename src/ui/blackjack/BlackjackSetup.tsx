@@ -2,7 +2,6 @@
 import { REFILLS_PER_DAY } from '../../core/refill';
 import { useRef, useState } from 'react';
 import type { AIPersonality } from '../../core/ai/ai';
-import { PERSONALITIES } from '../../core/ai/ai';
 import { DEALERS, type DealerChoice } from '../../core/blackjack/dealers';
 import { REFILL_CHIPS, TABLE_TIERS } from '../../core/blackjack/rules';
 import { blackjackWinRate } from '../../progress/blackjackStats';
@@ -17,7 +16,9 @@ import { enterOnEntryGesture } from '../../display/fullscreen';
 import { formatChips } from '../../utils/format';
 import { Btn, Seg } from '../common/ui';
 import { CtaLabel, HubCta } from '../home/hubCta';
-import { useT } from '../../i18n';
+import { useLanguage, useT } from '../../i18n';
+import { personalityName, tierName } from '../common/gameText';
+import { dealerName, dealerTrait } from '../../i18n/names';
 import { BlackjackRulesModal } from './BlackjackRules';
 
 const COMPANIONS: AIPersonality[] = ['luckyRabbit', 'aggressiveFox', 'cautiousPanda'];
@@ -35,6 +36,7 @@ export function BlackjackSetup() {
   const [mates, setMates] = useState(1);
   const [starting, setStarting] = useState(false);
   const tr = useT();
+  const lang = useLanguage();
   const [rules, setRules] = useState(false);
   const lock = useRef(false);
   const t = TABLE_TIERS.find((x) => x.id === tier) ?? TABLE_TIERS[0];
@@ -58,7 +60,7 @@ export function BlackjackSetup() {
         setStarting(false);
         if (ok) return;
         if (useGame.getState().screen !== 'quick') return;
-        toast('服务器暂时无法同步你的资料。本局为练习桌，不影响账号筹码。', 'error');
+        toast(tr('house.syncFailed'), 'error');
       }
       startLocalBlackjack({ dealer, tier, companions });
       setScreen('game');
@@ -76,53 +78,53 @@ export function BlackjackSetup() {
         </span>
         <div className="grow">
           <h3>BLACKJACK 21</h3>
-          <div className="small muted">读懂庄家，打好手牌，别超过 21。</div>
-          <div className="mode-virtual"><span>VIRTUAL GAME · PLAYER vs DEALER</span> · <span>仅限虚拟金币 · 不涉及真钱赌博</span></div>
+          <div className="small muted">{tr('bj.tagline')}</div>
+          <div className="mode-virtual"><span>VIRTUAL GAME · PLAYER vs DEALER</span> · <span>{tr('home.hub.virtualNote')}</span></div>
         </div>
         <button type="button" className="bj-link" onClick={() => setRules(true)}>
-          规则
+          {tr('house.rules')}
         </button>
       </div>
       <div className="bj-purse">
-        <span>{signedIn ? '我的虚拟筹码' : '我的金币'}</span>
+        <span>{tr(signedIn ? 'house.myChips' : 'house.myCoins')}</span>
         <b>🪙 {formatChips(chips)}</b>
       </div>
       <div className="field">
-        <label>牌桌</label>
-        <Seg options={TABLE_TIERS.map((x) => ({ value: x.id, label: `${x.name} ${x.minBet}–${formatChips(x.maxBet)}` }))} value={tier} onChange={setTier} />
+        <label>{tr('house.table')}</label>
+        <Seg options={TABLE_TIERS.map((x) => ({ value: x.id, label: `${tierName(x, lang)} ${x.minBet}–${formatChips(x.maxBet)}` }))} value={tier} onChange={setTier} />
         {chips < t.minBet && (
           <div className="small err-text" style={{ marginTop: 6 }}>
-            金币不够这张桌的最低下注（{t.minBet}）。入座后可以领取俱乐部补给（{REFILL_CHIPS}，免费的虚拟金币，每天 {REFILLS_PER_DAY} 次）。
+            {tr('house.lowFunds', { min: t.minBet, refill: REFILL_CHIPS, n: REFILLS_PER_DAY })}
           </div>
         )}
       </div>
       <div className="field">
-        <label>庄家</label>
+        <label>{tr('bj.dealer')}</label>
         <div className="bj-dealers">
           <button type="button" className={dealer === 'auto' ? 'on' : ''} aria-pressed={dealer === 'auto'} onClick={() => setDealer('auto')}>
             <span aria-hidden>🎲</span>
-            随机
+            {tr('house.random')}
           </button>
           {DEALERS.map((x) => (
-            <button key={x.species} type="button" className={dealer === x.species ? 'on' : ''} aria-pressed={dealer === x.species} onClick={() => setDealer(x.species)} title={x.trait}>
+            <button key={x.species} type="button" className={dealer === x.species ? 'on' : ''} aria-pressed={dealer === x.species} onClick={() => setDealer(x.species)} title={dealerTrait(x.trait, x.species, lang)}>
               <span aria-hidden>{SPECIES_MAP[x.species].emoji}</span>
-              {x.name}
+              {dealerName(x.name, x.species, lang)}
             </button>
           ))}
         </div>
         <div className="small muted" style={{ marginTop: 6 }}>
-          {d ? d.trait : '随机一位庄家'} · 性格只影响台词和动作，不影响牌。
+          {tr('house.dealerNote', { trait: d ? dealerTrait(d.trait, d.species, lang) : tr('house.randomDealer') })}
         </div>
       </div>
       <div className="field">
-        <label>同桌动物</label>
-        <Seg options={[0, 1, 2, 3].map((n) => ({ value: n, label: n === 0 ? '只有我' : `${n} 位` }))} value={mates} onChange={setMates} />
+        <label>{tr('house.mates')}</label>
+        <Seg options={[0, 1, 2, 3].map((n) => ({ value: n, label: n === 0 ? tr('house.onlyMe') : tr('house.mateCount', { n }) }))} value={mates} onChange={setMates} />
         {mates > 0 && (
           <div className="small muted" style={{ marginTop: 6 }}>
             {COMPANIONS.slice(0, mates)
-              .map((p) => PERSONALITIES[p].name)
-              .join('、')}
-            ：各自和庄家对局，不影响你的结果。
+              .map((p) => personalityName(p, lang))
+              .join(lang === 'zh-CN' ? '、' : ', ')}
+            {tr('bj.matesNote')}
           </div>
         )}
       </div>
@@ -131,18 +133,18 @@ export function BlackjackSetup() {
           {starting ? tr('hub.seating') : <CtaLabel icon="♠" id="blackjack" />}
         </Btn>
       </HubCta>
-      <div className="bj-mini-stats" aria-label="21 点战绩">
+      <div className="bj-mini-stats" aria-label={tr('bj.statsLabel')}>
         <span>
-          <b>{stats.rounds}</b>局
+          <b>{stats.rounds}</b>{tr('house.stat.rounds')}
         </span>
         <span>
-          <b>{stats.wins}</b>胜
+          <b>{stats.wins}</b>{tr('house.stat.wins')}
         </span>
         <span>
-          <b>{stats.blackjacks}</b>黑杰克
+          <b>{stats.blackjacks}</b>{tr('bj.blackjacks')}
         </span>
         <span>
-          <b>{blackjackWinRate(stats)}</b>胜率
+          <b>{blackjackWinRate(stats)}</b>{tr('house.stat.winRate')}
         </span>
       </div>
       <button
@@ -153,7 +155,7 @@ export function BlackjackSetup() {
           setScreen('online');
         }}
       >
-        和朋友开一桌在线 21 点 →
+        {tr('bj.online')}
       </button>
       {rules && <BlackjackRulesModal rules={undefined} onClose={() => setRules(false)} />}
     </div>

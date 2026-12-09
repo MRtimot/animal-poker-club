@@ -2,12 +2,13 @@
 // 登录玩家的奖励由服务器结算并推送，这里什么都不做。
 import { useEffect, useRef } from 'react';
 import type { BjEconomy, BjRoundFacts, BlackjackView } from '../core/blackjack/types';
-import { SPECIES, SPECIES_MAP } from '../core/player/profile';
+import { SPECIES } from '../core/player/profile';
 import { sound } from '../audio/sound';
 import { useGame } from '../store/gameStore';
 import { isAccountMode, useProfile } from '../store/profileStore';
-import { ACHIEVEMENTS, isSpeciesUnlocked, levelFromXp } from './progression';
+import { isSpeciesUnlocked, levelFromXp } from './progression';
 import { applyBlackjackRound } from './rewards';
+import { achievementToast, levelUpToast, animalToast } from '../ui/common/gameText';
 
 /** 成就 / 升级提示等结果演出之后再出现，不提前剧透 */
 const TOAST_DELAY = 2600;
@@ -22,14 +23,14 @@ export function settleGuestRound(f: BjRoundFacts, economy: BjEconomy) {
   setTimeout(() => {
     const toast = useGame.getState().toast;
     for (const id of res.newAchievements) {
-      const a = ACHIEVEMENTS.find((x) => x.id === id);
-      if (a) toast(`${a.icon} 达成成就：${a.name}`, 'unlock');
+      const text = achievementToast(id);
+      if (text) toast(text, 'unlock');
     }
-    if (res.levelUp) toast(`🎉 升级！你现在是 ${res.levelUp} 级`, 'unlock');
+    if (res.levelUp) toast(levelUpToast(res.levelUp), 'unlock');
     sound.play('unlock', 0.4);
     const now = useProfile.getState();
     const lvl = res.levelUp ?? before.level;
-    for (const s of SPECIES) if (!isSpeciesUnlocked(s.id, before.level, before.ach) && isSpeciesUnlocked(s.id, lvl, now.achievements)) toast(`${s.emoji} 解锁新动物：${SPECIES_MAP[s.id].name}！`, 'unlock');
+    for (const s of SPECIES) if (!isSpeciesUnlocked(s.id, before.level, before.ach) && isSpeciesUnlocked(s.id, lvl, now.achievements)) toast(animalToast(s.id), 'unlock');
   }, TOAST_DELAY);
 }
 

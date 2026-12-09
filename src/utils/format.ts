@@ -8,13 +8,7 @@ export function shortChips(n: number): string {
   return formatChips(n);
 }
 
-export function timeAgo(ts: number): string {
-  const s = Math.floor((Date.now() - ts) / 1000);
-  if (s < 60) return '刚刚';
-  if (s < 3600) return `${Math.floor(s / 60)} 分钟前`;
-  if (s < 86400) return `${Math.floor(s / 3600)} 小时前`;
-  return `${Math.floor(s / 86400)} 天前`;
-}
+// 相对时间（“3 分钟前”）已移到 src/i18n（timeAgo），按当前语言显示。
 
 /**
  * 可用的 localStorage（隐私模式 / 禁用存储时返回 undefined）。

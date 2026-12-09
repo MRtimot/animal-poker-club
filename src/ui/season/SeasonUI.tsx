@@ -7,23 +7,28 @@ import { useSettings } from '../../store/settingsStore';
 import { useGame } from '../../store/gameStore';
 import { useGameNotice } from '../../privacy/gameNotice';
 import { sound } from '../../audio/sound';
+import { t, useLanguage, useT } from '../../i18n';
 
 export function SeasonBadge({ compact = false, className = '' }: { compact?: boolean; className?: string }) {
   const config = useSeason((s) => s.config);
+  const en = useLanguage() === 'en';
   if (!config) return null;
+  // 目前只有圣诞季；英文界面用字典里的名字
+  const name = en ? t('home.season.name') : config.name;
   return (
-    <span className={`season-badge${compact ? ' compact' : ''}${className ? ` ${className}` : ''}`} role="note" aria-label={config.name}>
+    <span className={`season-badge${compact ? ' compact' : ''}${className ? ` ${className}` : ''}`} role="note" aria-label={name}>
       <span aria-hidden>🎄</span>
-      <span className="sb-en">{compact ? config.name : config.en}</span>
+      <span className="sb-en">{compact ? name : config.en}</span>
     </span>
   );
 }
 
-/** 节日季中文副标题（不是节日季时返回 null，调用处保持原文） */
+/** 节日季副标题（当前语言；不是节日季时返回 null，调用处保持原文） */
 export function useSeasonCopy(): { hero: string; room: string } | null {
   const active = useSeason((s) => s.active);
+  const tr = useT();
   if (active !== 'christmas') return null;
-  return { hero: '圣诞夜，俱乐部为你留了一个位子。', room: '🎄 圣诞牌桌' };
+  return { hero: tr('home.season.hero'), room: tr('home.season.room') };
 }
 
 const INTRO_SCREENS = new Set(['home', 'quick']);
@@ -40,6 +45,9 @@ export function SeasonIntroLayer() {
 
 function SeasonIntroDialog({ seasonKey }: { seasonKey: string }) {
   const btn = useRef<HTMLButtonElement>(null);
+  const tr = useT();
+  // 英文界面：正文已经是英文，不再重复下面的英文小字（D4）
+  const en = useLanguage() === 'en';
   const openedAt = useRef(performance.now());
   const close = () => {
     if (performance.now() - openedAt.current < ARM_MS) return;
@@ -63,24 +71,30 @@ function SeasonIntroDialog({ seasonKey }: { seasonKey: string }) {
             <i />🎄 CHRISTMAS SEASON<i />
           </div>
           <h2 id="xmas-intro-title" className="gnx-title">
-            <span className="gnx-title-en">CHRISTMAS AT THE CLUB</span>
-            <span className="gnx-title-zh">俱乐部的圣诞夜</span>
+            {!en && <span className="gnx-title-en">CHRISTMAS AT THE CLUB</span>}
+            <span className="gnx-title-zh">{tr('home.season.introTitle')}</span>
           </h2>
           <div id="xmas-intro-desc">
             <p className="gnx-lead">
-              俱乐部换上了节日的样子：窗外下着雪，圣诞树亮着，动物们穿上了圣诞装，牌桌、老虎机和音乐都进入了冬夜。
-              <span className="gnx-en">The Club has been transformed for the holiday season.</span>
+              {tr('home.season.introLead')}
+              {!en && <span className="gnx-en">The Club has been transformed for the holiday season.</span>}
             </p>
-            <p className="gnx-body">节日主题只改变画面、声音、台词与装扮，牌局规则、随机数、派彩与胜率完全不变。可以在“设置 → 节日主题”里随时关闭。</p>
+            <p className="gnx-body">{tr('home.season.introBody')}</p>
           </div>
           <div className="xmas-intro-notice" role="note">
             VIRTUAL GAME • FOR ENTERTAINMENT ONLY • NO REAL-MONEY GAMBLING
-            <small>虚拟游戏 · 仅供娱乐 · 不涉及真钱赌博</small>
+            {!en && <small>{tr('home.season.introNotice')}</small>}
           </div>
         </div>
         <div className="gnx-actions">
           <button ref={btn} type="button" className="gnx-btn" onClick={close}>
-            进入圣诞俱乐部 <span aria-hidden>·</span> <span className="gnx-btn-en">ENTER THE CHRISTMAS CLUB</span>
+            {tr('home.season.enter')}
+            {!en && (
+              <>
+                {' '}
+                <span aria-hidden>·</span> <span className="gnx-btn-en">ENTER THE CHRISTMAS CLUB</span>
+              </>
+            )}
           </button>
         </div>
       </div>

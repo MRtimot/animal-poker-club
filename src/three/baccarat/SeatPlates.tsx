@@ -1,19 +1,22 @@
 // 百家乐：跟随 3D 座位的名牌（其他玩家）：名字、筹码、押在哪里、结果
 import { memo } from 'react';
 import { Html } from '@react-three/drei';
-import { SPOT_NAME, betTotal } from '../../core/baccarat/rules';
+import { betTotal } from '../../core/baccarat/rules';
 import type { BacSeatView, BaccaratView } from '../../core/baccarat/types';
 import { useGame } from '../../store/gameStore';
 import { AnimatedChips } from '../../ui/common/AnimatedNumber';
 import { SeatAvatar } from '../../ui/game/hud/bits';
 import { formatChips } from '../../utils/format';
+import { t, useLanguage } from '../../i18n';
+import { bacSpotName } from '../../ui/common/gameText';
+import { seatName } from '../../i18n/names';
 import type { SeatLayout } from '../layout';
 import { Bubble, MoodBadge, clampedPositionBaccarat } from '../scenes/SeatHud';
 
 export function betSummary(p: Pick<BacSeatView, 'bets'>): string {
   return (['player', 'banker', 'tie'] as const)
     .filter((s) => p.bets[s] > 0)
-    .map((s) => `${SPOT_NAME[s]} ${formatChips(p.bets[s])}`)
+    .map((s) => `${bacSpotName(s)} ${formatChips(p.bets[s])}`)
     .join(' · ');
 }
 
@@ -21,17 +24,19 @@ export const BacSeatPlate = memo(function BacSeatPlate({ p, view, layout, paid }
   const left = useGame((s) => p.left || (!!s.room && !s.room.solo && !s.room.members.some((m) => m.id === p.id)));
   const offline = !p.connected && !p.isAI && !left;
   const profit = p.returns ? betTotal(p.returns) - betTotal(p.bets) : 0;
+  // 语言改变时名牌立即重新显示（文字按当前语言取）
+  const lang = useLanguage();
   const status = left
-    ? { text: '已离开', cls: 'out' }
+    ? { text: t('house.seat.left'), cls: 'out' }
     : offline
-      ? { text: '重新连接中…', cls: 'offline' }
+      ? { text: t('house.seat.reconnecting'), cls: 'offline' }
       : p.placed
         ? { text: betSummary(p), cls: 'call' }
         : p.skipped
-          ? { text: '这局不下注', cls: 'fold' }
+          ? { text: t('house.seat.skipped'), cls: 'fold' }
           : view.phase === 'betting'
-            ? { text: '选择下注…', cls: 'thinking' }
-            : { text: '旁观这一局', cls: 'fold' };
+            ? { text: t('house.seat.choosing'), cls: 'thinking' }
+            : { text: t('house.seat.watching'), cls: 'fold' };
   const balance = view.phase === 'round-end' && !paid && p.returns ? p.balance - betTotal(p.returns) : p.balance;
   const cls = [offline && 'offline', left && 'out', paid && profit > 0 && 'winner'].filter(Boolean).join(' ');
   return (
@@ -43,7 +48,7 @@ export const BacSeatPlate = memo(function BacSeatPlate({ p, view, layout, paid }
           <SeatAvatar p={p} size="sm" />
           <div className="sp-body">
             <div className="sp-name">
-              <span className="sp-name-text">{p.name}</span>
+              <span className="sp-name-text">{seatName(p, lang)}</span>
               {p.isAI && <i className="sp-tag">AI</i>}
               {!p.isAI && p.profile.level ? <i className="sp-lv">Lv.{p.profile.level}</i> : null}
             </div>

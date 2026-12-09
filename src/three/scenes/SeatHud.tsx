@@ -14,6 +14,9 @@ import { PosBadges, SeatAvatar, TimerBar } from '../../ui/game/hud/bits';
 import { turnClock, useServerNow } from '../../ui/game/hud/clock';
 import { presentedPot, seatStatus } from '../../ui/game/hud/model';
 import { useIsPC } from '../../utils/pc';
+import { useLanguage, useT } from '../../i18n';
+import { handNameFromText } from '../../ui/common/gameText';
+import { seatName } from '../../i18n/names';
 
 const tmpP = new THREE.Vector3();
 /**
@@ -49,6 +52,7 @@ export function Bubble({ playerId }: { playerId: string }) {
   const b = useFx((s) => s.bubbles.find((x) => x.playerId === playerId));
   // 正在播放真实语音时显示 🔊
   const voiced = useFx((s) => !!s.speech[playerId]?.voiced && s.speech[playerId]?.phase === 'speaking');
+  const t = useT();
   if (!b) return null;
   if (b.kind === 'dialogue') {
     return (
@@ -56,7 +60,7 @@ export function Bubble({ playerId }: { playerId: string }) {
         <div className="bd-head">
           <span>{b.speaker}</span>
           {voiced && (
-            <span className="bd-voice" aria-label="正在说话">
+            <span className="bd-voice" aria-label={t('table.seat.speaking')}>
               🔊
             </span>
           )}
@@ -95,6 +99,8 @@ export const SeatPlate = memo(function SeatPlate({ p, view, layout, winAmount, r
 }) {
   // 在线房间里已经不在成员列表中：玩家离开了（而不是暂时断线）
   const left = useGame((s) => !!s.room && !s.room.solo && !s.room.members.some((m) => m.id === p.id));
+  // 语言改变时名牌（状态、名字、牌型）立即重新显示
+  const lang = useLanguage();
   if (layout.isViewer) {
     return (
       <Html position={[layout.head[0], layout.head[1] + 0.2, layout.head[2]]} center zIndexRange={[18, 0]} style={{ pointerEvents: 'none' }}>
@@ -121,7 +127,7 @@ export const SeatPlate = memo(function SeatPlate({ p, view, layout, winAmount, r
           <SeatAvatar p={p} size="sm" />
           <div className="sp-body">
             <div className="sp-name">
-              <span className="sp-name-text">{p.name}</span>
+              <span className="sp-name-text">{seatName(p, lang)}</span>
               {p.isAI && <i className="sp-tag">AI</i>}
               {!p.isAI && p.profile.level ? <i className="sp-lv">Lv.{p.profile.level}</i> : null}
             </div>
@@ -134,7 +140,7 @@ export const SeatPlate = memo(function SeatPlate({ p, view, layout, winAmount, r
         </div>
         {revealHand && p.shown && !p.folded ? (
           <div className="sp-hand" style={{ animationDelay: `${revealDelay}ms` }}>
-            {p.shown.handName}
+            {handNameFromText(p.shown.handName, lang)}
           </div>
         ) : (
           st.text && <div className={`sp-status ${st.cls}`}>{st.text}</div>
@@ -170,12 +176,13 @@ export function PotPlaque({ view }: { view: TableView }) {
   const shown = useFx((s) => s.shown);
   const pc = useIsPC();
   const pot = presentedPot(view, shown);
+  const t = useT();
   if (pot <= 0) return null;
   const side = view.pots.length > 1 && pot === view.potTotal;
   return (
     <Html position={pc ? [POT_POS[0], POT_POS[1] + 0.06, POT_POS[2] + 0.42] : [POT_POS[0], POT_POS[1] + 0.06, POT_MOBILE_Z]} center zIndexRange={[10, 0]} style={{ pointerEvents: 'none' }}>
-      <div className={`pot-plaque${pc ? '' : ' above-board'}`} role="status" aria-label={`底池 ${formatChips(pot)}`}>
-        <span className="pot-cap">底池</span>
+      <div className={`pot-plaque${pc ? '' : ' above-board'}`} role="status" aria-label={t('table.pot.label', { n: formatChips(pot) })}>
+        <span className="pot-cap">{t('table.pot.cap')}</span>
         <span className="pot-num">
           <span className="chip-ico" aria-hidden />
           <AnimatedChips value={pot} />
@@ -184,7 +191,7 @@ export function PotPlaque({ view }: { view: TableView }) {
           <span className="pot-side">
             {view.pots.map((amt, i) => (
               <span key={i}>
-                {i === 0 ? '主池' : `边池 ${i}`} {formatChips(amt)}
+                {i === 0 ? t('table.pot.main') : t('table.pot.side', { i })} {formatChips(amt)}
               </span>
             ))}
           </span>
@@ -200,15 +207,14 @@ export function PotPlaque({ view }: { view: TableView }) {
  */
 export function TableStatus({ view }: { view: TableView }) {
   const pc = useIsPC();
+  const t = useT();
   if (!pc || view.gameOver || view.handNumber > 0) return null;
   const seated = view.players.filter((p) => !p.busted && !p.sittingOut).length;
   return (
     <Html position={[POT_POS[0], POT_POS[1] + 0.06, POT_POS[2] + 1.05]} center zIndexRange={[10, 0]} style={{ pointerEvents: 'none' }}>
       <div className="table-status" role="status">
-        <span className="ts-title">牌局即将开始</span>
-        <span className="ts-sub">
-          {seated} 位玩家已入座 · 盲注 {view.smallBlind}/{view.bigBlind} · 正在洗牌
-        </span>
+        <span className="ts-title">{t('table.starting.title')}</span>
+        <span className="ts-sub">{t('table.starting.line', { n: seated, sb: view.smallBlind, bb: view.bigBlind })}</span>
       </div>
     </Html>
   );

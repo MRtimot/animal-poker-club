@@ -1,5 +1,6 @@
 // 筹码用完时补给面板的文字（21 点、百家乐、老虎机共用）。次数由服务器 / 本地主机在视图里给出，这里只负责显示。
 import { REFILLS_PER_DAY, ROOM_REBUYS } from '../../core/refill';
+import { getLanguage, translate, type Language } from '../../i18n';
 
 export interface RefillCopy {
   /** 还能不能补充 */
@@ -9,14 +10,16 @@ export interface RefillCopy {
   note: string;
 }
 
-export function refillCopy(v: { economy: 'profile' | 'table'; refillsLeft: number | null }): RefillCopy {
+/** 文字按语言取（简体中文与原来逐字相同，tests 核对）；能不能补充只看服务器给的次数 */
+export function refillCopy(v: { economy: 'profile' | 'table'; refillsLeft: number | null }, lang: Language = getLanguage()): RefillCopy {
   const left = v.refillsLeft;
+  const tr = (key: Parameters<typeof translate>[1], params?: Record<string, number>) => translate(lang, key, params);
   if (v.economy === 'profile') {
-    if (left === null) return { canRefill: true, button: '领取俱乐部补给', note: '' };
-    if (left <= 0) return { canRefill: false, button: '今天的补给已经用完', note: `今天的 ${REFILLS_PER_DAY} 次俱乐部补给已经用完，明天 0 点（马来西亚时间）恢复。` };
-    return { canRefill: true, button: `领取俱乐部补给（今天还剩 ${left} 次）`, note: `每天 ${REFILLS_PER_DAY} 次，21 点、百家乐和老虎机共用。` };
+    if (left === null) return { canRefill: true, button: tr('house.refill.claim'), note: '' };
+    if (left <= 0) return { canRefill: false, button: tr('house.refill.usedUp'), note: tr('house.refill.usedUpNote', { n: REFILLS_PER_DAY }) };
+    return { canRefill: true, button: tr('house.refill.claimLeft', { left }), note: tr('house.refill.dailyNote', { n: REFILLS_PER_DAY }) };
   }
-  if (left === null) return { canRefill: true, button: '补充筹码', note: '' };
-  if (left <= 0) return { canRefill: false, button: '补充次数已经用完', note: `这个房间里的 ${ROOM_REBUYS} 次补充筹码已经用完，接下来只能旁观。` };
-  return { canRefill: true, button: `补充筹码（还剩 ${left} 次）`, note: `每个房间每人最多补充 ${ROOM_REBUYS} 次。` };
+  if (left === null) return { canRefill: true, button: tr('house.refill.rebuy'), note: '' };
+  if (left <= 0) return { canRefill: false, button: tr('house.refill.rebuyUsedUp'), note: tr('house.refill.rebuyUsedUpNote', { n: ROOM_REBUYS }) };
+  return { canRefill: true, button: tr('house.refill.rebuyLeft', { left }), note: tr('house.refill.rebuyNote', { n: ROOM_REBUYS }) };
 }

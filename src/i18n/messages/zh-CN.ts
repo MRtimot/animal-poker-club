@@ -2,6 +2,13 @@
 // 这里的每一句都是从原来的界面里逐字搬过来的（中文界面不变）；所有翻译键的类型都由这个对象推导。
 // 规则：只放玩家看得到的文字；不能拿这里的文字做逻辑判断（逻辑一律用 ID / 枚举）。
 import type { Messages } from '../types';
+import { zhOf } from '../pairs';
+import { homePairs } from './home';
+import { gamePairs } from './game';
+import { tablePairs } from './table';
+import { bacPairs, bjPairs, housePairs } from './house';
+import { slotPairs } from './slot';
+import { statusPairs } from './status';
 
 export const zhCN = {
   meta: {
@@ -28,6 +35,7 @@ export const zhCN = {
     enteringTable: '正在进入牌桌…',
     errorDetail: '错误信息：{message}',
     version: '版本 {version}',
+    back: '返回',
   },
   nav: {
     label: '首页导航',
@@ -124,6 +132,22 @@ export const zhCN = {
     chips: '筹码',
     virtualChips: '虚拟筹码',
   },
+  // Phase 7.2.3.3 起用成对写法（中英文写在一起），见 ../pairs.ts
+  /** 相对时间（“3 分钟前”） */
+  time: {
+    justNow: '刚刚',
+    minutes: '{n} 分钟前',
+    hours: '{n} 小时前',
+    days: '{n} 天前',
+  },
+  home: zhOf(homePairs),
+  game: zhOf(gamePairs),
+  table: zhOf(tablePairs),
+  house: zhOf(housePairs),
+  bj: zhOf(bjPairs),
+  bac: zhOf(bacPairs),
+  slot: zhOf(slotPairs),
+  status: zhOf(statusPairs),
 } satisfies Messages;
 
 export type ZhMessages = typeof zhCN;

@@ -769,6 +769,39 @@
     transform-origin: right bottom;
   }
 }
+/*
+ * 英文界面的手机牌条：“Player / Banker”比“闲 / 庄”宽得多，和三张牌排成一行会把另一边挤出屏幕。
+ * 改成小号大写字叠在点数上方（与牌并排），牌条高度不变。中文的排法不变。
+ */
+@media (max-width: 760px) {
+  html[lang='en'] .bac-hand {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'cards label' 'cards score';
+    align-content: center;
+    column-gap: 4px;
+    row-gap: 0;
+  }
+  html[lang='en'] .bac-hand.banker {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: 'label cards' 'score cards';
+  }
+  html[lang='en'] .bac-hand-label {
+    grid-area: label;
+    min-width: 0;
+  }
+  html[lang='en'] .bac-hand-label b {
+    font-size: 11px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+  html[lang='en'] .bac-hand-cards {
+    grid-area: cards;
+  }
+  html[lang='en'] .bac-hand-score {
+    grid-area: score;
+  }
+}
 @media (max-width: 760px) and (max-height: 700px) {
   .bac-hand-cards .hcard {
     --w: 26px;

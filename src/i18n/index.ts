@@ -121,6 +121,15 @@ export function formatDateTime(ts: number | Date, opts: Intl.DateTimeFormatOptio
   return new Intl.DateTimeFormat(INTL_LOCALE[lang], opts).format(ts);
 }
 
+/** 相对时间：“刚刚 / 3 分钟前”，英文 “just now / 3 minutes ago”（简体中文与原来的 utils/format.timeAgo 逐字相同） */
+export function timeAgo(ts: number, lang: Language = getLanguage(), now = Date.now()): string {
+  const s = Math.floor((now - ts) / 1000);
+  if (s < 60) return translate(lang, 'time.justNow');
+  if (s < 3600) return translate(lang, 'time.minutes', { n: Math.floor(s / 60) });
+  if (s < 86400) return translate(lang, 'time.hours', { n: Math.floor(s / 3600) });
+  return translate(lang, 'time.days', { n: Math.floor(s / 86400) });
+}
+
 /** 列表：中文“甲、乙和丙”，英文“A, B, and C” */
 export function formatList(items: string[], lang: Language = getLanguage()): string {
   return new Intl.ListFormat(INTL_LOCALE[lang], { style: 'long', type: 'conjunction' }).format(items);

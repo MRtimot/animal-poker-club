@@ -692,7 +692,8 @@
 /* ───────── 手机竖屏 ───────── */
 @media (max-width: 760px) {
   .slot-hub {
-    grid-template-columns: 1fr;
+    /* minmax(0, 1fr)：顶栏的文字（例如英文的副标题）再长也不会把整页撑得比屏幕宽，标题用省略号缩短 */
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr auto auto;
     gap: var(--sp-2);
     padding: calc(var(--sp-2) + var(--safe-top)) calc(var(--sp-3) + var(--safe-right)) calc(var(--sp-3) + var(--safe-b)) calc(var(--sp-3) + var(--safe-left));

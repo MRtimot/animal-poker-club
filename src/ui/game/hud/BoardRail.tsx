@@ -10,6 +10,7 @@ import type { Card } from '../../../core/cards/card';
 import { evaluateHand } from '../../../core/poker/handEvaluator';
 import { boardRevealMs } from '../../../animation/motion';
 import { HudCard } from './bits';
+import { useT } from '../../../i18n';
 
 const SLOTS = [0, 1, 2, 3, 4];
 
@@ -20,9 +21,10 @@ export function BoardRail({ view }: { view: TableView }) {
     if (!me || me.folded || hole.length < 2 || view.board.length < 3) return new Set<string>();
     return new Set(evaluateHand([...hole, ...view.board]).cards.map((c) => c.id));
   }, [me, view.board]);
+  const t = useT();
   if (view.gameOver || view.handNumber < 1 || view.phase === 'idle') return null;
   return (
-    <div className="board-rail" role="group" aria-label={view.board.length ? `公共牌 ${view.board.length} 张` : '公共牌（还没有发出）'}>
+    <div className="board-rail" role="group" aria-label={view.board.length ? t('table.board.count', { n: view.board.length }) : t('table.board.none')}>
       {SLOTS.map((i) => {
         const c = view.board[i];
         return (

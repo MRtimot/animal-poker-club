@@ -7,12 +7,16 @@ import { AnimatedChips } from '../../common/AnimatedNumber';
 import { formatChips } from '../../../utils/format';
 import { HudCard, PosBadges, SeatAvatar, TimerBar } from './bits';
 import { turnClock, useServerNow } from './clock';
+import { useLanguage, useT } from '../../../i18n';
+import { handNameFromText } from '../../common/gameText';
 
 export function PlayerDock({ view }: { view: TableView }) {
   const me = view.players.find((p) => p.id === view.viewerId);
   const myTurn = !!me && view.currentPlayerId === me.id && !!view.legal;
   const now = useServerNow(myTurn);
   const clock = myTurn ? turnClock(view, now) : null;
+  const t = useT();
+  const lang = useLanguage();
   const info = useMemo(() => {
     if (!me) return null;
     const hole = me.hole.filter((c): c is Card => !!c);
@@ -23,19 +27,19 @@ export function PlayerDock({ view }: { view: TableView }) {
   if (!me) return null;
 
   const spectating = me.busted || (!me.inHand && view.phase !== 'idle' && view.phase !== 'complete');
-  const state = me.folded ? '已弃牌' : me.allIn ? '已全押' : spectating ? (me.busted ? '筹码用完，正在观战' : '等待下一局') : '';
+  const state = me.folded ? t('table.me.folded') : me.allIn ? t('table.me.allIn') : spectating ? t(me.busted ? 'table.me.bustedWatching' : 'table.me.waitNext') : '';
   return (
-    <section className={`gdock-me ${myTurn ? 'myturn' : ''} ${me.folded ? 'folded' : ''}`} aria-label="我的座位">
+    <section className={`gdock-me ${myTurn ? 'myturn' : ''} ${me.folded ? 'folded' : ''}`} aria-label={t('table.me.section')}>
       <div className="me-id">
         <SeatAvatar p={me} size="lg" />
         <div className="me-who">
           <div className="me-name">
             <span className="me-name-text">{me.name}</span>
-            <span className="me-you">你</span>
+            <span className="me-you">{t('table.me.you')}</span>
             {me.profile.level ? <span className="me-lv">Lv.{me.profile.level}</span> : null}
             <PosBadges view={view} id={me.id} />
           </div>
-          <div className="me-chips" aria-label={`我的筹码 ${formatChips(me.chips)}`}>
+          <div className="me-chips" aria-label={t('table.me.chips', { n: formatChips(me.chips) })}>
             <span className="chip-ico" aria-hidden />
             <AnimatedChips value={me.chips} />
           </div>
@@ -53,14 +57,14 @@ export function PlayerDock({ view }: { view: TableView }) {
           )}
         </div>
         <div className="me-strength">
-          <small>{state || '当前牌型'}</small>
-          <b>{info && !me.folded ? info.name : '—'}</b>
-          {me.bet > 0 && <span className="me-bet">本轮已下注 {formatChips(me.bet)}</span>}
+          <small>{state || t('table.me.currentHand')}</small>
+          <b>{info && !me.folded ? handNameFromText(info.name, lang) : '—'}</b>
+          {me.bet > 0 && <span className="me-bet">{t('table.me.betThisRound', { n: formatChips(me.bet) })}</span>}
         </div>
       </div>
       {myTurn && clock && view.turnDeadline && (
         <div className="me-turn" role="status">
-          <span className="me-turn-label">轮到你了</span>
+          <span className="me-turn-label">{t('table.me.yourTurn')}</span>
           <TimerBar clock={clock} deadline={view.turnDeadline} />
         </div>
       )}

@@ -3,13 +3,13 @@ import { useGame } from '../../store/gameStore';
 import { useMyFlair } from '../season/collectionFlair';
 import { SeasonBadge } from '../season/SeasonUI';
 import { useProfile } from '../../store/profileStore';
-import { AIDifficulty, AIPersonality, DIFFICULTY_NAME, PERSONALITIES } from '../../core/ai/ai';
+import { AIDifficulty, AIPersonality, PERSONALITIES } from '../../core/ai/ai';
 import { BLIND_OPTIONS, CHIP_OPTIONS } from '../../core/protocol';
 import { startLocalGame } from '../../net/localHost';
 import { net } from '../../net/netClient';
 import { useAccount } from '../../store/accountStore';
 import { Avatar, BackButton, Btn, LevelBar, Seg } from '../common/ui';
-import { formatChips, timeAgo } from '../../utils/format';
+import { formatChips } from '../../utils/format';
 import { SPECIES_MAP } from '../../core/player/profile';
 import { GAME_MODES, type GameMode } from '../../core/gameMode';
 import { BlackjackSetup } from '../blackjack/BlackjackSetup';
@@ -19,15 +19,18 @@ import { enterOnEntryGesture } from '../../display/fullscreen';
 import { VirtualTag } from '../notice/GameNotice';
 import { modeTiles } from './hubStats';
 import { CtaLabel, HubCta, HubCtaContext } from './hubCta';
-import { useLanguage, useT } from '../../i18n';
+import { timeAgo, useLanguage, useT, type MessageKey } from '../../i18n';
+import { difficultyName, modeName, personalityDesc, personalityName } from '../common/gameText';
 import { animalName } from '../../i18n/names';
 import { LanguageSwitch } from '../common/LanguageSwitch';
 
 const P_KEYS = Object.keys(PERSONALITIES) as AIPersonality[];
 const DIFFS: AIDifficulty[] = ['easy', 'normal', 'hard', 'expert'];
 
-const MODE_CARDS: { id: GameMode; suit: string; lines: string[] }[] = [
-  { id: 'texas-holdem', suit: '♥', lines: ['读懂对手。', '赢下底池。'] },
+/** 卡片上的短句：英文大写短句两种语言都直接显示；德州的中文短句按语言取（翻译键） */
+type ModeLine = string | { key: MessageKey };
+const MODE_CARDS: { id: GameMode; suit: string; lines: ModeLine[] }[] = [
+  { id: 'texas-holdem', suit: '♥', lines: [{ key: 'home.hub.texasLine1' }, { key: 'home.hub.texasLine2' }] },
   { id: 'blackjack-21', suit: '♠', lines: ['READ THE DEALER.', 'PLAY YOUR HAND.', 'BEAT 21.'] },
   { id: 'baccarat', suit: '♦', lines: ['CLASSIC PUNTO BANCO.', 'PLAYER OR BANKER.', 'CLOSEST TO 9.'] },
   { id: 'slot-machine', suit: '♣', lines: ['FIVE UNIQUE MACHINES.', 'ONE FAIR ENGINE.', 'VIRTUAL COINS ONLY.'] },
@@ -37,21 +40,25 @@ const MODE_CARDS: { id: GameMode; suit: string; lines: string[] }[] = [
 function ModeSelect() {
   const mode = useGame((s) => s.hubMode);
   const set = useGame((s) => s.set);
+  const t = useT();
+  const en = useLanguage() === 'en';
   return (
     // 外层只是“尺寸容器”：卡片按面板宽度排列（手机横屏的窄面板里也是 2 × 2）
     <div className="mode-select-wrap">
-      <div className="mode-select" role="radiogroup" aria-label="游戏模式">
+      <div className="mode-select" role="radiogroup" aria-label={t('home.hub.modeLabel')}>
         {MODE_CARDS.map((m) => (
           <button key={m.id} type="button" role="radio" aria-checked={mode === m.id} className={`mode-pick ${m.id}${mode === m.id ? ' on' : ''}`} onClick={() => set({ hubMode: m.id })}>
             <span className="mp-suit" aria-hidden>
               {m.suit}
             </span>
             <span className="mp-en">{GAME_MODES[m.id].en}</span>
-            <span className="mp-zh">{GAME_MODES[m.id].name}</span>
+            {/* 英文界面：上面已经是英文名，不重复（D4） */}
+            {!en && <span className="mp-zh">{GAME_MODES[m.id].name}</span>}
             <span className="mp-lines">
-              {m.lines.map((l) => (
-                <i key={l}>{l}</i>
-              ))}
+              {m.lines.map((l) => {
+                const text = typeof l === 'string' ? l : t(l.key);
+                return <i key={text}>{text}</i>;
+              })}
             </span>
           </button>
         ))}
@@ -121,7 +128,7 @@ export function HubScreen() {
       if (ok) return;
       // 等待期间玩家已经离开了大厅：不要再把玩家拉进离线对局
       if (useGame.getState().screen !== 'quick') return;
-      toast('服务器暂时无法同步你的资料。本局为离线对局，不计入云端存档。', 'error');
+      toast(t('home.hub.syncFailed'), 'error');
     }
     startLocalGame(settings);
     setScreen('game');
@@ -160,21 +167,21 @@ export function HubScreen() {
             <SlotSetup />
           ) : (
           <div className="mode-card">
-            <h3>🤖 与 AI 对战</h3>
-            <div className="mode-virtual"><span>TEXAS HOLD&rsquo;EM · VIRTUAL GAME</span> · <span>仅限虚拟金币 · 不涉及真钱赌博</span></div>
+            <h3>{t('home.hub.aiTitle')}</h3>
+            <div className="mode-virtual"><span>TEXAS HOLD&rsquo;EM · VIRTUAL GAME</span> · <span>{t('home.hub.virtualNote')}</span></div>
             <div className="small muted" style={{ marginBottom: 12 }}>
-              {signedIn ? '对局结果由服务器结算，经验、筹码和成就自动保存到云端。' : '游客模式：AI 在你的电脑上运行，进度只保存在本机。'}
+              {t(signedIn ? 'home.hub.signedInNote' : 'home.hub.guestNote')}
             </div>
             <div className="field">
-              <label>对手数量</label>
+              <label>{t('home.hub.opponents')}</label>
               <Seg options={[1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: n, label: n }))} value={count} onChange={setCount} />
             </div>
             <div className="field">
-              <label>AI 难度</label>
-              <Seg options={DIFFS.map((d) => ({ value: d, label: DIFFICULTY_NAME[d] }))} value={difficulty} onChange={setDifficulty} />
+              <label>{t('home.hub.difficulty')}</label>
+              <Seg options={DIFFS.map((d) => ({ value: d, label: difficultyName(d, lang) }))} value={difficulty} onChange={setDifficulty} />
             </div>
             <div className="field">
-              <label>对手性格</label>
+              <label>{t('home.hub.personality')}</label>
               {mix.slice(0, count).map((p, i) => (
                 <div className="ai-row" key={i}>
                   <span style={{ fontSize: 22 }}>{SPECIES_MAP[PERSONALITIES[p].species].emoji}</span>
@@ -189,7 +196,7 @@ export function HubScreen() {
                   >
                     {P_KEYS.map((k) => (
                       <option key={k} value={k}>
-                        {PERSONALITIES[k].name} — {PERSONALITIES[k].desc}
+                        {personalityName(k, lang)} — {personalityDesc(k, lang)}
                       </option>
                     ))}
                   </select>
@@ -197,14 +204,14 @@ export function HubScreen() {
                     <select
                       className="select"
                       value={picked[i] ?? ''}
-                      title="使用你在动物创建器中保存的角色（外观、声音、口头禅）"
+                      title={t('home.hub.useCharacter')}
                       onChange={(e) => {
                         const next = [...picked];
                         next[i] = e.target.value || undefined;
                         setPicked(next);
                       }}
                     >
-                      <option value="">随机动物</option>
+                      <option value="">{t('home.hub.randomAnimal')}</option>
                       {characters.map((c) => (
                         <option key={c.id} value={c.id}>
                           {SPECIES_MAP[c.animal.species].emoji} {c.name}
@@ -214,14 +221,14 @@ export function HubScreen() {
                   )}
                 </div>
               ))}
-              {characters.length > 0 && <div className="small muted">可以让你保存的角色作为 AI 对手出场，它们会用自己的声音和口头禅说话。</div>}
+              {characters.length > 0 && <div className="small muted">{t('home.hub.characterNote')}</div>}
             </div>
             <div className="field">
-              <label>初始筹码</label>
+              <label>{t('home.hub.startingChips')}</label>
               <Seg options={CHIP_OPTIONS.map((c) => ({ value: c, label: formatChips(c) }))} value={chips} onChange={setChips} />
             </div>
             <div className="field">
-              <label>盲注</label>
+              <label>{t('home.hub.blinds')}</label>
               <Seg options={BLIND_OPTIONS.map(([s, b], i) => ({ value: i, label: `${s} / ${b}` }))} value={blinds} onChange={setBlinds} />
             </div>
             <HubCta>
@@ -233,9 +240,9 @@ export function HubScreen() {
           )}
 
           <div className="mode-card">
-            <h3>🌏 在线多人</h3>
+            <h3>{t('home.hub.onlineTitle')}</h3>
             <div className="small muted" style={{ marginBottom: 12 }}>
-              和不同城市、不同国家的朋友进入同一个房间一起玩。
+              {t('home.hub.onlineNote')}
             </div>
             <div className="row">
               <Btn
@@ -246,7 +253,7 @@ export function HubScreen() {
                   setScreen('online');
                 }}
               >
-                创建房间
+                {t('home.online.create')}
               </Btn>
               <Btn
                 kind="cyan"
@@ -256,38 +263,42 @@ export function HubScreen() {
                   setScreen('online');
                 }}
               >
-                加入房间
+                {t('home.online.join')}
               </Btn>
             </div>
           </div>
 
           <div className="mode-card">
-            <h3>📊 {GAME_MODES[hubMode].name}统计</h3>
-            <div className="stat-grid" aria-label={`${GAME_MODES[hubMode].name}统计`}>
+            <h3>{t('home.hub.statsTitle', { mode: modeName(hubMode, lang) })}</h3>
+            <div className="stat-grid" aria-label={t('home.hub.statsLabel', { mode: modeName(hubMode, lang) })}>
               {modeTiles(hubMode, stats, Object.keys(achievements).length).map(([label, value]) => (
                 <div className="stat" key={label}>
                   <b>{value}</b>
-                  <span>{label}</span>
+                  <span>{t(label)}</span>
                 </div>
               ))}
             </div>
             <Btn kind="ghost" size="sm" block className="" onClick={() => setScreen('collection')}>
-              查看收藏与成就 →
+              {t('home.hub.viewCollection')}
             </Btn>
           </div>
 
           {/* 最近的比赛记录只有德州（整场比赛才有名次）；其他玩法的战绩看上面的统计 */}
           {hubMode === 'texas-holdem' && (
           <div className="mode-card">
-            <h3>🕘 最近德州比赛</h3>
-            {recent.length === 0 && <div className="small muted">还没有完成的比赛，快去开一局吧！</div>}
+            <h3>{t('home.hub.recentTitle')}</h3>
+            {recent.length === 0 && <div className="small muted">{t('home.hub.recentEmpty')}</div>}
             {recent.slice(0, 5).map((r, i) => (
               <div key={i} className="row small" style={{ padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-                <span>{r.place === 1 ? '🥇' : r.place === 2 ? '🥈' : r.place === 3 ? '🥉' : `第${r.place}名`}</span>
+                <span>{r.place === 1 ? '🥇' : r.place === 2 ? '🥈' : r.place === 3 ? '🥉' : t('home.hub.place', { n: r.place })}</span>
                 <span className="grow">
-                  {r.mode === 'online' ? '在线房间' : 'AI 对战'} · {r.players} 人 · {r.hands} 手
+                  {t('home.hub.recentLine', {
+                    mode: t(r.mode === 'online' ? 'home.hub.recentOnline' : 'home.hub.recentAi'),
+                    players: t('home.hub.players', { n: r.players }),
+                    hands: t('home.hub.hands', { n: r.hands }),
+                  })}
                 </span>
-                <span className="muted">{timeAgo(r.time)}</span>
+                <span className="muted">{timeAgo(r.time, lang)}</span>
               </div>
             ))}
           </div>

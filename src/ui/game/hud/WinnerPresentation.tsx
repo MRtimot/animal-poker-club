@@ -6,6 +6,9 @@ import { formatChips } from '../../../utils/format';
 import { HudCard, SeatAvatar } from './bits';
 import { useDefeat } from '../../../animation/defeat/defeatStore';
 import { useRewardHold } from '../../common/rewardHold';
+import { useLanguage, useT } from '../../../i18n';
+import { handNameFromText } from '../../common/gameText';
+import { seatName } from '../../../i18n/names';
 
 export function WinnerPresentation({ view }: { view: TableView }) {
   const p = useFx((s) => s.presentation);
@@ -29,10 +32,12 @@ export function WinnerPresentation({ view }: { view: TableView }) {
   const showing = !(!p || hidden === p.id || p.hand !== view.handNumber || view.gameOver || defeatTook);
   // 赢家演出期间，成就 / 升级 / 收藏提示先排队（不和结果挤在一起）
   useRewardHold('texas-result', showing);
+  const t = useT();
+  const lang = useLanguage();
   if (!p || !showing) return null;
   const seat = (id: string) => view.players.find((x) => x.id === id);
   const viewerWon = p.winners.some((w) => w.playerId === view.viewerId);
-  const title = p.tie ? '平分底池' : viewerWon ? '你赢了' : '赢家';
+  const title = t(p.tie ? 'table.winner.tie' : viewerWon ? 'table.winner.youWin' : 'table.winner.winner');
   const compact = p.uncontested;
   return (
     <div className={`winp ${compact ? 'compact' : ''} ${viewerWon ? 'mine' : ''} ${leaving ? 'leaving' : ''}`} role="status" aria-live="polite">
@@ -48,13 +53,13 @@ export function WinnerPresentation({ view }: { view: TableView }) {
               <div className="winp-who">
                 <SeatAvatar p={s} size="md" />
                 <div>
-                  <div className="winp-name">{w.playerId === view.viewerId ? `${s.name}（你）` : s.name}</div>
-                  {w.handName && <div className="winp-hand">{w.handName}</div>}
-                  {compact && <div className="winp-sub">其他玩家都弃牌了</div>}
+                  <div className="winp-name">{w.playerId === view.viewerId ? t('table.winner.you', { name: s.name }) : seatName(s, lang)}</div>
+                  {w.handName && <div className="winp-hand">{handNameFromText(w.handName, lang)}</div>}
+                  {compact && <div className="winp-sub">{t('table.winner.othersFolded')}</div>}
                 </div>
               </div>
               {w.cards.length > 0 && (
-                <div className="winp-cards" aria-label="获胜的五张牌">
+                <div className="winp-cards" aria-label={t('table.winner.cards')}>
                   {w.cards.map((c) => (
                     <HudCard key={c.id} card={c} size="sm" highlight={best.has(c.id) && holeIds.has(c.id)} />
                   ))}

@@ -4,25 +4,28 @@ import { useHomeActions } from '../homeActions';
 import { PremiumButton } from '../PremiumButton';
 import { useConsent } from '../../../privacy/consent';
 import { useIsPC } from '../../../utils/pc';
+import { useLanguage, useT, type MessageKey } from '../../../i18n';
+import { TESTER_NAME } from '../../../i18n/names';
 
 export function FinalCTASection() {
   const a = useHomeActions();
+  const t = useT();
   return (
-    <StorySection id="cta" label="开始游戏">
+    <StorySection id="cta" label={t('common.play')}>
       <div className="story-copy story-center final-copy">
         <Reveal at={0.12} span={0.12}>
-          <h2 className="story-title final-title">准备好上桌了吗？</h2>
+          <h2 className="story-title final-title">{t('home.final.title')}</h2>
         </Reveal>
         <Reveal at={0.24} span={0.12}>
-          <p className="story-text final-sub">你的座位已经准备好了。</p>
+          <p className="story-text final-sub">{t('home.final.sub')}</p>
         </Reveal>
         <Reveal at={0.34} span={0.12}>
           <div className="story-cta">
             <PremiumButton variant="primary" size="lg" onClick={a.play}>
-              开始游戏
+              {t('common.play')}
             </PremiumButton>
             <PremiumButton variant="secondary" size="lg" onClick={a.createRoom}>
-              创建房间
+              {t('home.online.create')}
             </PremiumButton>
           </div>
         </Reveal>
@@ -68,41 +71,44 @@ export function FinalCTASection() {
 export function HomeFooter() {
   const a = useHomeActions();
   const pc = useIsPC();
-  const links: [string, () => void][] = [
-    ['开始游戏', a.play],
-    ['在线房间', a.createRoom],
-    ['AI 对战', a.aiMode],
-    ['21 点', a.blackjack],
-    ['百家乐', a.baccarat],
-    ['老虎机', a.slots],
-    ['动物创建器', a.creator],
-    ['我的收藏', a.collection],
-    ['游戏规则', a.rules],
-    ['设置', a.settings],
+  const t = useT();
+  const en = useLanguage() === 'en';
+  const links: [MessageKey, () => void][] = [
+    ['common.play', a.play],
+    ['home.footer.onlineRooms', a.createRoom],
+    ['home.hero.ai', a.aiMode],
+    ['game.mode.blackjack-21', a.blackjack],
+    ['game.mode.baccarat', a.baccarat],
+    ['game.mode.slot-machine', a.slots],
+    ['common.creator', a.creator],
+    ['common.collection', a.collection],
+    ['common.rules', a.rules],
+    ['common.settings', a.settings],
   ];
   return (
     <footer className="home-footer">
       <div className="hf-brand">
-        <div className="hf-logo">动物扑克俱乐部</div>
-        <div className="hf-en">ANIMAL POKER CLUB</div>
+        <div className="hf-logo">{t('brand.name')}</div>
+        {/* 英文界面：品牌名已经是英文，不重复（D4） */}
+        {!en && <div className="hf-en">ANIMAL POKER CLUB</div>}
       </div>
-      <nav className="hf-links" aria-label="页脚导航">
-        {links.map(([t, fn]) => (
-          <button key={t} type="button" onClick={fn}>
-            {t}
+      <nav className="hf-links" aria-label={t('home.footer.nav')}>
+        {links.map(([k, fn]) => (
+          <button key={k} type="button" onClick={fn}>
+            {t(k)}
           </button>
         ))}
       </nav>
       <div className="hf-credits">
-        创始人 T · Founder of APEX <span aria-hidden>·</span> 游戏测试员 熊
+        {t('home.footer.credits')} <span aria-hidden>·</span> {t('home.footer.tester', { name: TESTER_NAME })}
       </div>
       <div className="hf-legal">
-        仅使用虚拟筹码 · 无真钱交易 · 登录仅用于保存游戏进度
+        {t('home.footer.legal')}
         {pc && (
           <>
             {' · '}
             <button type="button" className="hf-cookie" onClick={() => useConsent.getState().openSettings()}>
-              Cookie 与本机存储设置
+              {t('home.footer.cookie')}
             </button>
           </>
         )}
