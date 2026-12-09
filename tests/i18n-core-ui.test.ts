@@ -527,9 +527,9 @@ describe('I18N-15 核心状态提示', () => {
     }
     expect(read('src/ui/privacy/ConsentUI.tsx')).toContain('new Date(consent.timestamp).toLocaleString(lang)');
   });
-  it('服务器发来的错误文字不翻译、原样显示（协议不变）', () => {
+  it('服务器发来的错误文字：协议不变（仍然只读 msg.message），7.2.3.4a 起显示时经 serverText 换成当前语言（详见 I18N-18）', () => {
     const net = read('src/net/netClient.ts');
-    expect(net).toMatch(/case 'error':\s*\n\s*g\.toast\(msg\.message, 'error'\)/);
+    expect(net).toMatch(/case 'error': \{[\s\S]{0,200}const text = serverText\(msg\.message\);\s*g\.toast\(text, 'error'\)/);
   });
 });
 

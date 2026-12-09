@@ -2,7 +2,7 @@
 import { useEffect, useRef } from 'react';
 import { localizeDialogue } from '../i18n/dialogue';
 import { t } from '../i18n';
-import { actionName, handName, phaseName } from '../ui/common/gameText';
+import { actionName, handName, phaseName, quickChatText } from '../ui/common/gameText';
 import { TimerBag } from './timerBag';
 import type { TableView } from '../core/game/view';
 import type { GameEvent } from '../core/table/types';
@@ -421,7 +421,7 @@ export function useChatReactions(view: TableView | null, bj: BlackjackView | nul
         void playDialogue(m.from, line, m.dialogue, animal, { name: m.name });
         continue;
       }
-      fx.bubble(m.from, m.text, m.kind === 'emote' ? 'emote' : 'chat');
+      fx.bubble(m.from, m.kind === 'chat' ? quickChatText(m.text) : m.text, m.kind === 'emote' ? 'emote' : 'chat');
       sound.play('pop');
       if (m.kind === 'emote') {
         const a = EMOTE_ANIM[m.text];

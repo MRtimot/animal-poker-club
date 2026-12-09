@@ -172,3 +172,30 @@ export function unlockLabel(id: Species, lang: Language = getLanguage()): string
   if (info.unlock.achievement) return translate(lang, 'game.unlock.achievement', { name: achievementName(info.unlock.achievement, lang) });
   return translate(lang, 'game.unlock.default');
 }
+
+// ───────────── 收藏称号 ─────────────
+
+/** 称号的原文（简体中文）→ 词典的一条：其他玩家的资料里只有中文称号文字（协议不变） */
+const FLAIR_TITLE_KEYS = (['merry', 'snowking', 'fox', 'royal', 'dark', 'm10', 'm25', 'm50', 'm75', 'm100'] as const).map((k) => `online.flairTitle.${k}` as const);
+/** 玩家名字旁的收藏称号：简体中文原样；英文认得的换成英文，认不出的不显示中文（返回空字符串，由调用方隐藏） */
+export function flairTitleName(title: string, lang: Language = getLanguage()): string {
+  if (lang === 'zh-CN') return title;
+  const key = FLAIR_TITLE_KEYS.find((k) => translate('zh-CN', k) === title);
+  return key ? translate(lang, key) : /[\u4e00-\u9fff]/.test(title) ? '' : title;
+}
+
+// ───────────── 快捷聊天 ─────────────
+
+/** 快捷聊天：与 QUICK_CHATS 一一对应（测试核对中文逐字相同） */
+export const QUICK_CHAT_KEYS = ['table.chat.quick.niceHand', 'table.chat.quick.thanks', 'table.chat.quick.haha', 'table.chat.quick.bluff', 'table.chat.quick.allIn', 'table.chat.quick.next'] as const;
+
+/**
+ * 收到的聊天文字如果正好是一条快捷聊天（简体中文或英文），按自己的语言显示同一句话；其他文字原样显示。
+ * 发出的永远是简体中文原文（QUICK_CHATS，与本地化之前相同），所以服务器、旧客户端与 AI 的反应都不受语言影响。
+ */
+export function quickChatText(text: string, lang: Language = getLanguage()): string {
+  for (const k of QUICK_CHAT_KEYS) {
+    if (text === translate('zh-CN', k) || text === translate('en', k)) return translate(lang, k);
+  }
+  return text;
+}

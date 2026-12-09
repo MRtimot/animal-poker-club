@@ -10,6 +10,9 @@ import { tablePairs } from './table';
 import { bacPairs, bjPairs, housePairs } from './house';
 import { slotPairs } from './slot';
 import { statusPairs } from './status';
+import { serverPairs } from './server';
+import { onlinePairs } from './online';
+import { prefsPairs } from './prefs';
 
 export const en: PartialMessages<ZhMessages> = {
   meta: {
@@ -147,4 +150,7 @@ export const en: PartialMessages<ZhMessages> = {
   bac: enOf(bacPairs),
   slot: enOf(slotPairs),
   status: enOf(statusPairs),
+  server: enOf(serverPairs),
+  online: enOf(onlinePairs),
+  prefs: enOf(prefsPairs),
 };

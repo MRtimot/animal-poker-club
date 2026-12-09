@@ -20,7 +20,7 @@ import { VirtualTag } from '../notice/GameNotice';
 import { modeTiles } from './hubStats';
 import { CtaLabel, HubCta, HubCtaContext } from './hubCta';
 import { timeAgo, useLanguage, useT, type MessageKey } from '../../i18n';
-import { difficultyName, modeName, personalityDesc, personalityName } from '../common/gameText';
+import { difficultyName, flairTitleName, modeName, personalityDesc, personalityName } from '../common/gameText';
 import { animalName } from '../../i18n/names';
 import { LanguageSwitch } from '../common/LanguageSwitch';
 
@@ -143,7 +143,7 @@ export function HubScreen() {
           <Avatar animal={animal} frame={flair?.frame} />
           <div className="grow">
             <h2>{t('hub.title')}</h2>
-            {flair?.title && <span className="flair-title">{flair.title}</span>}
+            {flair?.title && flairTitleName(flair.title, lang) && <span className="flair-title">{flairTitleName(flair.title, lang)}</span>}
             <div className="small muted">
               {name} · {animalName(animal.species, lang)}
             </div>

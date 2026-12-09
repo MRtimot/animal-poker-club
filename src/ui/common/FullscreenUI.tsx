@@ -53,6 +53,9 @@ export function FullscreenNotice() {
   );
 }
 
+/** 全屏偏好的显示文字（与 FULLSCREEN_PREF_NAME 的中文逐字相同） */
+const PREF_KEY = { auto: 'prefs.display.prefAuto', on: 'prefs.display.prefOn', off: 'prefs.display.prefOff' } as const;
+
 /** 设置里的“显示”部分（手机 / 平板）：全屏偏好、立即进入 / 退出、触感反馈 */
 export function DisplaySettings() {
   const pc = useIsPC();
@@ -60,37 +63,38 @@ export function DisplaySettings() {
   const pref = useSettings((s) => s.fullscreenPreference);
   const haptics = useSettings((s) => s.haptics);
   const set = useSettings((s) => s.set);
+  const t = useT();
   if (pc) return null;
   const mode = displayMode(fs, pref);
   // 这台设备能否真正网页全屏（请求被拒绝过的浏览器本次也按不能处理）
   const native = fs.supported && !fs.failed;
   const status: Record<MobileDisplayMode, string> = {
-    'native-fullscreen': '全屏',
-    'immersive-fallback': '沉浸式显示',
-    'standalone-pwa': '应用模式',
-    browser: '普通页面',
+    'native-fullscreen': t('prefs.display.modeNative'),
+    'immersive-fallback': t('prefs.display.modeImmersive'),
+    'standalone-pwa': t('prefs.display.modeApp'),
+    browser: t('prefs.display.modeBrowser'),
   };
   const note =
     mode === 'standalone-pwa'
-      ? '已经从主屏幕以应用方式打开，没有浏览器地址栏；是否显示系统状态栏由手机决定。'
+      ? t('prefs.display.noteApp')
       : native
         ? pref === 'auto'
-          ? '自动会根据设备能力选择最佳显示方式：点“开始游戏 / 创建房间 / 加入房间”时进入全屏；你自己退出后，本次不会再自动进入。'
+          ? t('prefs.display.noteAuto')
           : pref === 'on'
-            ? '每次进入游戏时都进入全屏。'
-            : '不会自动进入全屏，可以随时手动进入。'
+            ? t('prefs.display.noteOn')
+            : t('prefs.display.noteOff')
         : pref === 'off'
-          ? '不会请求全屏，使用普通页面显示。'
-          : '自动会根据设备能力选择最佳显示方式。当前浏览器限制下（例如 iPhone 上的浏览器），游戏会自动使用沉浸式显示：占满可用屏幕，并避开刘海、灵动岛和底部横条。';
+          ? t('prefs.display.noteNoFsOff')
+          : t('prefs.display.noteNoFsAuto');
   return (
     <>
       <div className="field">
         <label>
-          📱 全屏 <span className="fs-status">当前：{status[mode]}</span>
+          {t('prefs.display.fullscreen')} <span className="fs-status">{t('prefs.display.current', { mode: status[mode] })}</span>
         </label>
         {mode !== 'standalone-pwa' && (
           <Seg
-            options={(Object.keys(FULLSCREEN_PREF_NAME) as FullscreenPreference[]).map((v) => ({ value: v, label: FULLSCREEN_PREF_NAME[v] }))}
+            options={(Object.keys(FULLSCREEN_PREF_NAME) as FullscreenPreference[]).map((v) => ({ value: v, label: t(PREF_KEY[v]) }))}
             value={pref}
             onChange={(v) => set({ fullscreenPreference: v })}
           />
@@ -102,14 +106,14 @@ export function DisplaySettings() {
         {native && mode !== 'standalone-pwa' && (
           <div style={{ marginTop: 8 }}>
             <Btn kind="ghost" size="sm" onClick={() => void toggle()}>
-              {fs.active ? '退出全屏' : '现在进入全屏'}
+              {fs.active ? t('prefs.display.exit') : t('prefs.display.enter')}
             </Btn>
           </div>
         )}
       </div>
       {hapticsSupported() && (
         <label className="toggle">
-          <span>📳 触感反馈（下注、出局时震动）</span>
+          <span>{t('prefs.display.haptics')}</span>
           <input type="checkbox" checked={haptics} onChange={(e) => set({ haptics: e.target.checked })} />
         </label>
       )}

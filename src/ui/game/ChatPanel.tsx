@@ -6,15 +6,14 @@ import { XMAS_EMOTE_BY_EMOJI } from '../../core/season/christmasEmotes';
 import { useSettings } from '../../store/settingsStore';
 import { localizeDialogue } from '../../i18n/dialogue';
 import { useLanguage, useT } from '../../i18n';
-import { CHRISTMAS_EMOTES, EMOTES } from '../../core/protocol';
+import { CHRISTMAS_EMOTES, EMOTES, QUICK_CHATS } from '../../core/protocol';
 import { useSeason } from '../../store/seasonStore';
 import { session } from '../../net/session';
 import { sound } from '../../audio/sound';
 import { isPC } from '../../utils/pc';
 import { systemChatText } from '../common/systemChat';
+import { QUICK_CHAT_KEYS, quickChatText } from '../common/gameText';
 
-/** 快捷聊天：与 QUICK_CHATS 一一对应（测试核对中文逐字相同） */
-const QUICK_KEYS = ['table.chat.quick.niceHand', 'table.chat.quick.thanks', 'table.chat.quick.haha', 'table.chat.quick.bluff', 'table.chat.quick.allIn', 'table.chat.quick.next'] as const;
 
 const NAME_COLORS = ['#ffb36b', '#5fe1ff', '#ff8cc4', '#9ff0b8', '#d6a8ff', '#ffe08a', '#8ab8ff', '#ff9a9a'];
 function colorFor(id: string) {
@@ -115,7 +114,7 @@ export function ChatPanel({ side = 'right' }: { side?: 'left' | 'right' }) {
         {chat.length === 0 && <div className="chat-msg system">{t('table.chat.empty')}</div>}
         {chat.map((m) => {
           // 角色台词按当前语言显示；当前语言还没有这一句时不列出（不显示中文台词，D3）
-          const line = m.dialogue ? localizeDialogue(m.dialogue, m.text, lang, profanity) : m.text;
+          const line = m.dialogue ? localizeDialogue(m.dialogue, m.text, lang, profanity) : quickChatText(m.text, lang);
           if (line === null) return null;
           return m.kind === 'system' ? (
             <div key={m.id} className="chat-msg system">
@@ -133,14 +132,12 @@ export function ChatPanel({ side = 'right' }: { side?: 'left' | 'right' }) {
         })}
       </div>
       <div className="quick-chats">
-        {QUICK_KEYS.map((k) => {
-          const q = t(k);
-          return (
-            <button key={k} onClick={() => session.chat(q)}>
-              {q}
-            </button>
-          );
-        })}
+        {/* 显示自己的语言，发出简体中文原文（QUICK_CHATS）：其他玩家按各自的语言看到同一句话，AI 的反应不受语言影响 */}
+        {QUICK_CHAT_KEYS.map((k, i) => (
+          <button key={k} onClick={() => session.chat(QUICK_CHATS[i])}>
+            {t(k)}
+          </button>
+        ))}
       </div>
       <div className="emotes">
         {emoteBar.map((e) => (

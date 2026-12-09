@@ -87,7 +87,16 @@ export function exportSave() {
   noteExported(reachedMoments(useProfile.getState().xp, ownedAll(), TOTAL_ITEMS));
 }
 
-export class SaveError extends Error {}
+/** 导入存档的错误：message 仍是原来的中文（不变），code 是稳定代码，界面按代码显示当前语言 */
+export type SaveErrorCode = 'tooBig' | 'invalid' | 'notOurs' | 'newer';
+export class SaveError extends Error {
+  constructor(
+    message: string,
+    public code: SaveErrorCode,
+  ) {
+    super(message);
+  }
+}
 
 const num = (v: unknown, min: number, max: number, def: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : def);
 
@@ -108,15 +117,15 @@ function cleanSettings(x: any): SavedSettings {
 
 /** 解析并校验存档文件；格式错误时抛出中文提示 */
 export function parseSave(text: string): SaveFile {
-  if (text.length > MAX_FILE_BYTES) throw new SaveError('存档文件过大');
+  if (text.length > MAX_FILE_BYTES) throw new SaveError('存档文件过大', 'tooBig');
   let raw: any;
   try {
     raw = JSON.parse(text);
   } catch {
-    throw new SaveError('这不是有效的存档文件');
+    throw new SaveError('这不是有效的存档文件', 'invalid');
   }
-  if (!raw || raw.format !== SAVE_FORMAT || !raw.profile) throw new SaveError('这不是《动物扑克俱乐部》的存档文件');
-  if (typeof raw.version !== 'number' || raw.version > SAVE_VERSION) throw new SaveError('存档来自更新版本的游戏，请先更新游戏');
+  if (!raw || raw.format !== SAVE_FORMAT || !raw.profile) throw new SaveError('这不是《动物扑克俱乐部》的存档文件', 'notOurs');
+  if (typeof raw.version !== 'number' || raw.version > SAVE_VERSION) throw new SaveError('存档来自更新版本的游戏，请先更新游戏', 'newer');
   const p = raw.profile;
   const known = new Set(ACHIEVEMENTS.map((a) => a.id));
   const achievements: Record<string, number> = {};
@@ -173,6 +182,6 @@ export function applySave(save: SaveFile) {
 }
 
 export function readFileText(file: File): Promise<string> {
-  if (file.size > MAX_FILE_BYTES) return Promise.reject(new SaveError('存档文件过大'));
+  if (file.size > MAX_FILE_BYTES) return Promise.reject(new SaveError('存档文件过大', 'tooBig'));
   return file.text();
 }

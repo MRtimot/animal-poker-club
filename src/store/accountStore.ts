@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import type { AccountSettings, AccountState, ProgressEvent } from '../core/account/types';
 import { nicknameError } from '../core/account/types';
 import { ApiError, accountApi } from '../account/api';
+import { httpErrorText } from '../ui/common/serverText';
 import { clearGuestSave, isAccountMode, readGuestSave, showAccount, showGuest, useProfile } from './profileStore';
 import { parseAccountCache } from '../account/cacheValidate';
 import { useSettings } from './settingsStore';
@@ -202,7 +203,7 @@ export async function flush(): Promise<void> {
           // 只丢弃被拒绝的那一类
           delete outbox[sending];
           saveOutbox();
-          toast(e.message, 'error');
+          toast(httpErrorText(e.message, 'status.account.saveFailed'), 'error');
           const a = useAccount.getState().account;
           if (a) applyState(a);
           continue;
@@ -389,7 +390,7 @@ async function afterLogin(first: AccountState) {
 }
 
 function loginFailed(e: unknown) {
-  const msg = e instanceof ApiError && (e.status === 429 || e.status === 503) ? e.message : t('status.account.loginFailed');
+  const msg = e instanceof ApiError && (e.status === 429 || e.status === 503) ? httpErrorText(e.message, 'status.account.loginFailed') : t('status.account.loginFailed');
   useAccount.getState().set({ status: 'guest', loginError: msg, loadStep: -1 });
   if (import.meta.env.DEV) console.warn('[登录] 失败', e);
 }
@@ -455,7 +456,7 @@ export async function deleteAccount(): Promise<boolean> {
   try {
     await accountApi.deleteAccount();
   } catch (e) {
-    toast(e instanceof ApiError ? e.message : t('status.account.deleteFailed'), 'error');
+    toast(e instanceof ApiError ? httpErrorText(e.message, 'status.account.deleteFailed') : t('status.account.deleteFailed'), 'error');
     return false;
   } finally {
     deleting = false;
@@ -504,7 +505,7 @@ export async function submitProfile(patch: Record<string, unknown>): Promise<Pro
       if (e instanceof ApiError && e.offline) return { code: 'offline', message: t('status.account.networkFailed') };
       // 修改资料时服务器只在昵称不合格时返回 400（请求格式与字段由客户端保证），按状态码判断，不看文字
       if (e instanceof ApiError && e.status === 400 && patch.nickname !== undefined) return { code: 'nickname', message: e.message };
-      return { code: 'failed', message: e instanceof ApiError ? e.message : t('status.account.saveFailed') };
+      return { code: 'failed', message: e instanceof ApiError ? httpErrorText(e.message, 'status.account.saveFailed') : t('status.account.saveFailed') };
     }
   }
   return { code: 'failed', message: t('status.account.saveFailed') };

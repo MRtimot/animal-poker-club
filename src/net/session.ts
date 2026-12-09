@@ -15,6 +15,8 @@ import { baccaratChat, baccaratCommand } from './localBaccarat';
 import { slotCommand } from './localSlot';
 import { stopLocalTable } from './localTable';
 import { net } from './netClient';
+import { getLanguage } from '../i18n';
+import { serverText } from '../ui/common/serverText';
 
 /** 清理牌桌上的临时表现：角色语音、气泡、动画、说话状态、音乐紧张度（不碰玩家永久存档） */
 function clearTableFx() {
@@ -28,7 +30,7 @@ export const session = {
     const g = useGame.getState();
     if (g.mode === 'local') {
       const err = localAction(a);
-      if (err) g.toast(err, 'error');
+      if (err) g.toast(serverText(err, getLanguage(), 'action'), 'error');
     } else if (g.mode === 'online') {
       net.action(a, g.view?.handNumber);
     }
@@ -40,7 +42,7 @@ export const session = {
     const ref = { round: g.bj.round, token: g.bj.token };
     if (g.mode === 'local') {
       const err = blackjackCommand(cmd, ref);
-      if (err) g.toast(err, 'error');
+      if (err) g.toast(serverText(err, getLanguage(), 'action'), 'error');
     } else if (g.mode === 'online') net.blackjack(cmd, ref);
   },
   /** 百家乐命令（确认下注、不下注、下一局、补给） */
@@ -50,7 +52,7 @@ export const session = {
     const ref = { round: g.bac.round };
     if (g.mode === 'local') {
       const err = baccaratCommand(cmd, ref);
-      if (err) g.toast(err, 'error');
+      if (err) g.toast(serverText(err, getLanguage(), 'action'), 'error');
     } else if (g.mode === 'online') net.baccarat(cmd, ref);
   },
   /** 老虎机命令（转动、快速停止、补给） */
@@ -60,7 +62,7 @@ export const session = {
     const ref = { round: g.slot.round };
     if (g.mode === 'local') {
       const err = slotCommand(cmd, ref);
-      if (err) g.toast(err, 'error');
+      if (err) g.toast(serverText(err, getLanguage(), 'action'), 'error');
     } else if (g.mode === 'online') net.slot(cmd, ref);
   },
   chat(text: string) {

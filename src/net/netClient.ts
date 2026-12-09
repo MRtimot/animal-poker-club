@@ -13,7 +13,8 @@ import { safeStorage } from '../utils/format';
 import { serverWsUrl } from './serverAddress';
 import { parseServerMessage } from './validate';
 import { startTabSession } from './tabSession';
-import { t } from '../i18n';
+import { getLanguage, t } from '../i18n';
+import { noticeText, serverText } from '../ui/common/serverText';
 
 const SESSION_KEY = 'apc-session';
 const LAST_ROOM_KEY = 'apc-last-room';
@@ -372,7 +373,7 @@ class NetClient {
       g.set({ mode: null, view: null, bj: null, bac: null, slot: null, room: null, chat: [], pendingAction: null });
       if (g.screen === 'room' || g.screen === 'game') g.setScreen('online');
     }
-    g.toast(message, 'error');
+    g.toast(noticeText('replaced', message), 'error');
   }
 
   /** 登录 / 退出后重新连接，让服务器用新的身份识别这条连接 */
@@ -469,7 +470,7 @@ class NetClient {
       case 'ack': {
         const p = g.pendingAction;
         if (p && p.id === msg.actionId) g.set({ pendingAction: null });
-        if (!msg.ok && !msg.duplicate && msg.message) g.toast(msg.message, 'error');
+        if (!msg.ok && !msg.duplicate && msg.message) g.toast(serverText(msg.message, getLanguage(), 'action'), 'error');
         break;
       }
       case 'notice':
@@ -478,7 +479,7 @@ class NetClient {
           break;
         }
         g.set({ serverRestarting: true });
-        g.toast(msg.message, 'error');
+        g.toast(noticeText('shutdown', msg.message), 'error');
         break;
       case 'room': {
         const prev = g.room;
@@ -606,10 +607,13 @@ class NetClient {
       case 'chatHistory':
         g.setChat(msg.messages);
         break;
-      case 'error':
-        g.toast(msg.message, 'error');
-        this.creating?.done({ ok: false, message: msg.message });
+      case 'error': {
+        // 服务器只发中文原文（协议不变）：按原文换成当前语言，认不出时英文界面显示通用说明
+        const text = serverText(msg.message);
+        g.toast(text, 'error');
+        this.creating?.done({ ok: false, message: text });
         break;
+      }
       case 'pong': {
         const rtt = Math.max(0, Date.now() - msg.time);
         g.set({ latency: rtt });

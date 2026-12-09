@@ -17,7 +17,7 @@ import { NICKNAME_MAX, nicknameError } from '../../core/account/types';
 import { FUR_COLORS, HATS, OUTFITS, SPECIES, SPECIES_MAP, type AnimalConfig } from '../../core/player/profile';
 import { ACHIEVEMENTS, MAX_LEVEL, playTotals } from '../../progress/progression';
 import { HAND_NAME } from '../../core/poker/handEvaluator';
-import { Avatar, BackButton, Btn, LevelBar, Modal } from '../common/ui';
+import { Avatar, BackButton, Bold, Btn, LevelBar, Modal } from '../common/ui';
 import { formatChips } from '../../utils/format';
 import { sound } from '../../audio/sound';
 import { BlackjackStatsGrid } from '../blackjack/BlackjackStats';
@@ -571,6 +571,10 @@ export function ProfileScreen() {
   const [confirm, setConfirm] = useState(false);
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
+  // 删除账号的确认词按界面语言显示（中文“删除账号”、英文“DELETE ACCOUNT”），必须完整输入当前显示的那一个；
+  // 发给服务器的确认值仍是原来的“删除账号”（src/account/api.ts，协议不变）
+  const tr = useT();
+  const confirmWord = tr('prefs.deleteAccount.word');
 
   useEffect(() => {
     if (status !== 'signedIn') setScreen('home');
@@ -687,7 +691,7 @@ export function ProfileScreen() {
               退出登录
             </Btn>
             <Btn kind="red" size="sm" onClick={() => (setTyped(''), setConfirm(true))} disabled={cached}>
-              删除账号
+              {tr('prefs.deleteAccount.button')}
             </Btn>
           </div>
         </div>
@@ -695,16 +699,16 @@ export function ProfileScreen() {
 
       {confirm && (
         <Modal
-          title="⚠️ 删除账号"
+          title={tr('prefs.deleteAccount.title')}
           onClose={() => setConfirm(false)}
           actions={
             <>
               <Btn kind="ghost" onClick={() => setConfirm(false)} disabled={busy}>
-                取消
+                {tr('common.cancel')}
               </Btn>
               <Btn
                 kind="red"
-                disabled={typed.trim() !== '删除账号' || busy}
+                disabled={typed.trim() !== confirmWord || busy}
                 onClick={async () => {
                   setBusy(true);
                   const ok = await deleteAccount();
@@ -712,18 +716,18 @@ export function ProfileScreen() {
                   if (ok) setConfirm(false);
                 }}
               >
-                {busy ? '正在删除……' : '永久删除'}
+                {busy ? tr('prefs.deleteAccount.deleting') : tr('prefs.deleteAccount.confirm')}
               </Btn>
             </>
           }
         >
           <p>
-            这会<b>永久删除</b>你的玩家档案：等级、经验、虚拟筹码、成就、解锁的动物、保存的角色、统计和设置，全部无法恢复。
+            <Bold text={tr('prefs.deleteAccount.body', { strong: '\u0000' })} bold={tr('prefs.deleteAccount.bodyStrong')} />
           </p>
-          <p className="muted small">只是想暂时离开？使用「退出登录」即可，数据会保留在云端。</p>
+          <p className="muted small">{tr('prefs.deleteAccount.hint')}</p>
           <div className="field">
-            <label>请输入「删除账号」以确认</label>
-            <input className="input" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="删除账号" />
+            <label>{tr('prefs.deleteAccount.prompt', { word: confirmWord })}</label>
+            <input className="input" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={confirmWord} />
           </div>
         </Modal>
       )}

@@ -1,10 +1,10 @@
 // 动物与 AI 角色的显示名称（D2）：按稳定 ID 取当前语言的名字，原来的中文名字仍然留在数据里。
 // 存档、房间状态和服务器里保存的永远是 ID（species / personality）或原始名字，这里只决定画面上显示什么。
 // 玩家自己取的昵称与角色名永远原样显示，不翻译。
-import { AI_NAMES, type AIPersonality } from '../core/ai/ai';
+import { AI_NAMES, PERSONALITIES, type AIPersonality } from '../core/ai/ai';
 import { SPECIES_MAP, type Species } from '../core/player/profile';
 import { DEALERS } from '../core/character/dealers';
-import { getLanguage, type Language } from './index';
+import { getLanguage, translate, type Language } from './index';
 
 /** 英文的物种名（类型保证每个物种都有） */
 export const EN_SPECIES_NAME: Record<Species, string> = {
@@ -48,6 +48,12 @@ export const EN_AI_NAMES: Record<AIPersonality, string[]> = {
 
 const AI_NAME_INDEX = new Map<string, string>();
 for (const [p, names] of Object.entries(AI_NAMES) as [AIPersonality, string[]][]) names.forEach((n, i) => AI_NAME_INDEX.set(n, EN_AI_NAMES[p][i]));
+/** 性格名（服务器用完名字列表时的后备名字：性格名 + 数字）→ 英文性格名（game.personality 的英文；第一次用到时才建立，避免模块互相引用时还没初始化） */
+let personalityEn: Map<string, string> | null = null;
+function aiPersonalityEn(name: string): string | undefined {
+  personalityEn ??= new Map((Object.keys(PERSONALITIES) as AIPersonality[]).map((p) => [PERSONALITIES[p].name, translate('en', `game.personality.${p}`)]));
+  return personalityEn.get(name);
+}
 
 /**
  * 牌桌上 AI 的显示名字。只有 isAI 为 true 才会翻译：真人玩家也可能叫“小橘”“青蛙哥”，那是玩家自己的名字。
@@ -55,7 +61,15 @@ for (const [p, names] of Object.entries(AI_NAMES) as [AIPersonality, string[]][]
  */
 export function aiDisplayName(name: string, isAI: boolean, lang: Language = getLanguage()): string {
   if (!isAI || lang !== 'en') return name;
-  return AI_NAME_INDEX.get(name) ?? name;
+  const own = AI_NAME_INDEX.get(name);
+  if (own) return own;
+  // 同一房间里名字重复时，服务器在名字后面加数字（“狐狸先生6”“激进狐狸3”）：去掉数字找到原名，再把数字接回去
+  const m = /^(.+?)(\d+)$/.exec(name);
+  if (m) {
+    const base = AI_NAME_INDEX.get(m[1]) ?? aiPersonalityEn(m[1]);
+    if (base) return `${base} ${m[2]}`;
+  }
+  return name;
 }
 
 /**

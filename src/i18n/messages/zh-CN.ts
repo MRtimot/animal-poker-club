@@ -9,6 +9,9 @@ import { tablePairs } from './table';
 import { bacPairs, bjPairs, housePairs } from './house';
 import { slotPairs } from './slot';
 import { statusPairs } from './status';
+import { serverPairs } from './server';
+import { onlinePairs } from './online';
+import { prefsPairs } from './prefs';
 
 export const zhCN = {
   meta: {
@@ -148,6 +151,9 @@ export const zhCN = {
   bac: zhOf(bacPairs),
   slot: zhOf(slotPairs),
   status: zhOf(statusPairs),
+  server: zhOf(serverPairs),
+  online: zhOf(onlinePairs),
+  prefs: zhOf(prefsPairs),
 } satisfies Messages;
 
 export type ZhMessages = typeof zhCN;

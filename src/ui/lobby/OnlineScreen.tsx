@@ -8,11 +8,14 @@ import { BUILT_IN_SERVER } from '../../net/serverAddress';
 import { BackButton, Btn, Seg, useBusy } from '../common/ui';
 import { formatChips } from '../../utils/format';
 import { enterOnEntryGesture } from '../../display/fullscreen';
-import { DEFAULT_GAME_MODE, GAME_MODES, MODE_SUIT, ROOM_GAME_MODES, isHouseGame, isRoomGameMode, type GameMode } from '../../core/gameMode';
+import { DEFAULT_GAME_MODE, MODE_SUIT, ROOM_GAME_MODES, isHouseGame, isRoomGameMode, type GameMode } from '../../core/gameMode';
 import { OnlineVirtualNote } from '../notice/GameNotice';
+import { useLanguage, useT } from '../../i18n';
+import { modeName } from '../common/gameText';
 
 function ConnStatus() {
   const conn = useGame((s) => s.conn);
+  const t = useT();
   // 免费服务器闲置后会休眠：连接超过几秒还没成功，告诉玩家正在唤醒
   const [slow, setSlow] = useState(false);
   useEffect(() => {
@@ -20,13 +23,8 @@ function ConnStatus() {
     const t = setTimeout(() => setSlow(true), 4000);
     return () => clearTimeout(t);
   }, [conn]);
-  const map = {
-    idle: ['未连接', 'off'],
-    connecting: ['正在连接服务器…', 'off'],
-    connected: ['已连接到服务器', ''],
-    disconnected: ['无法连接服务器，正在重试…', 'off'],
-  } as const;
-  const [text, cls] = map[conn];
+  const cls = conn === 'connected' ? '' : 'off';
+  const text = t(`online.conn.${conn}`);
   return (
     <div style={{ marginBottom: 14 }}>
       <div className="row small">
@@ -35,7 +33,7 @@ function ConnStatus() {
       </div>
       {slow && conn !== 'connected' && (
         <div className="small muted" style={{ marginTop: 6, lineHeight: 1.6 }}>
-          ⏳ 游戏服务器可能正在唤醒（免费服务器闲置一段时间后会休眠），通常需要不到 1 分钟，请稍候…
+          {t('online.conn.waking')}
         </div>
       )}
     </div>
@@ -48,6 +46,8 @@ export function OnlineScreen() {
   const set = useGame((s) => s.set);
   const conn = useGame((s) => s.conn);
   const serverUrl = useSettings((s) => s.serverUrl);
+  const t = useT();
+  const lang = useLanguage();
 
   // 从扑克大厅的 21 点过来时默认 21 点
   // 老虎机没有在线房间：从老虎机进来时默认德州扑克
@@ -80,7 +80,7 @@ export function OnlineScreen() {
   const join = () => {
     const c = code.trim().toUpperCase();
     if (c.length !== ROOM_CODE_LENGTH) {
-      useGame.getState().toast(`房间代码是 ${ROOM_CODE_LENGTH} 位字母或数字`, 'error');
+      useGame.getState().toast(t('online.entry.codeLength', { n: ROOM_CODE_LENGTH }), 'error');
       return;
     }
     if (!markBusy()) return;
@@ -91,18 +91,18 @@ export function OnlineScreen() {
 
   return (
     <div className="screen side-screen">
-      <BackButton onClick={() => setScreen('home')} label="首页" />
+      <BackButton onClick={() => setScreen('home')} label={t('common.home')} />
       <div className="panel side-panel">
         <div className="panel-head">
-          <h2 className="grow">🌏 在线房间</h2>
+          <h2 className="grow">{t('online.entry.title')}</h2>
         </div>
         <ConnStatus />
         <OnlineVirtualNote />
         <div className="field">
           <Seg
             options={[
-              { value: 'create', label: '🏠 创建房间' },
-              { value: 'join', label: '🔑 加入房间' },
+              { value: 'create', label: t('online.entry.tabCreate') },
+              { value: 'join', label: t('online.entry.tabJoin') },
             ]}
             value={tab}
             onChange={(v) => set({ onlineTab: v })}
@@ -112,36 +112,36 @@ export function OnlineScreen() {
         {tab === 'create' ? (
           <>
             <div className="field">
-              <label>游戏模式</label>
-              <Seg options={ROOM_GAME_MODES.map((m) => ({ value: m, label: `${MODE_SUIT[m]} ${GAME_MODES[m].name}` }))} value={gameMode} onChange={setGameMode} />
+              <label>{t('online.entry.mode')}</label>
+              <Seg options={ROOM_GAME_MODES.map((m) => ({ value: m, label: `${MODE_SUIT[m]} ${modeName(m, lang)}` }))} value={gameMode} onChange={setGameMode} />
             </div>
             <div className="field">
-              <label>玩家人数</label>
+              <label>{t('online.entry.players')}</label>
               <Seg options={Array.from({ length: MAX_ROOM_PLAYERS - 1 }, (_, i) => i + 2).map((n) => ({ value: n, label: n }))} value={players} onChange={setPlayers} />
             </div>
             <div className="field">
-              <label>初始筹码</label>
+              <label>{t('online.entry.chips')}</label>
               <Seg options={CHIP_OPTIONS.map((c) => ({ value: c, label: formatChips(c) }))} value={chips} onChange={setChips} />
             </div>
             <div className="field">
-              <label>{bj ? '最低下注' : '盲注'}</label>
+              <label>{t(bj ? 'online.entry.minBet' : 'online.entry.blinds')}</label>
               <Seg options={BLIND_OPTIONS.map(([s, b], i) => ({ value: i, label: bj ? String(b) : `${s} / ${b}` }))} value={blinds} onChange={setBlinds} />
             </div>
             <div className="field">
-              <label>每次行动时间</label>
-              <Seg options={[15, 20, 30, 45, 60].map((n) => ({ value: n, label: `${n} 秒` }))} value={turn} onChange={setTurn} />
+              <label>{t('online.entry.turnTime')}</label>
+              <Seg options={[15, 20, 30, 45, 60].map((n) => ({ value: n, label: t('online.entry.seconds', { n }) }))} value={turn} onChange={setTurn} />
             </div>
             <Btn kind="pink" size="lg" block onClick={create} disabled={conn !== 'connected' || busy}>
-              创建房间
+              {t('online.entry.create')}
             </Btn>
             <p className="small muted" style={{ lineHeight: 1.7 }}>
-              创建后会生成 {ROOM_CODE_LENGTH} 位房间代码（例如 <b className="gold">ABCD12</b>），把它发给朋友即可加入。人数不够时房主可以添加本地 AI。
+              <CreateHint n={ROOM_CODE_LENGTH} />
             </p>
           </>
         ) : (
           <>
             <div className="field">
-              <label>房间代码</label>
+              <label>{t('online.entry.code')}</label>
               <input
                 className="input code-input"
                 maxLength={ROOM_CODE_LENGTH}
@@ -153,18 +153,31 @@ export function OnlineScreen() {
               />
             </div>
             <Btn kind="pink" size="lg" block onClick={join} disabled={conn !== 'connected' || busy}>
-              加入房间
+              {t('online.entry.join')}
             </Btn>
           </>
         )}
 
         <div className="grow" />
         <p className="small muted" style={{ lineHeight: 1.7, marginTop: 16 }}>
-          服务器：{serverUrl || (BUILT_IN_SERVER ? '官方游戏服务器' : '当前网站自带的游戏服务器')}
+          {t('online.entry.server', { name: serverUrl || t(BUILT_IN_SERVER ? 'online.entry.serverOfficial' : 'online.entry.serverSite') })}
           <br />
-          联机由自建 WebSocket 服务器完成，不使用任何第三方服务。可在「设置」中修改服务器地址。
+          {t('online.entry.serverNote')}
         </p>
       </div>
     </div>
+  );
+}
+
+/** “创建后会生成 6 位房间代码（例如 ABCD12）…”：示例代码保持金色粗体 */
+function CreateHint({ n }: { n: number }) {
+  const t = useT();
+  const [before, after] = t('online.entry.createHint', { n, example: '\u0000' }).split('\u0000');
+  return (
+    <>
+      {before}
+      <b className="gold">ABCD12</b>
+      {after}
+    </>
   );
 }

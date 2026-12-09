@@ -235,3 +235,15 @@ export function BackButton({ onClick, label }: { onClick: () => void; label?: st
     </div>
   );
 }
+
+/** 一句话里有一段要加粗（例如存档名字、“永久删除”）：词典的句子用 \u0000 占位，加粗的部分单独传入 */
+export function Bold({ text, bold }: { text: string; bold: string }) {
+  const [before, after = ''] = text.split('\u0000');
+  return (
+    <>
+      {before}
+      <b>{bold}</b>
+      {after}
+    </>
+  );
+}

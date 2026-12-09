@@ -2,6 +2,8 @@
 // 不上传任何东西：玩家点“报告问题”时只是打开一个预先填好的 GitHub 页面，提交前可以查看、修改；
 // “复制诊断信息”只写进剪贴板。诊断信息里没有昵称、存档内容、登录信息或任何令牌。
 
+import { getLanguage, translate, type Language } from '../i18n';
+
 export const REPO_URL = 'https://github.com/MRtimot/animal-poker-club';
 
 /** 构建时写进 index.html 的版本（提交的短哈希，见 vite.config.ts）；本机开发时是 dev */
@@ -26,46 +28,48 @@ export interface DiagnosticsInput {
   time: Date;
 }
 
-/** 诊断信息的文字（每行一项） */
-export function diagnosticsText(d: DiagnosticsInput, withUserAgent = true): string {
+/** 诊断信息的文字（每行一项）。按界面语言写标签；简体中文与原来逐字相同 */
+export function diagnosticsText(d: DiagnosticsInput, withUserAgent = true, lang: Language = getLanguage()): string {
+  const L = (k: 'version' | 'screen' | 'quality' | 'identity' | 'viewport' | 'language' | 'time' | 'browser', v: string) => translate(lang, `prefs.diag.${k}`, { v });
   const lines = [
-    `版本：${d.version}`,
-    `页面：${d.screen}`,
-    `画质：${d.quality}${d.autoQuality ? '（自动）' : ''}`,
-    `身份：${d.identity === 'signedIn' ? '登录玩家' : '游客'}`,
-    `画面：${d.viewport.w}×${d.viewport.h} @${d.viewport.dpr}x${d.touch ? ' · 触摸屏' : ''}`,
-    `语言：${d.language}`,
-    `时间：${d.time.toISOString()}`,
+    L('version', d.version),
+    L('screen', d.screen),
+    L('quality', `${d.quality}${d.autoQuality ? translate(lang, 'prefs.diag.auto') : ''}`),
+    L('identity', translate(lang, d.identity === 'signedIn' ? 'prefs.diag.signedIn' : 'prefs.diag.guest')),
+    L('viewport', `${d.viewport.w}×${d.viewport.h} @${d.viewport.dpr}x${d.touch ? translate(lang, 'prefs.diag.touch') : ''}`),
+    L('language', d.language),
+    L('time', d.time.toISOString()),
   ];
-  if (withUserAgent && d.userAgent) lines.push(`浏览器：${d.userAgent}`);
+  if (withUserAgent && d.userAgent) lines.push(L('browser', d.userAgent));
   return lines.join('\n');
 }
 
-/** 预先填好的 GitHub 问题报告页面（沿用仓库里问题模板的段落） */
-export function bugReportUrl(d: DiagnosticsInput): string {
+/** 预先填好的 GitHub 问题报告页面（沿用仓库里问题模板的段落；按界面语言写，简体中文与原来逐字相同） */
+export function bugReportUrl(d: DiagnosticsInput, lang: Language = getLanguage()): string {
+  const T = (k: 'privacy' | 'what' | 'steps' | 'expected' | 'mode' | 'device' | 'info' | 'issueTitle') => translate(lang, `prefs.diag.${k}`);
   const body = [
-    '<!-- 请不要填写密码、登录令牌、邮箱等私人资料。 -->',
+    T('privacy'),
     '',
-    '**发生了什么**',
+    T('what'),
     '',
     '',
-    '**怎样可以再次出现（步骤）**',
+    T('steps'),
     '1.',
     '2.',
     '3.',
     '',
-    '**原本应该怎样**',
+    T('expected'),
     '',
     '',
-    '**玩法**：德州 / 21 点 / 百家乐 / 老虎机（哪一台）/ 在线房间 / 其他',
-    '**设备与浏览器**：例如 iPhone 15 · Safari，Windows · Chrome',
+    T('mode'),
+    T('device'),
     '',
-    '**诊断信息**（游戏自动填写，可以删改）',
+    T('info'),
     '```',
-    diagnosticsText(d, false),
+    diagnosticsText(d, false, lang),
     '```',
   ].join('\n');
-  const q = new URLSearchParams({ template: 'bug_report.md', title: '[问题] ', body });
+  const q = new URLSearchParams({ template: 'bug_report.md', title: T('issueTitle'), body });
   return `${REPO_URL}/issues/new?${q.toString()}`;
 }
 

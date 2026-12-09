@@ -14,6 +14,8 @@ import { Bursts } from '../effects/Bursts';
 import { ease } from '../../animation/motion';
 import { GEO, mat } from '../animals/materials';
 import { seededRandom } from '../../core/utils/random';
+import { useLanguage, useT } from '../../i18n';
+import { seatName } from '../../i18n/names';
 
 function Pedestal({ position, color = '#b58a3c', r = 0.9 }: { position: [number, number, number]; color?: string; r?: number }) {
   return (
@@ -261,6 +263,8 @@ export function CreatorScene({ config, anim }: { config: AnimalConfig; anim: { n
 /** 房间大厅：房间成员站在舞台上 */
 export function LobbyScene({ members, playerId }: { members: LobbyMember[]; playerId: string | null }) {
   const quality = useSettings((s) => s.quality);
+  const t = useT();
+  const lang = useLanguage();
   const n = Math.max(1, members.length);
   const spacing = n > 5 ? 1.25 : 1.55;
   return (
@@ -282,8 +286,8 @@ export function LobbyScene({ members, playerId }: { members: LobbyMember[]; play
             <Html position={[0, 3.05, 0]} center zIndexRange={[10, 0]} style={{ pointerEvents: 'none' }}>
               <div className={`lobby-tag ${m.ready ? 'ready' : ''}`}>
                 {m.isHost && '👑 '}
-                {m.profile.name}
-                <span>{m.isAI ? 'AI' : m.connected ? (m.ready ? '已准备' : '未准备') : '离线'}</span>
+                {seatName({ name: m.profile.name, isAI: m.isAI }, lang)}
+                <span>{m.isAI ? 'AI' : m.connected ? (m.ready ? t('online.lobby.readyTag') : t('online.lobby.waitTag')) : t('online.lobby.offlineTag')}</span>
               </div>
             </Html>
           </group>
