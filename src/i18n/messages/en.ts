@@ -13,6 +13,10 @@ import { statusPairs } from './status';
 import { serverPairs } from './server';
 import { onlinePairs } from './online';
 import { prefsPairs } from './prefs';
+import { collectionPairs } from './collection';
+import { accountPairs } from './account';
+import { lookPairs } from './look';
+import { rulesPairs } from './rules';
 
 export const en: PartialMessages<ZhMessages> = {
   meta: {
@@ -153,4 +157,8 @@ export const en: PartialMessages<ZhMessages> = {
   server: enOf(serverPairs),
   online: enOf(onlinePairs),
   prefs: enOf(prefsPairs),
+  collection: enOf(collectionPairs),
+  account: enOf(accountPairs),
+  look: enOf(lookPairs),
+  rules: enOf(rulesPairs),
 };

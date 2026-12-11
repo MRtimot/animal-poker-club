@@ -3,7 +3,9 @@
 import { useEffect } from 'react';
 import { sound } from '../../audio/sound';
 import { useCollection } from '../../store/collectionStore';
-import { CATEGORY_INFO, ITEM_BY_ID, RARITY_INFO } from '../../core/season/collection';
+import { ITEM_BY_ID, RARITY_INFO } from '../../core/season/collection';
+import { useLanguage, useT } from '../../i18n';
+import { categoryName, itemName, rarityName } from '../common/gameText';
 import { useGame } from '../../store/gameStore';
 import { christmasAnimals } from '../../animation/season/christmasAnimalRuntime';
 import { useSettings } from '../../store/settingsStore';
@@ -13,6 +15,8 @@ import { useRewardHold } from '../common/rewardHold';
 export const COLLECTION_TAB_KEY = 'apc-collection-tab';
 
 export function CollectionReveal() {
+  const lang = useLanguage();
+  const t = useT();
   const id = useCollection((s) => s.reveal[0] ?? null);
   const more = useCollection((s) => s.revealMore[0] ?? 0);
   const item = id ? ITEM_BY_ID.get(id) : null;
@@ -43,24 +47,24 @@ export function CollectionReveal() {
     useCollection.getState().shiftReveal();
     // 牌局进行中不打断：只在不在牌桌时直接打开收藏
     if (useGame.getState().screen !== 'game') useGame.getState().setScreen('collection');
-    else useGame.getState().toast(`「${item.name}」已收藏，离开牌桌后在「我的收藏」里查看`, 'unlock');
+    else useGame.getState().toast(t('collection.xmas.revealToast', { name: itemName(item, lang) }), 'unlock');
   };
   return (
     <div className={`xc-reveal r-${item.rarity.toLowerCase()}${inGame ? ' in-game' : ''}`} role="status" aria-live="polite" key={item.id}>
       <div className="xc-reveal-glow" aria-hidden />
-      <div className="xc-reveal-eyebrow">🎁 新的圣诞收藏{more > 0 ? ` · 还有 ${more} 件` : ''}</div>
+      <div className="xc-reveal-eyebrow">{t('collection.xmas.revealNew')}{more > 0 ? t('collection.xmas.revealMore', { n: more }) : ''}</div>
       <div className="xc-reveal-main">
         <span className="xc-reveal-icon" aria-hidden>
           {item.icon}
         </span>
         <div>
-          <b>{item.name}</b>
+          <b>{itemName(item, lang)}</b>
           <small style={{ color: RARITY_INFO[item.rarity].color }}>
-            {'★'.repeat(RARITY_INFO[item.rarity].stars)} {RARITY_INFO[item.rarity].zh} · {CATEGORY_INFO[item.category].zh} · 已收集
+            {t('collection.xmas.revealMeta', { stars: '★'.repeat(RARITY_INFO[item.rarity].stars), rarity: rarityName(item.rarity, lang), category: categoryName(item.category, lang) })}
           </small>
         </div>
         <button type="button" onClick={view}>
-          查看
+          {t('collection.xmas.view')}
         </button>
       </div>
     </div>

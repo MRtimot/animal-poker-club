@@ -10,12 +10,10 @@ import {
   RARITY_INFO,
   RARITY_ORDER,
   completion,
-  conditionText,
   migrateCollection,
   progressOf,
   seasonCounters,
   snapshot,
-  titleText,
   type CollectionCategory,
   type CollectionItem,
   type EquippedCosmetics,
@@ -32,7 +30,8 @@ import { Avatar, Btn } from '../common/ui';
 import { net } from '../../net/netClient';
 import { sound } from '../../audio/sound';
 import { defaultCollectionSort, goalPlace, nextGoal, unlockRatio } from '../../core/season/nextGoal';
-import { useLanguage } from '../../i18n';
+import { useLanguage, useT } from '../../i18n';
+import { categoryName, chipSkinName, collectionErrorText, conditionLabel, equippedTitleText, flairTitleName, itemDesc, itemName, rarityName, tableThemeName } from '../common/gameText';
 import { animalName } from '../../i18n/names';
 
 const CollectionViewer = lazy(() => import('./CollectionViewer'));
@@ -52,6 +51,7 @@ const SLOT_OF: Partial<Record<CollectionCategory, keyof EquippedCosmetics>> = { 
 
 export function ChristmasCollection() {
   const lang = useLanguage();
+  const t = useT();
   const save = useCollection((s) => s.save);
   const fresh = useCollection((s) => s.fresh);
   const season = useSeason();
@@ -124,22 +124,23 @@ export function ChristmasCollection() {
   // 进度条从 0 动画到当前值
   const [shownPct, setShownPct] = useState(0);
   useEffect(() => {
-    const t = window.setTimeout(() => setShownPct(pct), 60);
-    return () => window.clearTimeout(t);
+    const timer = window.setTimeout(() => setShownPct(pct), 60);
+    return () => window.clearTimeout(timer);
   }, [pct]);
 
   const items = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    const list = CHRISTMAS_COLLECTION.filter((x) => (filter === 'ALL' || x.category === filter) && (!needle || `${x.name} ${x.id} ${x.description} ${CATEGORY_INFO[x.category].zh}`.toLowerCase().includes(needle)));
+    const list = CHRISTMAS_COLLECTION.filter((x) => (filter === 'ALL' || x.category === filter) && (!needle || `${x.name} ${itemName(x, 'en')} ${x.id} ${x.description} ${itemDesc(x, 'en')} ${CATEGORY_INFO[x.category].zh} ${categoryName(x.category, 'en')}`.toLowerCase().includes(needle)));
     const have = (x: CollectionItem) => (x.id in collected ? 1 : 0);
     const rar = (x: CollectionItem) => RARITY_ORDER.indexOf(x.rarity);
+    const byName = (x: CollectionItem, y: CollectionItem) => (lang === 'zh-CN' ? x.name.localeCompare(y.name, 'zh') : itemName(x, lang).localeCompare(itemName(y, lang), 'en'));
     const near = (x: CollectionItem) => (counters && current ? unlockRatio(x, counters, collectedSet) : 0);
     return [...list].sort((a, b) => {
       switch (sort) {
         case 'NEAR':
-          return have(b) - have(a) || (have(a) ? (collected[b.id] ?? -1) - (collected[a.id] ?? -1) : near(b) - near(a)) || rar(a) - rar(b) || a.name.localeCompare(b.name, 'zh');
+          return have(b) - have(a) || (have(a) ? (collected[b.id] ?? -1) - (collected[a.id] ?? -1) : near(b) - near(a)) || rar(a) - rar(b) || byName(a, b);
         case 'RARITY':
-          return rar(b) - rar(a) || a.name.localeCompare(b.name, 'zh');
+          return rar(b) - rar(a) || byName(a, b);
         case 'NEWEST':
           return (collected[b.id] ?? -1) - (collected[a.id] ?? -1);
         case 'COLLECTED':
@@ -147,14 +148,14 @@ export function ChristmasCollection() {
         case 'LOCKED':
           return have(a) - have(b) || rar(a) - rar(b);
         case 'ALPHA':
-          return a.name.localeCompare(b.name, 'zh');
+          return byName(a, b);
       }
     });
-  }, [filter, sort, q, collected, collectedSet, counters, current]);
+  }, [filter, sort, q, collected, collectedSet, counters, current, lang]);
 
   const sel = selected ? ITEM_BY_ID.get(selected) ?? null : null;
   const showcase = viewKey ? (o.seasons[viewKey]?.showcase ?? []) : [];
-  const title = titleText(eq.title);
+  const title = equippedTitleText(eq.title, lang);
   const frame = (() => {
     const fx = eq.frame ? ITEM_BY_ID.get(eq.frame)?.effect : undefined;
     return fx?.kind === 'frame' ? fx.frame : null;
@@ -163,44 +164,45 @@ export function ChristmasCollection() {
   return (
     <div className="xc">
       {/* 顶部：季节、进度、里程碑 */}
-      <section className="xc-head" aria-label="圣诞收藏进度">
+      <section className="xc-head" aria-label={t('collection.xmas.progressLabel')}>
         <div className="xc-head-top">
           <div>
             <div className="xc-eyebrow">🎄 CHRISTMAS COLLECTION</div>
-            <h3 className="xc-title">圣诞收藏 {viewKey ? `· Christmas ${seasonYear(viewKey)}` : ''}</h3>
+            <h3 className="xc-title">{t('collection.xmas.title')} {viewKey ? `· Christmas ${seasonYear(viewKey)}` : ''}</h3>
             <div className="xc-status">
-              季节状态：<b>{current ? '进行中' : viewKey ? '已存档（ARCHIVED）' : '还没有开始'}</b> · 全部是纯装扮，不影响任何结果
+              {t('collection.xmas.statusLabel')}<b>{t(current ? 'collection.xmas.live' : viewKey ? 'collection.xmas.archived' : 'collection.xmas.notStarted')}</b>{t('collection.xmas.cosmeticAll')}
             </div>
           </div>
-          <div className="xc-count" aria-label={`已收集 ${count} / ${TOTAL_ITEMS}`}>
+          <div className="xc-count" aria-label={t('collection.xmas.countLabel', { n: count, total: TOTAL_ITEMS })}>
             <div className="xc-count-num">
               <b>{count}</b>
               <span>/ {TOTAL_ITEMS}</span>
             </div>
-            <small>已收集 · {pct}%</small>
+            <small>{t('collection.xmas.countPct', { pct })}</small>
           </div>
         </div>
-        <div className="xc-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="收藏进度">
+        <div className="xc-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={t('collection.xmas.barLabel')}>
           <i style={{ width: `${shownPct}%` }} />
         </div>
         <div className="xc-milestones">
           {MILESTONES.map((m) => {
             const ok = pct >= m.pct;
             const id = `milestone-${m.pct}`;
+            const msTitle = flairTitleName(m.title, lang);
             return (
               <button
                 key={m.pct}
                 type="button"
                 className={`xc-ms${ok ? ' ok' : ''}${eq.title === id ? ' on' : ''}`}
                 disabled={!ok}
-                title={ok ? `称号「${m.title}」：点击装备 / 取下` : `收藏达到 ${m.pct}% 解锁称号「${m.title}」`}
+                title={ok ? t('collection.xmas.msOn', { title: msTitle }) : t('collection.xmas.msOff', { pct: m.pct, title: msTitle })}
                 onClick={() => {
                   if (eq.title === id) (useCollection.getState().unequip('title'), sound.play('xmasUnequip'));
                   else if (viewKey && !useCollection.getState().equipMilestone(m.pct, viewKey)) sound.play('xmasEquip');
                   // 称号改变后由收藏跟踪器重新发送玩家资料（在线时其他玩家看得到）
                 }}
               >
-                <b>{m.pct}%</b> {ok ? m.title : '🔒'}
+                <b>{m.pct}%</b> {ok ? msTitle : '🔒'}
               </button>
             );
           })}
@@ -209,22 +211,22 @@ export function ChristmasCollection() {
 
       {/* 下一个目标：最接近解锁的一件（只读当前进度） */}
       {goal && (
-        <section className="xc-goal" aria-label="下一个目标">
+        <section className="xc-goal" aria-label={t('collection.xmas.nextGoal')}>
           {/* 和格子里一样：没解锁的物品不显示名字与图标（保留惊喜），只显示稀有度、条件与进度 */}
-          <button type="button" className={`xc-goal-item r-${goal.item.rarity.toLowerCase()}`} onClick={() => setSelected(goal.item.id)} aria-label="查看下一个目标的解锁条件">
+          <button type="button" className={`xc-goal-item r-${goal.item.rarity.toLowerCase()}`} onClick={() => setSelected(goal.item.id)} aria-label={t('collection.xmas.nextGoalView')}>
             <span className="xc-goal-icon" aria-hidden>
               🔒
             </span>
           </button>
           <div className="xc-goal-body">
-            <div className="xc-goal-eyebrow">下一个目标</div>
+            <div className="xc-goal-eyebrow">{t('collection.xmas.nextGoal')}</div>
             <b className="xc-goal-name">
-              ？？？ <small style={{ color: RARITY_INFO[goal.item.rarity].color }}>
-                {stars(goal.item.rarity)} {RARITY_INFO[goal.item.rarity].zh} · {CATEGORY_INFO[goal.item.category].zh}
+              {t('collection.xmas.hidden')} <small style={{ color: RARITY_INFO[goal.item.rarity].color }}>
+                {stars(goal.item.rarity)} {rarityName(goal.item.rarity, lang)} · {categoryName(goal.item.category, lang)}
               </small>
             </b>
-            <div className="xc-goal-cond">{conditionText(goal.item.unlock)}</div>
-            <div className="xc-goal-bar" role="progressbar" aria-valuemin={0} aria-valuemax={goal.need} aria-valuenow={goal.done} aria-label={`进度 ${goal.done} / ${goal.need}`}>
+            <div className="xc-goal-cond">{conditionLabel(goal.item.unlock, lang)}</div>
+            <div className="xc-goal-bar" role="progressbar" aria-valuemin={0} aria-valuemax={goal.need} aria-valuenow={goal.done} aria-label={t('collection.xmas.goalProgress', { done: goal.done, need: goal.need })}>
               <i style={{ width: `${goal.need > 0 ? Math.round((goal.done / goal.need) * 100) : 100}%` }} />
             </div>
             <small className="xc-goal-num">
@@ -233,45 +235,44 @@ export function ChristmasCollection() {
           </div>
           {goalWhere && (
             <Btn size="sm" className="xc-goal-go" onClick={goPlay}>
-              去玩 →
+              {t('collection.xmas.goPlay')}
             </Btn>
           )}
         </section>
       )}
 
       {/* 展示柜 */}
-      <section className="xc-showcase" aria-label="我的圣诞展示柜">
+      <section className="xc-showcase" aria-label={t('collection.xmas.showcase')}>
         <Avatar animal={animal} size="lg" frame={frame} />
         <div className="xc-show-body">
           <div className="xc-show-name">
             {animalName(animal.species, lang)}
             {title && <span className="flair-title">{title}</span>}
           </div>
-          <div className="xc-show-items" aria-label="精选物品">
-            {showcase.length ? showcase.map((id) => <span key={id} title={ITEM_BY_ID.get(id)?.name}>{ITEM_BY_ID.get(id)?.icon}</span>) : <small className="muted">在物品详情里“加入展示柜”（最多 6 件）</small>}
+          <div className="xc-show-items" aria-label={t('collection.xmas.featured')}>
+            {showcase.length ? showcase.map((id) => <span key={id} title={(() => { const it = ITEM_BY_ID.get(id); return it ? itemName(it, lang) : undefined; })()}>{ITEM_BY_ID.get(id)?.icon}</span>) : <small className="muted">{t('collection.xmas.showcaseHint')}</small>}
           </div>
           <div className="xc-show-meta">
-            {count} / {TOTAL_ITEMS} 已收集
+            {t('collection.xmas.showMeta', { n: count, total: TOTAL_ITEMS })}
           </div>
         </div>
       </section>
 
       {/* 筛选、排序、搜索 */}
       <div className="xc-tools">
-        <input className="xc-search" type="search" placeholder="搜索物品（如 lion、雪）" value={q} onChange={(e) => setQ(e.target.value)} aria-label="搜索圣诞物品" />
-        <select className="select xc-sort" value={sort} onChange={(e) => pickSort(e.target.value as Sort)} aria-label="排序">
-          <option value="NEAR">接近解锁优先</option>
-          <option value="RARITY">按稀有度</option>
-          <option value="NEWEST">最新收集</option>
-          <option value="COLLECTED">已收集优先</option>
-          <option value="LOCKED">未解锁优先</option>
-          <option value="ALPHA">按名称</option>
+        <input className="xc-search" type="search" placeholder={t('collection.xmas.search')} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t('collection.xmas.searchLabel')} />
+        <select className="select xc-sort" value={sort} onChange={(e) => pickSort(e.target.value as Sort)} aria-label={t('collection.xmas.sortLabel')}>
+          {SORTS.map((v) => (
+            <option key={v} value={v}>
+              {t(`collection.xmas.sort.${v}`)}
+            </option>
+          ))}
         </select>
       </div>
-      <div className="xc-filters" role="tablist" aria-label="类别">
+      <div className="xc-filters" role="tablist" aria-label={t('collection.xmas.categories')}>
         {(['ALL', ...(Object.keys(CATEGORY_INFO) as CollectionCategory[])] as Filter[]).map((f) => (
           <button key={f} type="button" role="tab" aria-selected={filter === f} className={filter === f ? 'on' : ''} onClick={() => setFilter(f)}>
-            {f === 'ALL' ? '全部' : `${CATEGORY_INFO[f].icon} ${CATEGORY_INFO[f].zh}`}
+            {f === 'ALL' ? t('collection.xmas.all') : `${CATEGORY_INFO[f].icon} ${categoryName(f, lang)}`}
           </button>
         ))}
       </div>
@@ -287,21 +288,21 @@ export function ChristmasCollection() {
               type="button"
               className={`xc-card r-${x.rarity.toLowerCase()}${have ? '' : ' locked'}`}
               onClick={() => setSelected(x.id)}
-              aria-label={have ? `${x.name}，${RARITY_INFO[x.rarity].zh}，已收集` : `未解锁的${CATEGORY_INFO[x.category].zh}，${RARITY_INFO[x.rarity].zh}`}
+              aria-label={have ? t('collection.xmas.cardHave', { name: itemName(x, lang), rarity: rarityName(x.rarity, lang) }) : t('collection.xmas.cardLocked', { category: categoryName(x.category, lang), rarity: rarityName(x.rarity, lang) })}
             >
               {isNew && <span className="xc-new">NEW</span>}
               <span className="xc-icon" aria-hidden>
                 {have ? x.icon : '🔒'}
               </span>
-              <span className="xc-name">{have ? x.name : '？？？'}</span>
+              <span className="xc-name">{have ? itemName(x, lang) : t('collection.xmas.hidden')}</span>
               <span className="xc-rar" style={{ color: RARITY_INFO[x.rarity].color }}>
-                {stars(x.rarity)} {RARITY_INFO[x.rarity].zh}
+                {stars(x.rarity)} {rarityName(x.rarity, lang)}
               </span>
-              <span className="xc-state">{have ? (isEquipped(x, eq, animal) ? '已装备' : '已收集') : '未解锁'}</span>
+              <span className="xc-state">{t(have ? (isEquipped(x, eq, animal) ? 'collection.xmas.equipped' : 'collection.xmas.collected') : 'collection.xmas.locked')}</span>
             </button>
           );
         })}
-        {!items.length && <div className="muted">没有找到符合的物品</div>}
+        {!items.length && <div className="muted">{t('collection.xmas.none')}</div>}
       </div>
 
       <Archive keys={seasonKeys} current={current} />
@@ -322,6 +323,8 @@ function isEquipped(x: CollectionItem, eq: EquippedCosmetics, animal: ReturnType
 }
 
 function ItemDetail({ item, have, counters, collectedSet, showcase, onClose }: { item: CollectionItem; have: boolean; counters: ReturnType<typeof seasonCounters> | null; collectedSet: Set<string>; showcase: string[]; onClose: () => void }) {
+  const lang = useLanguage();
+  const t = useT();
   const save = useCollection((s) => s.save);
   const animal = useProfile((s) => s.animal);
   const xp = useProfile((s) => s.xp);
@@ -344,65 +347,65 @@ function ItemDetail({ item, have, counters, collectedSet, showcase, onClose }: {
   }, [onClose]);
 
   const equip = () => {
-    if (speciesLocked) return toast(`先按等级解锁「${SPECIES_MAP[(fx as { species: keyof typeof SPECIES_MAP }).species].name}」这种动物`, 'error');
+    if (speciesLocked) return toast(t('collection.xmas.speciesLocked', { name: animalName((fx as { species: keyof typeof SPECIES_MAP }).species, lang) }), 'error');
     const err = useCollection.getState().equip(item.id);
-    if (err) return toast(err, 'error');
+    if (err) return toast(collectionErrorText(err, lang), 'error');
     sound.play('xmasEquip');
     net.updateProfile();
-    toast(`已装备「${item.name}」`, 'success');
+    toast(t('collection.xmas.equippedToast', { name: itemName(item, lang) }), 'success');
   };
   const inShow = showcase.includes(item.id);
   const toggleShow = () => {
     const next = inShow ? showcase.filter((x) => x !== item.id) : [...showcase, item.id];
-    if (!inShow && showcase.length >= 6) return toast('展示柜最多 6 件', 'error');
+    if (!inShow && showcase.length >= 6) return toast(t('collection.xmas.showcaseFull'), 'error');
     useCollection.getState().setShowcase(next);
   };
 
   return (
     <div className="xc-detail-backdrop" onClick={onClose}>
       <div ref={box} tabIndex={-1} className={`xc-detail r-${item.rarity.toLowerCase()}`} role="dialog" aria-modal="true" aria-labelledby="xc-detail-name" onClick={(e) => e.stopPropagation()}>
-        <button type="button" className="xc-close" onClick={onClose} aria-label="关闭">
+        <button type="button" className="xc-close" onClick={onClose} aria-label={t('collection.xmas.close')}>
           ✕
         </button>
         <div className="xc-preview">{have ? <Preview item={item} /> : <span className="xc-big" aria-hidden>🔒</span>}</div>
         <div className="xc-info">
           <div className="xc-rar" style={{ color: RARITY_INFO[item.rarity].color }}>
-            {stars(item.rarity)} {RARITY_INFO[item.rarity].zh} · {CATEGORY_INFO[item.category].icon} {CATEGORY_INFO[item.category].zh}
+            {stars(item.rarity)} {rarityName(item.rarity, lang)} · {CATEGORY_INFO[item.category].icon} {categoryName(item.category, lang)}
           </div>
-          <h3 id="xc-detail-name">{have ? item.name : '？？？'}</h3>
-          {have && <p>{item.description}</p>}
-          <p className="xc-cosmetic">纯装扮（COSMETIC ONLY）：不影响随机数、胜率、派彩或任何规则。</p>
+          <h3 id="xc-detail-name">{have ? itemName(item, lang) : t('collection.xmas.hidden')}</h3>
+          {have && <p>{itemDesc(item, lang)}</p>}
+          <p className="xc-cosmetic">{t('collection.xmas.cosmetic')}</p>
           <div className="xc-req">
-            <b>解锁条件：</b>
-            {conditionText(item.unlock)}
+            <b>{t('collection.xmas.requirement')}</b>
+            {conditionLabel(item.unlock, lang)}
             {!have && counters && (
               <span className="xc-req-p">
-                （{Math.min(done, need)} / {need}）
+                {t('collection.xmas.reqProgress', { done: Math.min(done, need), need })}
               </span>
             )}
-            {!counters && !have && <span className="xc-req-p">（圣诞季开始后计算）</span>}
+            {!counters && !have && <span className="xc-req-p">{t('collection.xmas.reqLater')}</span>}
           </div>
-          <div className="xc-status">状态：{have ? (on ? '已装备' : '已收集') : '未解锁'}</div>
+          <div className="xc-status">{t('collection.xmas.state', { state: t(have ? (on ? 'collection.xmas.equipped' : 'collection.xmas.collected') : 'collection.xmas.locked') })}</div>
           {have && (
             <div className="row wrap" style={{ gap: 8, marginTop: 10 }}>
               {(slot || fx.kind === 'animal' || fx.kind === 'outfit') &&
                 (on && slot ? (
                   <Btn kind="ghost" onClick={() => (useCollection.getState().unequip(slot), sound.play('xmasUnequip'), net.updateProfile())}>
-                    取下
+                    {t('collection.xmas.unequip')}
                   </Btn>
                 ) : (
                   <Btn kind="gold" disabled={on} onClick={equip}>
-                    {on ? '已装备' : '装备'}
+                    {t(on ? 'collection.xmas.equipped' : 'collection.xmas.equip')}
                   </Btn>
                 ))}
-              {fx.kind === 'auto' && <span className="muted small">圣诞季在这台机器自动使用</span>}
-              {fx.kind === 'emote' && <span className="muted small">已出现在牌桌的表情栏里；装备后排在第一个，并可在动物创建器里预览</span>}
+              {fx.kind === 'auto' && <span className="muted small">{t('collection.xmas.auto')}</span>}
+              {fx.kind === 'emote' && <span className="muted small">{t('collection.xmas.emoteNote')}</span>}
               <Btn kind="ghost" onClick={toggleShow}>
-                {inShow ? '移出展示柜' : '加入展示柜'}
+                {t(inShow ? 'collection.xmas.showRemove' : 'collection.xmas.showAdd')}
               </Btn>
             </div>
           )}
-          {speciesLocked && <p className="muted small">这种动物还需要按等级解锁；解锁之后就可以装备。</p>}
+          {speciesLocked && <p className="muted small">{t('collection.xmas.speciesNeedLevel')}</p>}
         </div>
       </div>
     </div>
@@ -411,6 +414,8 @@ function ItemDetail({ item, have, counters, collectedSet, showcase, onClose }: {
 
 /** 预览：动物 / 装扮用 3D（按需加载），牌背显示真实的牌背图，筹码 / 牌桌显示颜色，其他显示大图标 */
 function Preview({ item }: { item: CollectionItem }) {
+  const lang = useLanguage();
+  const t = useT();
   const fx = item.effect;
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
@@ -428,32 +433,33 @@ function Preview({ item }: { item: CollectionItem }) {
         <CollectionViewer effect={fx} />
       </Suspense>
     );
-  if (fx.kind === 'cardBack') return url ? <img className="xc-cardback" src={url} alt={`${item.name}的牌背`} /> : <span className="xc-big">{item.icon}</span>;
+  if (fx.kind === 'cardBack') return url ? <img className="xc-cardback" src={url} alt={t('collection.xmas.cardBackAlt', { name: itemName(item, lang) })} /> : <span className="xc-big">{item.icon}</span>;
   if (fx.kind === 'chip' && isChipSkin(fx.skin)) {
     const skin = CHIP_SKINS[fx.skin];
     return (
-      <div className="xc-chips" aria-label={`${skin.name}的颜色`}>
+      <div className="xc-chips" aria-label={t('collection.xmas.chipColors', { name: chipSkinName(fx.skin, lang) })}>
         {[1, 5, 25, 100, 500].map((v) => (
           <i key={v} style={{ background: skin.colors[v] ?? '#888' }} />
         ))}
       </div>
     );
   }
-  if (fx.kind === 'table' && isTableTheme(fx.theme)) return <div className="xc-felt" style={{ background: `radial-gradient(circle at 50% 40%, ${TABLE_THEMES[fx.theme].felt}, #050505)`, borderColor: TABLE_THEMES[fx.theme].rail }} aria-label={`${TABLE_THEMES[fx.theme].name}的桌布`} />;
+  if (fx.kind === 'table' && isTableTheme(fx.theme)) return <div className="xc-felt" style={{ background: `radial-gradient(circle at 50% 40%, ${TABLE_THEMES[fx.theme].felt}, #050505)`, borderColor: TABLE_THEMES[fx.theme].rail }} aria-label={t('collection.xmas.feltLabel', { name: tableThemeName(fx.theme, lang) })} />;
   if (fx.kind === 'frame') return <Avatar animal={useProfile.getState().animal} size="lg" frame={fx.frame} />;
-  if (fx.kind === 'title') return <span className="flair-title big">{fx.title}</span>;
+  if (fx.kind === 'title') return <span className="flair-title big">{flairTitleName(fx.title, lang) || fx.title}</span>;
   if (fx.kind === 'vfx') return <span className="xc-big xc-vfx" style={{ color: fx.color, textShadow: `0 0 24px ${fx.color}` }}>{item.icon}</span>;
   return <span className="xc-big">{item.icon}</span>;
 }
 
 /** 往年的收藏（不会消失） */
 function Archive({ keys, current }: { keys: string[]; current: string | null }) {
+  const t = useT();
   const save = useCollection((s) => s.save);
   const past = keys.filter((k) => k !== current);
   if (!past.length) return null;
   return (
-    <section className="xc-archive" aria-label="往年的圣诞收藏">
-      <h4>📚 季节存档</h4>
+    <section className="xc-archive" aria-label={t('collection.xmas.archive')}>
+      <h4>{t('collection.xmas.archiveTitle')}</h4>
       {past.map((k) => {
         const n = Object.keys(collectedIn(k, save)).length;
         const pct = completion(n);
@@ -461,7 +467,7 @@ function Archive({ keys, current }: { keys: string[]; current: string | null }) 
           <div key={k} className="xc-arch-row">
             <b>Christmas {seasonYear(k)}</b>
             <span>
-              {n} / {TOTAL_ITEMS} · {pct}% · 里程碑 {MILESTONES.filter((m) => pct >= m.pct).length} / {MILESTONES.length}
+              {t('collection.xmas.archiveRow', { n, total: TOTAL_ITEMS, pct, ms: MILESTONES.filter((m) => pct >= m.pct).length, msTotal: MILESTONES.length })}
             </span>
           </div>
         );

@@ -11,6 +11,7 @@ import type { ItemEffect } from '../../core/season/collection';
 import type { AnimName } from '../../store/fxStore';
 import { prefersReducedMotion } from '../../utils/reducedMotion';
 import { XMAS_EMOTE_BY_EMOJI } from '../../core/season/christmasEmotes';
+import { useT } from '../../i18n';
 
 function Snow() {
   const ref = useRef<THREE.Points>(null);
@@ -41,6 +42,7 @@ function Snow() {
 }
 
 export default function CollectionViewer({ effect }: { effect: ItemEffect }) {
+  const t = useT();
   const mine = useProfile((s) => s.animal);
   const config = useMemo(() => {
     if (effect.kind === 'animal') return christmasOutfitFor({ ...mine, species: effect.species });
@@ -67,19 +69,19 @@ export default function CollectionViewer({ effect }: { effect: ItemEffect }) {
         <Snow />
         <OrbitControls enablePan={false} minDistance={2.2} maxDistance={5.5} target={[0, 0.9, 0]} maxPolarAngle={Math.PI * 0.55} />
       </Canvas>
-      <div className="xc-viewer-actions" role="group" aria-label="预览动作">
+      <div className="xc-viewer-actions" role="group" aria-label={t('collection.xmas.previewActions')}>
         <button type="button" onClick={() => setAnim(null)}>
-          待机
+          {t('collection.xmas.idle')}
         </button>
         <button type="button" onClick={() => play('xmasVictory')}>
-          胜利
+          {t('collection.xmas.victory')}
         </button>
         <button type="button" onClick={() => play('xmasGreet')}>
-          圣诞问候
+          {t('collection.xmas.greet')}
         </button>
         {emoteAnim && (
           <button type="button" onClick={() => play(emoteAnim)}>
-            播放表情
+            {t('collection.xmas.playEmote')}
           </button>
         )}
       </div>

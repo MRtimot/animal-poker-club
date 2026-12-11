@@ -6,14 +6,15 @@ import { COLLECTION_TAB_KEY } from './CollectionReveal';
 import { ChristmasCollection } from './ChristmasCollection';
 import { useProfile } from '../../store/profileStore';
 import { RARITY_COLOR, RARITY_NAME, SPECIES } from '../../core/player/profile';
-import { ACHIEVEMENTS, isSpeciesUnlocked, levelFromXp, unlockText } from '../../progress/progression';
-import { HAND_NAME } from '../../core/poker/handEvaluator';
+import { ACHIEVEMENTS, isSpeciesUnlocked, levelFromXp } from '../../progress/progression';
+import type { HandCategory } from '../../core/poker/handEvaluator';
 import { Avatar, BackButton, Btn, LevelBar, Seg } from '../common/ui';
 import { formatChips } from '../../utils/format';
 import { BlackjackStatsGrid } from '../blackjack/BlackjackStats';
 import { BaccaratStatsGrid } from '../baccarat/BaccaratStats';
 import { SlotStatsGrid } from '../slot/SlotStats';
-import { timeAgo, useLanguage } from '../../i18n';
+import { timeAgo, useLanguage, useT } from '../../i18n';
+import { achievementDesc, achievementName, handName, lookName, speciesDesc, unlockLabel } from '../common/gameText';
 import { animalName } from '../../i18n/names';
 
 type Tab = 'xmas' | 'dex' | 'chars' | 'ach' | 'stats';
@@ -21,6 +22,7 @@ const TABS: Tab[] = ['xmas', 'dex', 'chars', 'ach', 'stats'];
 
 export function CollectionScreen() {
   const lang = useLanguage();
+  const t = useT();
   const setScreen = useGame((s) => s.setScreen);
   const toast = useGame((s) => s.toast);
   const p = useProfile();
@@ -29,17 +31,17 @@ export function CollectionScreen() {
   const xcCount = useCollection((s) => ownedAll(s.save).size);
   const [tab, setTabState] = useState<Tab>(() => {
     try {
-      const t = sessionStorage.getItem(COLLECTION_TAB_KEY) as Tab | null;
-      if (t && TABS.includes(t)) return t;
+      const saved = sessionStorage.getItem(COLLECTION_TAB_KEY) as Tab | null;
+      if (saved && TABS.includes(saved)) return saved;
     } catch {
       /* 忽略 */
     }
     return useSeason.getState().active === 'christmas' ? 'xmas' : 'dex';
   });
-  const setTab = (t: Tab) => {
-    setTabState(t);
+  const setTab = (next: Tab) => {
+    setTabState(next);
     try {
-      sessionStorage.setItem(COLLECTION_TAB_KEY, t);
+      sessionStorage.setItem(COLLECTION_TAB_KEY, next);
     } catch {
       /* 忽略 */
     }
@@ -48,22 +50,22 @@ export function CollectionScreen() {
 
   return (
     <div className="screen collection">
-      <BackButton onClick={() => setScreen('home')} label="首页" />
+      <BackButton onClick={() => setScreen('home')} label={t('collection.screen.home')} />
       <div className="panel">
         <div style={{ padding: '18px 18px 0' }}>
           <div className="row wrap" style={{ marginBottom: 12 }}>
-            <h2 className="grow">📚 我的收藏</h2>
+            <h2 className="grow">{t('collection.screen.title')}</h2>
             <div style={{ minWidth: 260 }}>
               <LevelBar />
             </div>
           </div>
           <Seg
             options={[
-              { value: 'xmas', label: `🎄 圣诞收藏 ${xcCount}/${TOTAL_ITEMS}` },
-              { value: 'dex', label: `动物图鉴 ${unlocked}/${SPECIES.length}` },
-              { value: 'chars', label: `我的角色 ${p.characters.length}` },
-              { value: 'ach', label: `成就 ${Object.keys(p.achievements).length}/${ACHIEVEMENTS.length}` },
-              { value: 'stats', label: '统计' },
+              { value: 'xmas', label: t('collection.screen.tab.xmas', { n: xcCount, total: TOTAL_ITEMS }) },
+              { value: 'dex', label: t('collection.screen.tab.dex', { n: unlocked, total: SPECIES.length }) },
+              { value: 'chars', label: t('collection.screen.tab.chars', { n: p.characters.length }) },
+              { value: 'ach', label: t('collection.screen.tab.ach', { n: Object.keys(p.achievements).length, total: ACHIEVEMENTS.length }) },
+              { value: 'stats', label: t('collection.screen.tab.stats') },
             ]}
             value={tab}
             onChange={setTab}
@@ -75,21 +77,21 @@ export function CollectionScreen() {
             <>
               {(['common', 'rare', 'epic', 'legendary'] as const).map((r) => (
                 <div key={r} style={{ marginBottom: 18 }}>
-                  <h3 style={{ color: RARITY_COLOR[r], marginBottom: 10 }}>{RARITY_NAME[r]}</h3>
+                  <h3 style={{ color: RARITY_COLOR[r], marginBottom: 10 }}>{lookName('rarity', { id: r, name: RARITY_NAME[r] }, lang)}</h3>
                   <div className="dex-grid">
                     {SPECIES.filter((s) => s.rarity === r).map((s) => {
                       const ok = isSpeciesUnlocked(s.id, level, p.achievements);
                       return (
                         <div key={s.id} className={`dex-card ${ok ? '' : 'locked'}`} style={{ borderColor: ok ? RARITY_COLOR[r] + '88' : 'transparent' }}>
                           <div className="e">{s.emoji}</div>
-                          <div style={{ fontWeight: 800 }}>{s.name}</div>
+                          <div style={{ fontWeight: 800 }}>{animalName(s.id, lang)}</div>
                           <div className="rar" style={{ color: RARITY_COLOR[r] }}>
-                            {RARITY_NAME[r]}
+                            {lookName('rarity', { id: r, name: RARITY_NAME[r] }, lang)}
                           </div>
-                          <div className="desc">{ok ? s.desc : `🔒 ${unlockText(s.id)}`}</div>
+                          <div className="desc">{ok ? speciesDesc(s.id, lang) : `🔒 ${unlockLabel(s.id, lang)}`}</div>
                           {ok && (
                             <div className="small gold" style={{ marginTop: 4 }}>
-                              胜利 {p.stats.speciesWins[s.id] ?? 0} 次
+                              {t('collection.screen.speciesWins', { n: p.stats.speciesWins[s.id] ?? 0 })}
                             </div>
                           )}
                         </div>
@@ -98,13 +100,13 @@ export function CollectionScreen() {
                   </div>
                 </div>
               ))}
-              <p className="small muted">通过游戏进度、等级与成就解锁动物，不涉及任何真钱购买。</p>
+              <p className="small muted">{t('collection.screen.dexNote')}</p>
             </>
           )}
 
           {tab === 'chars' && (
             <>
-              {p.characters.length === 0 && <p className="muted">还没有保存的角色。去「动物创建器」打造一只属于你的动物吧！</p>}
+              {p.characters.length === 0 && <p className="muted">{t('collection.screen.noChars')}</p>}
               {p.characters.map((c) => (
                 <div className="member" key={c.id}>
                   <Avatar animal={c.animal} />
@@ -118,33 +120,33 @@ export function CollectionScreen() {
                     size="sm"
                     onClick={() => {
                       p.useCharacter(c.id);
-                      toast(`已切换为「${c.name}」`, 'success');
+                      toast(t('collection.screen.switched', { name: c.name }), 'success');
                     }}
                   >
-                    使用
+                    {t('collection.screen.use')}
                   </Btn>
                   <Btn size="sm" kind="ghost" onClick={() => p.deleteCharacter(c.id)}>
-                    删除
+                    {t('collection.screen.delete')}
                   </Btn>
                 </div>
               ))}
               <Btn kind="pink" onClick={() => setScreen('creator')}>
-                🐾 打开动物创建器
+                {t('collection.screen.openCreator')}
               </Btn>
             </>
           )}
 
           {tab === 'ach' &&
             ACHIEVEMENTS.map((a) => {
-              const t = p.achievements[a.id];
+              const at = p.achievements[a.id];
               return (
-                <div key={a.id} className={`ach ${t ? '' : 'locked'}`}>
+                <div key={a.id} className={`ach ${at ? '' : 'locked'}`}>
                   <div className="i">{a.icon}</div>
                   <div className="grow">
-                    <div style={{ fontWeight: 800 }}>{a.name}</div>
-                    <div className="small muted">{a.desc}</div>
+                    <div style={{ fontWeight: 800 }}>{achievementName(a.id, lang)}</div>
+                    <div className="small muted">{achievementDesc(a.id, lang)}</div>
                   </div>
-                  <div className="small">{t ? <span className="gold">✔ {timeAgo(t)}</span> : <span className="muted">未达成</span>}</div>
+                  <div className="small">{at ? <span className="gold">✔ {timeAgo(at)}</span> : <span className="muted">{t('collection.screen.notDone')}</span>}</div>
                 </div>
               );
             })}
@@ -153,18 +155,18 @@ export function CollectionScreen() {
             <>
               <div className="stat-grid" style={{ marginBottom: 18 }}>
                 {[
-                  ['完成局数', p.stats.handsPlayed],
-                  ['获胜局数', p.stats.handsWon],
-                  ['胜率', p.stats.handsPlayed ? Math.round((p.stats.handsWon / p.stats.handsPlayed) * 100) + '%' : '0%'],
-                  ['当前连胜', p.stats.currentStreak],
-                  ['最高连胜', p.stats.bestStreak],
-                  ['全押获胜', p.stats.allInWins],
-                  ['最大底池', formatChips(p.stats.biggestPot)],
-                  ['最好牌型', p.stats.bestHand >= 0 ? HAND_NAME[p.stats.bestHand as 0] : '—'],
-                  ['比赛场次', p.stats.gamesPlayed],
-                  ['冠军次数', p.stats.gamesWon],
-                  ['在线局数', p.stats.onlineHands],
-                  ['总经验', p.xp],
+                  [t('collection.screen.stat.hands'), p.stats.handsPlayed],
+                  [t('collection.screen.stat.handsWon'), p.stats.handsWon],
+                  [t('collection.screen.stat.winRate'), p.stats.handsPlayed ? Math.round((p.stats.handsWon / p.stats.handsPlayed) * 100) + '%' : '0%'],
+                  [t('collection.screen.stat.streak'), p.stats.currentStreak],
+                  [t('collection.screen.stat.bestStreak'), p.stats.bestStreak],
+                  [t('collection.screen.stat.allInWins'), p.stats.allInWins],
+                  [t('collection.screen.stat.biggestPot'), formatChips(p.stats.biggestPot)],
+                  [t('collection.screen.stat.bestHand'), p.stats.bestHand >= 0 ? handName(p.stats.bestHand as HandCategory, lang) : '—'],
+                  [t('collection.screen.stat.games'), p.stats.gamesPlayed],
+                  [t('collection.screen.stat.titles'), p.stats.gamesWon],
+                  [t('collection.screen.stat.online'), p.stats.onlineHands],
+                  [t('collection.screen.stat.xp'), p.xp],
                 ].map(([k, v]) => (
                   <div className="stat" key={k as string}>
                     <b>{v}</b>
@@ -175,17 +177,17 @@ export function CollectionScreen() {
               <BlackjackStatsGrid s={p.stats.blackjack} />
               <BaccaratStatsGrid s={p.stats.baccarat} />
               <SlotStatsGrid s={p.stats.slot} />
-              <h3 style={{ marginBottom: 10 }}>最近游戏</h3>
-              {p.recent.length === 0 && <p className="muted">暂无记录</p>}
+              <h3 style={{ marginBottom: 10 }}>{t('collection.screen.recent')}</h3>
+              {p.recent.length === 0 && <p className="muted">{t('collection.screen.noRecent')}</p>}
               {p.recent.map((r, i) => (
                 <div key={i} className="rank-row">
                   <div className="place">{r.place === 1 ? '🥇' : r.place === 2 ? '🥈' : r.place === 3 ? '🥉' : r.place}</div>
                   <div className="grow">
                     <div style={{ fontWeight: 700 }}>
-                      {r.mode === 'online' ? '在线房间' : 'AI 对战'} · {r.players} 人
+                      {t('collection.screen.recentPlayers', { mode: t(r.mode === 'online' ? 'collection.screen.recentOnline' : 'collection.screen.recentAI'), n: r.players })}
                     </div>
                     <div className="small muted">
-                      {r.hands} 手牌 · 剩余 {formatChips(r.chips)} 筹码 · {timeAgo(r.time)}
+                      {t('collection.screen.recentLine', { hands: r.hands, chips: formatChips(r.chips), ago: timeAgo(r.time) })}
                     </div>
                   </div>
                 </div>

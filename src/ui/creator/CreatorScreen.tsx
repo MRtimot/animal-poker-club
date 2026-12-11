@@ -25,34 +25,20 @@ import { useCollection, equipped } from '../../store/collectionStore';
 import { voice } from '../../audio/voice';
 import { CREATOR_SPEAKER } from '../../three/scenes/ShowcaseScenes';
 import { nicknameError } from '../../core/account/types';
-import { useLanguage, useT } from '../../i18n';
+import { getLanguage, t, useLanguage, useT } from '../../i18n';
 import { animalName } from '../../i18n/names';
-import { dialogueForLanguage } from '../../i18n/dialogue';
+import { previewDialogue } from '../../i18n/dialogue';
+import { EN_NAME_IDEAS } from '../../i18n/messages/look';
+import { lookName, nicknameErrorText, personaCatchphrase, personaSpeaking, personaTraits, speciesDesc, unlockLabel, type LookKind } from '../common/gameText';
 
+// 标签名见 account.creator.tab，动作名见 account.creator.anim（中文与原来相同）
 type Tab = 'species' | 'look' | 'face' | 'outfit' | 'hat' | 'glasses' | 'acc' | 'voice';
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'species', label: '动物' },
-  { id: 'look', label: '外观' },
-  { id: 'face', label: '面部' },
-  { id: 'outfit', label: '服装' },
-  { id: 'hat', label: '帽子' },
-  { id: 'glasses', label: '眼镜' },
-  { id: 'acc', label: '配件' },
-  { id: 'voice', label: '声音' },
-];
+const TABS: Tab[] = ['species', 'look', 'face', 'outfit', 'hat', 'glasses', 'acc', 'voice'];
 
-const PREVIEW_ANIMS: { name: AnimName; label: string }[] = [
-  { name: 'wave', label: '👋 挥手' },
-  { name: 'happy', label: '😊 开心' },
-  { name: 'win', label: '🏆 胜利' },
-  { name: 'lose', label: '😩 失败' },
-  { name: 'angry', label: '😠 生气' },
-  { name: 'surprised', label: '😮 惊讶' },
-  { name: 'nervous', label: '😰 紧张' },
-  { name: 'allin', label: '💥 全押' },
-  { name: 'laugh', label: '😂 大笑' },
-  { name: 'talk', label: '💬 说话' },
-];
+const PREVIEW_ANIMS = ['wave', 'happy', 'win', 'lose', 'angry', 'surprised', 'nervous', 'allin', 'laugh', 'talk'] as const satisfies readonly AnimName[];
+
+/** 名字建议：中文用原来的 NAME_IDEAS，英文用英文建议（只是建议，玩家取的名字原样保存） */
+const nameIdeas = (lang = getLanguage()) => (lang === 'zh-CN' ? NAME_IDEAS : EN_NAME_IDEAS);
 
 export function CreatorScreen({ onAnim }: { onAnim: (a: { name: AnimName; start: number }) => void }) {
   const lang = useLanguage();
@@ -69,6 +55,7 @@ export function CreatorScreen({ onAnim }: { onAnim: (a: { name: AnimName; start:
   const level = levelFromXp(xp);
   const [tab, setTab] = useState<Tab>('species');
   const signedIn = useAccount((s) => s.status === 'signedIn');
+  const tr = useT();
 
   const patch = (p: Partial<AnimalConfig>) => {
     setAnimal({ ...animal, ...p });
@@ -76,8 +63,8 @@ export function CreatorScreen({ onAnim }: { onAnim: (a: { name: AnimName; start:
   };
   const unlockedSpecies = SPECIES.filter((s) => isSpeciesUnlocked(s.id, level, achievements)).map((s) => s.id);
 
-  const options = <T extends string>(list: readonly { id: T; name: string }[], key: keyof AnimalConfig) => (
-    <Seg options={list.map((o) => ({ value: o.id, label: o.name }))} value={animal[key] as T} onChange={(v) => patch({ [key]: v } as any)} />
+  const options = <T extends string>(list: readonly { id: T; name: string }[], key: keyof AnimalConfig, kind: LookKind) => (
+    <Seg options={list.map((o) => ({ value: o.id, label: lookName(kind, o, lang) }))} value={animal[key] as T} onChange={(v) => patch({ [key]: v } as any)} />
   );
 
   const play = (n: AnimName) => onAnim({ name: n, start: performance.now() / 1000 });
@@ -87,14 +74,14 @@ export function CreatorScreen({ onAnim }: { onAnim: (a: { name: AnimName; start:
 
   return (
     <>
-      <BackButton onClick={() => setScreen('home')} label="首页" />
-      <div className="preview-name">{name || '给你的动物取个名字'}</div>
+      <BackButton onClick={() => setScreen('home')} label={tr('account.creator.home')} />
+      <div className="preview-name">{name || tr('account.creator.namePrompt')}</div>
       <div className="screen creator">
         <div className="panel creator-left">
           <div className="tabs">
-            {TABS.map((t) => (
-              <button key={t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)}>
-                {t.label}
+            {TABS.map((id) => (
+              <button key={id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>
+                {tr(`account.creator.tab.${id}`)}
               </button>
             ))}
           </div>
@@ -109,19 +96,19 @@ export function CreatorScreen({ onAnim }: { onAnim: (a: { name: AnimName; start:
                       className={`species-btn ${animal.species === s.id ? 'on' : ''} ${ok ? '' : 'locked'}`}
                       onClick={() => {
                         if (!ok) {
-                          toast(`🔒 ${s.name}：${unlockText(s.id)}`);
+                          toast(tr('account.creator.lockedToast', { name: lang === 'zh-CN' ? s.name : animalName(s.id, lang), unlock: lang === 'zh-CN' ? unlockText(s.id) : unlockLabel(s.id, lang) }));
                           return;
                         }
                         patch({ species: s.id, furColor: 'default', ears: 'default' });
                         play('wave');
                       }}
-                      title={ok ? s.desc : unlockText(s.id)}
+                      title={ok ? speciesDesc(s.id, lang) : lang === 'zh-CN' ? unlockText(s.id) : unlockLabel(s.id, lang)}
                     >
                       {!ok && <span className="lock">🔒</span>}
                       <span className="e">{s.emoji}</span>
                       <span className="n">{animalName(s.id, lang)}</span>
                       <span className="r" style={{ color: RARITY_COLOR[s.rarity] }}>
-                        {RARITY_NAME[s.rarity]}
+                        {lookName('rarity', { id: s.rarity, name: RARITY_NAME[s.rarity] }, lang)}
                       </span>
                     </button>
                   );
@@ -132,7 +119,7 @@ export function CreatorScreen({ onAnim }: { onAnim: (a: { name: AnimName; start:
             {tab === 'look' && (
               <>
                 <div className="field">
-                  <label>毛色</label>
+                  <label>{tr('account.creator.fur')}</label>
                   <div className="swatches">
                     {FUR_COLORS.map((f) => (
                       <div key={f.id}>
@@ -140,31 +127,31 @@ export function CreatorScreen({ onAnim }: { onAnim: (a: { name: AnimName; start:
                           className={`swatch ${animal.furColor === f.id ? 'on' : ''}`}
                           style={{ background: f.hex || `conic-gradient(${SPECIES_MAP[animal.species].color} 0 50%, #fff 0)` }}
                           onClick={() => patch({ furColor: f.id })}
-                          title={f.name}
+                          title={lookName('fur', f, lang)}
                         />
-                        <div className="swatch-label">{f.name}</div>
+                        <div className="swatch-label">{lookName('fur', f, lang)}</div>
                       </div>
                     ))}
                   </div>
                 </div>
                 <div className="field">
-                  <label>眼睛颜色</label>
+                  <label>{tr('account.creator.eyeColor')}</label>
                   <div className="swatches">
                     {EYE_COLORS.map((f) => (
                       <div key={f.id}>
                         <div className={`swatch ${animal.eyeColor === f.id ? 'on' : ''}`} style={{ background: f.hex }} onClick={() => patch({ eyeColor: f.id })} />
-                        <div className="swatch-label">{f.name}</div>
+                        <div className="swatch-label">{lookName('eye', f, lang)}</div>
                       </div>
                     ))}
                   </div>
                 </div>
                 <div className="field">
-                  <label>眼睛大小：{Math.round(animal.eyeSize * 100)}%</label>
+                  <label>{tr('account.creator.eyeSize', { n: Math.round(animal.eyeSize * 100) })}</label>
                   <input className="range" type="range" min={0.7} max={1.4} step={0.05} value={animal.eyeSize} onChange={(e) => setAnimal({ ...animal, eyeSize: Number(e.target.value) })} />
                 </div>
                 <div className="field">
-                  <label>耳朵</label>
-                  {options(EAR_STYLES, 'ears')}
+                  <label>{tr('account.creator.ears')}</label>
+                  {options(EAR_STYLES, 'ears', 'ears')}
                 </div>
               </>
             )}
@@ -172,20 +159,20 @@ export function CreatorScreen({ onAnim }: { onAnim: (a: { name: AnimName; start:
             {tab === 'face' && (
               <>
                 <div className="field">
-                  <label>表情</label>
-                  {options(EXPRESSIONS, 'expression')}
+                  <label>{tr('account.creator.expression')}</label>
+                  {options(EXPRESSIONS, 'expression', 'expression')}
                 </div>
                 <div className="field">
-                  <label>眉毛</label>
-                  {options(EYEBROWS, 'eyebrows')}
+                  <label>{tr('account.creator.eyebrows')}</label>
+                  {options(EYEBROWS, 'eyebrows', 'eyebrows')}
                 </div>
                 <div className="field">
-                  <label>嘴巴</label>
-                  {options(MOUTHS, 'mouth')}
+                  <label>{tr('account.creator.mouth')}</label>
+                  {options(MOUTHS, 'mouth', 'mouth')}
                 </div>
                 <div className="field">
-                  <label>脸型</label>
-                  {options(FACE_SHAPES, 'face')}
+                  <label>{tr('account.creator.face')}</label>
+                  {options(FACE_SHAPES, 'face', 'face')}
                 </div>
               </>
             )}
@@ -193,11 +180,11 @@ export function CreatorScreen({ onAnim }: { onAnim: (a: { name: AnimName; start:
             {tab === 'outfit' && (
               <>
                 <div className="field">
-                  <label>服装</label>
-                  {options(OUTFITS, 'outfit')}
+                  <label>{tr('account.creator.outfit')}</label>
+                  {options(OUTFITS, 'outfit', 'outfit')}
                 </div>
                 <div className="field">
-                  <label>服装 / 配件主色</label>
+                  <label>{tr('account.creator.outfitColor')}</label>
                   <div className="swatches">
                     {OUTFIT_COLORS.map((c) => (
                       <div key={c} className={`swatch ${animal.outfitColor === c ? 'on' : ''}`} style={{ background: c }} onClick={() => patch({ outfitColor: c })} />
@@ -208,20 +195,20 @@ export function CreatorScreen({ onAnim }: { onAnim: (a: { name: AnimName; start:
             )}
             {tab === 'hat' && (
               <div className="field">
-                <label>帽子</label>
-                {options(HATS, 'hat')}
+                <label>{tr('account.creator.hat')}</label>
+                {options(HATS, 'hat', 'hat')}
               </div>
             )}
             {tab === 'glasses' && (
               <div className="field">
-                <label>眼镜</label>
-                {options(GLASSES, 'glasses')}
+                <label>{tr('account.creator.glasses')}</label>
+                {options(GLASSES, 'glasses', 'glasses')}
               </div>
             )}
             {tab === 'acc' && (
               <div className="field">
-                <label>特殊配件</label>
-                {options(ACCESSORIES, 'accessory')}
+                <label>{tr('account.creator.accessory')}</label>
+                {options(ACCESSORIES, 'accessory', 'accessory')}
               </div>
             )}
             {tab === 'voice' && <VoiceTab animal={animal} name={name} onChange={(a) => setAnimal(a)} />}
@@ -230,40 +217,40 @@ export function CreatorScreen({ onAnim }: { onAnim: (a: { name: AnimName; start:
 
         <div className="panel creator-right">
           <div className="field creator-name-field" style={{ marginBottom: 4 }}>
-            <label htmlFor="creator-name">动物名字（显示在头顶）</label>
-            <input id="creator-name" className="input" value={name} maxLength={12} placeholder="例如：小橘" onChange={(e) => setName(e.target.value)} />
+            <label htmlFor="creator-name">{tr('account.creator.nameLabel')}</label>
+            <input id="creator-name" className="input" value={name} maxLength={12} placeholder={tr('account.creator.namePlaceholder')} onChange={(e) => setName(e.target.value)} />
             {nicknameError(name) && (
               <div className="small err-text" style={{ marginTop: 4 }}>
                 {/* 游客可以在本机使用这个名字，但在线房间会改用系统分配的名字：提前告诉玩家，而不是进房间后才发现名字变了 */}
-                {nicknameError(name)}
-                {signedIn ? '（不会保存）' : '（在线房间里会显示为系统分配的名字）'}
+                {nicknameErrorText(nicknameError(name))}
+                {signedIn ? tr('account.creator.notSaved') : tr('account.creator.systemName')}
               </div>
             )}
           </div>
           <div className="name-ideas">
-            {NAME_IDEAS.slice(0, 8).map((n) => (
+            {nameIdeas(lang).slice(0, 8).map((n) => (
               <button key={n} onClick={() => setName(n)}>
                 {n}
               </button>
             ))}
           </div>
-          <div className="small muted hide-sm">试试动作：</div>
+          <div className="small muted hide-sm">{tr('account.creator.tryAnims')}</div>
           <div className="anim-buttons">
             {PREVIEW_ANIMS.map((a) => (
-              <button key={a.name} className="btn btn-ghost btn-sm" onClick={() => play(a.name)}>
-                {a.label}
+              <button key={a} className="btn btn-ghost btn-sm" onClick={() => play(a)}>
+                {tr(`account.creator.anim.${a}`)}
               </button>
             ))}
           </div>
           {xmas && (
             <>
-              <div className="small muted hide-sm">圣诞动作：</div>
+              <div className="small muted hide-sm">{tr('account.creator.xmasAnims')}</div>
               <div className="anim-buttons">
                 <button className="btn btn-ghost btn-sm" onClick={() => play('xmasGreet')}>
-                  🎅 圣诞问候
+                  {tr('account.creator.xmasGreet')}
                 </button>
                 <button className="btn btn-ghost btn-sm" onClick={() => play('xmasVictory')}>
-                  🏆 圣诞胜利
+                  {tr('account.creator.xmasVictory')}
                 </button>
                 <button
                   className="btn btn-ghost btn-sm"
@@ -273,11 +260,11 @@ export function CreatorScreen({ onAnim }: { onAnim: (a: { name: AnimName; start:
                     christmasAnimals.mark(CREATOR_SPEAKER, 'CHRISTMAS_BIG_WIN', 4);
                   }}
                 >
-                  ✨ 大奖庆祝
+                  {tr('account.creator.bigWin')}
                 </button>
                 {xmasEmote && (
                   <button className="btn btn-ghost btn-sm" onClick={() => play(xmasEmote.animation)}>
-                    {xmasEmote.emoji} {xmasEmote.name}
+                    {xmasEmote.emoji} {lookName('emote', xmasEmote, lang)}
                   </button>
                 )}
               </div>
@@ -290,11 +277,12 @@ export function CreatorScreen({ onAnim }: { onAnim: (a: { name: AnimName; start:
               className="grow"
               onClick={() => {
                 setAnimal(randomAnimal(Math.random, unlockedSpecies));
-                setName(NAME_IDEAS[Math.floor(Math.random() * NAME_IDEAS.length)]);
+                const ideas = nameIdeas(lang);
+                setName(ideas[Math.floor(Math.random() * ideas.length)]);
                 play('happy');
               }}
             >
-              🎲 随机生成
+              {tr('account.creator.random')}
             </Btn>
             {xmas && (
               <Btn
@@ -306,7 +294,7 @@ export function CreatorScreen({ onAnim }: { onAnim: (a: { name: AnimName; start:
                   play('happy');
                 }}
               >
-                🎄 圣诞系列
+                {tr('account.creator.xmasSet')}
               </Btn>
             )}
             <Btn
@@ -317,7 +305,7 @@ export function CreatorScreen({ onAnim }: { onAnim: (a: { name: AnimName; start:
                 setAnimal({ ...DEFAULT_ANIMAL, species: unlockedSpecies.includes(animal.species) ? animal.species : 'cat' });
               }}
             >
-              ↺ 重新设置
+              {tr('account.creator.reset')}
             </Btn>
           </div>
           <div className="row creator-main">
@@ -325,30 +313,30 @@ export function CreatorScreen({ onAnim }: { onAnim: (a: { name: AnimName; start:
               kind="ghost"
               className="grow"
               onClick={() => {
-                if (!name.trim()) return toast('请先给动物取个名字', 'error');
+                if (!name.trim()) return toast(tr('account.creator.needName'), 'error');
                 const c = save();
                 net.updateProfile();
-                toast(`已保存角色「${c.name}」`, 'success');
+                toast(tr('account.creator.saved', { name: c.name }), 'success');
                 play('win');
               }}
             >
-              💾 保存角色
+              {tr('account.creator.save')}
             </Btn>
             <Btn
               className="grow"
               onClick={() => {
-                if (!name.trim()) return toast('请先给动物取个名字', 'error');
+                if (!name.trim()) return toast(tr('account.creator.needName'), 'error');
                 save();
                 net.updateProfile();
                 setScreen('quick');
               }}
             >
-              进入游戏 →
+              {tr('account.creator.play')}
             </Btn>
           </div>
         </div>
       </div>
-      <div className="creator-hint">🖱️ 拖动旋转 · 滚轮缩放 · 360° 查看</div>
+      <div className="creator-hint">{tr('account.creator.hint')}</div>
     </>
   );
 }
@@ -364,13 +352,15 @@ function VoiceTab({ animal, name, onChange }: { animal: AnimalConfig; name: stri
   const [line, setLine] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
   const tr = useT();
+  const lang = useLanguage();
   const setVoice = (patch: Partial<typeof v>) => onChange({ ...animal, voice: { ...v, ...patch } });
 
   const tryVoice = async () => {
     const sample = pickLine({ id: CREATOR_SPEAKER, species: animal.species, style: profile.style, catchphrase: animal.catchphrase, isAI: true }, animal.catchphrase ? 'catchphrase' : 'greet', Math.random);
     if (!sample) return;
+    // 英文台词包可能还在下载：等它下载完，再按“现在”的语言取句子（下载期间切换了语言也不会用旧语言）
+    const [text] = (await previewDialogue([sample])).texts;
     // 当前语言还没有这句台词（玩家自己写的口头禅除外）：不朗读中文，说明一下（D3）
-    const text = dialogueForLanguage(sample.ref, sample.text);
     if (text === null) {
       setLine(null);
       setResult(tr('dialogue.unavailable'));
@@ -378,38 +368,40 @@ function VoiceTab({ animal, name, onChange }: { animal: AnimalConfig; name: stri
     }
     setLine(text);
     const r = await playDialogue(CREATOR_SPEAKER, text, sample.ref, animal, { name: name || persona.name, bubble: false });
-    setResult(r === 'spoken' ? null : r === 'text-only' ? voiceUnavailableText() : r === 'off' ? '角色语音已在设置中关闭，只播放了说话动画' : null);
+    setResult(r === 'spoken' ? null : r === 'text-only' ? voiceUnavailableText() : r === 'off' ? tr('account.creator.voiceOff') : null);
   };
 
   return (
     <>
       <div className="field">
-        <label>声音风格</label>
-        <Seg options={VOICE_PRESETS.map((p) => ({ value: p.id, label: p.name }))} value={v.preset} onChange={(preset) => setVoice({ preset })} />
+        <label>{tr('account.creator.voiceStyle')}</label>
+        <Seg options={VOICE_PRESETS.map((p) => ({ value: p.id, label: lookName('voice', p, lang) }))} value={v.preset} onChange={(preset) => setVoice({ preset })} />
       </div>
       <div className="field">
-        <label>音高微调：{v.pitch > 0 ? '+' : ''}{v.pitch.toFixed(2)}</label>
+        <label>{tr('account.creator.pitch', { n: `${v.pitch > 0 ? '+' : ''}${v.pitch.toFixed(2)}` })}</label>
         <input className="range" type="range" min={-0.5} max={0.5} step={0.05} value={v.pitch} onChange={(e) => setVoice({ pitch: Number(e.target.value) })} />
       </div>
       <div className="field">
-        <label>语速微调：{v.rate > 0 ? '+' : ''}{v.rate.toFixed(2)}</label>
+        <label>{tr('account.creator.rate', { n: `${v.rate > 0 ? '+' : ''}${v.rate.toFixed(2)}` })}</label>
         <input className="range" type="range" min={-0.5} max={0.5} step={0.05} value={v.rate} onChange={(e) => setVoice({ rate: Number(e.target.value) })} />
       </div>
       <div className="field">
-        <label>口头禅（AI 对手偶尔会说，最多 24 个字）</label>
+        <label>{tr('account.creator.catchphrase')}</label>
         <input
           className="input"
           value={animal.catchphrase ?? ''}
           maxLength={24}
-          placeholder={persona.catchphrases[0]}
+          placeholder={lang === 'zh-CN' ? persona.catchphrases[0] : personaCatchphrase(animal.species, lang)}
           onChange={(e) => onChange({ ...animal, catchphrase: e.target.value || undefined })}
         />
       </div>
       <div className="small muted" style={{ marginBottom: 8, lineHeight: 1.6 }}>
-        性格：{persona.personalityTraits.join('、')} · 说话方式：{profile.personality.speakingStyle}
+        {lang === 'zh-CN'
+          ? tr('account.creator.persona', { traits: persona.personalityTraits.join('、'), style: profile.personality.speakingStyle })
+          : tr('account.creator.persona', { traits: personaTraits(animal.species, lang), style: personaSpeaking(profile.animalId, lang) })}
       </div>
       <Btn kind="cyan" onClick={tryVoice}>
-        ▶ 试听
+        {tr('account.creator.tryVoice')}
       </Btn>
       {line && <div className="voice-line">“{line}”</div>}
       {result && <div className="small muted" style={{ marginTop: 4 }}>{result}</div>}
@@ -420,9 +412,10 @@ function VoiceTab({ animal, name, onChange }: { animal: AnimalConfig; name: stri
 
 function voiceUnavailableText() {
   const st = voice.status();
-  if (st === 'unsupported') return '🔇 当前设备不支持角色语音，只显示字幕与说话动画';
-  if (st === 'no-chinese-voice') return '🔇 当前设备没有中文语音，只显示字幕与说话动画';
-  return '浏览器需要先点击页面才能发声（自动播放限制），请再点一次试听';
+  if (st === 'unsupported') return t('account.creator.noVoice');
+  if (st === 'no-chinese-voice') return t('account.creator.noChineseVoice');
+  if (st === 'no-english-voice') return t('account.creator.noEnglishVoice');
+  return t('account.creator.autoplay');
 }
 
 /** 开发者调试：任意动物 × 情绪 × 牌局事件，测试语音 / 动画 / 完整台词 */
@@ -506,7 +499,7 @@ function VoiceDebug({ animal }: { animal: AnimalConfig }) {
         {line?.ref.heat !== undefined ? ` · 带劲（这只动物最多：${PROFANITY_LEVELS[line.ref.heat] ? PROFANITY_NAME[PROFANITY_LEVELS[line.ref.heat]].zh : '—'}）` : ''}
         {line?.ref.taunt ? ' · 挑衅' : ''}
         <br />
-        Voice: {picked ? `${picked.name} (${picked.lang})` : `无可用中文语音（${voice.status()}）`} · Quality: System Voice
+        Voice: {picked ? `${picked.name} (${picked.lang})` : `无可用语音（${voice.status()}）`} · Quality: System Voice
         <br />
         Pitch {profile.pitch.toFixed(2)} · Rate {profile.speed.toFixed(2)} · Style {profile.style}
         <br />

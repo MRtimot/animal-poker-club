@@ -20,7 +20,8 @@ import { sound } from '../../audio/sound';
 import { voice } from '../../audio/voice';
 import { haptic } from '../../display/haptics';
 import { computeLayout } from '../../three/layout';
-import { getLanguage } from '../../i18n';
+import { getLanguage, translate } from '../../i18n';
+import type { Species } from '../../core/player/profile';
 import { isPC } from '../../utils/pc';
 import { prefersReducedMotion } from '../../utils/reducedMotion';
 import {
@@ -55,12 +56,16 @@ const HEAVY_SPECIES = new Set(['panda', 'bear', 'koala', 'lion']);
  * 出局处决前，输家最后一句很短的话（按动物性格）：字幕由画面层显示；声音使用现有的角色语音
  * （带优先级的队列，同一时间只有一个角色说话），遵守玩家的语音设置。只在本机播放，不发送任何消息。
  */
+/** 最后一句话的文字：简体中文按脏话设置（与原来相同）；英文用干净版（Phase 7.2.4） */
+function lastWordsLine(species: Species): string {
+  const lang = getLanguage();
+  return lang === 'zh-CN' ? lastWordsText(species, useSettings.getState().profanity) : translate(lang, `table.lastWords.${species}`);
+}
+
 function lastWords(me: CastMember) {
   const line = LAST_WORDS[me.profile.animal.species];
   const s = useSettings.getState();
-  const text = lastWordsText(me.profile.animal.species, s.profanity);
-  // 最后一句话是中文台词：英文台词完成之前，英文界面不朗读（D3；字幕同样不显示）
-  if (getLanguage() !== 'zh-CN') return;
+  const text = lastWordsLine(me.profile.animal.species);
   if (!line || /^[…\s.]*$/.test(text) || !s.voiceEnabled || s.voiceVolume <= 0) return;
   const fx = useFx.getState();
   fx.speakStart(me.id, { emotion: line.emotion, until: performance.now() + 1400, voiced: false, rate: s.voiceRate });
@@ -333,7 +338,7 @@ export function useDefeatDirector(view: TableView | null, bj: BlackjackView | nu
       profile,
       reduced,
       // 完整版（出局）：处决——头部飞向哪一侧（镜头也在那一侧）与最后一句话
-      ...(verdict.cut === 'full' ? { decap: { side: Math.random() < 0.5 ? (1 as const) : (-1 as const), lastWords: loserSpecies ? lastWordsText(loserSpecies, useSettings.getState().profanity) : '……' } } : {}),
+      ...(verdict.cut === 'full' ? { decap: { side: Math.random() < 0.5 ? (1 as const) : (-1 as const), lastWords: loserSpecies ? lastWordsLine(loserSpecies) : '……' } } : {}),
     };
     if (!beginDefeat(seq)) return;
 

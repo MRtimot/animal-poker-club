@@ -37,7 +37,7 @@ import { DEFAULT_LANGUAGE, LANGUAGES, allKeys, formatDateTime, formatList, forma
 import { zhCN } from '../src/i18n/messages/zh-CN';
 import { en } from '../src/i18n/messages/en';
 import { EN_AI_NAMES, EN_SPECIES_NAME, aiDisplayName, animalName } from '../src/i18n/names';
-import { PLAYER_CATCHPHRASE_ID, clearDialoguePack, dialogueForLanguage, localizeDialogue, registerDialoguePack } from '../src/i18n/dialogue';
+import { PLAYER_CATCHPHRASE_ID, clearDialoguePack, dialogueForLanguage, localizeDialogue, registerDialoguePack, resetDialoguePacks } from '../src/i18n/dialogue';
 import { useSettings } from '../src/store/settingsStore';
 import { AI_NAMES } from '../src/core/ai/ai';
 import { SPECIES, SPECIES_MAP } from '../src/core/player/profile';
@@ -218,6 +218,44 @@ describe('I18N-03 字典完整性', () => {
     const ph = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(',');
     for (const k of allKeys()) expect(ph(translate('en', k)), k).toBe(ph(translate('zh-CN', k)));
   });
+  it('占位符一致：逐条检查每个词条的原始写法，复数词条的 one 与 other 两种形式都检查（Phase 7.2.4 R2）', () => {
+    // 上一项用 translate() 取文字，复数词条没有数量时只取到 other：one 形式从来没有被检查过。这里直接读词典里的原始值
+    const ph = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(',');
+    const raw = (d: unknown, k: string) => k.split('.').reduce<unknown>((o, p) => (o && typeof o === 'object' ? (o as Record<string, unknown>)[p] : undefined), d);
+    const forms = (v: unknown): [string, string][] =>
+      typeof v === 'string' ? [['', v]] : v && typeof v === 'object' && 'other' in v ? Object.entries(v as Record<string, string>) : [];
+    const keys = allKeys(zhCN);
+    let checked = 0;
+    let pluralKeys = 0;
+    let pluralForms = 0;
+    for (const k of keys) {
+      const z = forms(raw(zhCN, k));
+      const e = forms(raw(en, k));
+      expect(z.length, `中文 ${k}`).toBeGreaterThan(0);
+      expect(e.length, `英文 ${k}`).toBeGreaterThan(0);
+      // 中文没有单复数：每一种英文形式都必须与中文（other）的占位符完全相同
+      const zh = ph((z.find(([f]) => f === 'other') ?? z[0])[1]);
+      for (const [form, text] of e) expect(ph(text), `${k}${form ? `.${form}` : ''}：${text}`).toBe(zh);
+      if (e.length > 1) {
+        pluralKeys++;
+        pluralForms += e.length;
+        expect(e.map(([f]) => f).sort(), `${k} 复数形式`).toEqual(['one', 'other']);
+      }
+      // 渲染后不能留下 {xxx}：数量取 1 和 2（分别走 one / other），其他参数给示例值
+      for (const n of [1, 2]) {
+        const p: Record<string, string | number> = { n, count: n };
+        for (const m of zh.split(',').filter(Boolean)) if (!(m in p)) p[m] = 'X';
+        expect(translate('en', k, p), `${k} n=${n}`).not.toMatch(/\{\w+\}/);
+        expect(translate('zh-CN', k, p), `${k} n=${n}`).not.toMatch(/\{\w+\}/);
+      }
+      checked++;
+    }
+    // 不允许悄悄变少（Phase 7.2.4 时：2,022 个词条，其中 32 个复数词条 = 64 种形式）；以后增加词条时这些下限仍然成立
+    expect(checked).toBe(keys.length);
+    expect(checked).toBeGreaterThanOrEqual(2022);
+    expect(pluralKeys).toBeGreaterThanOrEqual(32);
+    expect(pluralForms).toBe(pluralKeys * 2);
+  });
   it('中文网页标题 / 描述与 index.html 原来的文字相同（中文分享不变）', () => {
     const html = read('index.html');
     expect(html).toContain(`<title>${zhCN.meta.title}</title>`);
@@ -314,7 +352,7 @@ describe('I18N-05 动物与 AI 名称（D2）', () => {
 });
 
 describe('I18N-06 角色台词（D3）', () => {
-  afterEach(() => clearDialoguePack('en'));
+  afterEach(() => resetDialoguePacks());
   const spicy = Object.entries(DIALOGUE)
     .flatMap(([style, evs]) => Object.entries(evs).flatMap(([ev, lines]) => lines.map((l, i) => ({ id: `${style}.${ev}.${i}`, l }))))
     .find((x) => !!x.l.x)!;
@@ -325,8 +363,9 @@ describe('I18N-06 角色台词（D3）', () => {
     }
     expect(localizeDialogue({ id: 'cool.greet.0' }, '你好', 'zh-CN', 'off')).toBe(renderDialogue({ id: 'cool.greet.0' }, '你好', 'off'));
   });
-  it('英文还没有这一句：返回 null（不显示、不朗读中文）', () => {
+  it('英文台词包里没有这一句：返回 null（不显示、不朗读中文）', () => {
     const line = pickLine({ id: 'x', species: 'fox', isAI: true }, 'greet', () => 0.3)!;
+    clearDialoguePack('en');
     expect(localizeDialogue(line.ref, line.text, 'en', 'mild')).toBeNull();
     expect(dialogueForLanguage(line.ref, line.text, 'en')).toBeNull();
   });
@@ -380,7 +419,9 @@ describe('I18N-08 界面接线（静态检查）', () => {
     expect(read('src/animation/director.ts')).toMatch(/const line = localizeDialogue\(m\.dialogue, m\.text\);\n\s*if \(line === null\) continue;/);
     expect(read('src/animation/slot/useSlotDirector.ts')).toMatch(/const text = localizeDialogue\(line\.ref, line\.text\);\n\s*if \(text === null\) return;/);
     expect(read('src/ui/game/ChatPanel.tsx')).toMatch(/localizeDialogue\(m\.dialogue, m\.text, lang, profanity\)/);
-    expect(read('src/ui/creator/CreatorScreen.tsx')).toMatch(/dialogueForLanguage\(sample\.ref, sample\.text\)/);
+    // 创建器试听经过 previewDialogue（下载完成后按当时的语言调用 dialogueForLanguage，R3-B）
+    expect(read('src/ui/creator/CreatorScreen.tsx')).toMatch(/await previewDialogue\(\[sample\]\)/);
+    expect(read('src/i18n/dialogue.ts')).toMatch(/texts: lines\.map\(\(l\) => dialogueForLanguage\(l\.ref, l\.text, lang\)\)/);
     const ai = read('src/ui/home/sections/AISection.tsx');
     expect(ai).toMatch(/const think = dialogueForLanguage\(lines\.think\.ref, lines\.think\.text, lang\);/);
     expect(ai).toMatch(/\{think !== null && \(/);

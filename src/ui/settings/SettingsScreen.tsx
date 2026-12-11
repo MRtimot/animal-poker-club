@@ -140,21 +140,21 @@ function VoiceSettings() {
     const timer = setInterval(() => setStatus(voice.status()), 800);
     return () => clearInterval(timer);
   }, []);
-  const zh = status === 'ok' ? voice.chineseVoices().length : 0;
+  const n = status === 'ok' ? voice.voiceCount() : 0;
   return (
     <div className="voice-settings">
       <div className="vs-title">{t('prefs.voice.title')}</div>
       <div className="small muted" style={{ marginBottom: 6 }}>
-        {/* 英文界面：动物还没有英文台词（D3），说明这一点，而不是只说设备有没有中文语音 */}
-        {en
-          ? t('prefs.voice.enNote')
-          : status === 'unsupported'
-            ? t('prefs.voice.unsupported')
-            : status === 'no-chinese-voice'
-              ? t('prefs.voice.noChinese')
+        {/* 英文界面检测英文语音（台词也是英文），中文界面检测中文语音 */}
+        {status === 'unsupported'
+          ? t('prefs.voice.unsupported')
+          : status === 'no-chinese-voice'
+            ? t('prefs.voice.noChinese')
+            : status === 'no-english-voice'
+              ? t('prefs.voice.noEnglish')
               : status === 'loading'
                 ? t('prefs.voice.loading')
-                : t('prefs.voice.ok', { n: zh })}
+                : t(en ? 'prefs.voice.okEnglish' : 'prefs.voice.ok', { n })}
       </div>
       <div className="vs-quality">
         {t('prefs.voice.quality')}

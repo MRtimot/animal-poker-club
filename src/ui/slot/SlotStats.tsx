@@ -3,19 +3,24 @@ import { MACHINES } from '../../core/slot/machines';
 import { slotRates, type SlotStats as Stats } from '../../progress/slotStats';
 import { formatChips } from '../../utils/format';
 import { HUB_ORDER } from '../../three/slot/layout';
+import { useLanguage, useT } from '../../i18n';
+import { machineName } from '../common/gameText';
 
 export function SlotStatsGrid({ s }: { s: Stats }) {
   const r = slotRates(s);
   const favorite = [...HUB_ORDER].sort((a, b) => s.machines[b].spins - s.machines[a].spins)[0];
+  const t = useT();
+  const lang = useLanguage();
   const grid: [string, string | number][] = [
-    ['转动次数', s.spins],
-    ['中奖率', r.hitRate],
-    ['实际返还率', r.returnRate],
-    ['净输赢', `${r.profit > 0 ? '+' : r.profit < 0 ? '−' : ''}${formatChips(Math.abs(r.profit))}`],
-    ['单转最大派彩', formatChips(s.biggestWin)],
-    ['最大倍数', s.biggestMultiple ? `${s.biggestMultiple}×` : '—'],
+    [t('rules.stats.spins'), s.spins],
+    [t('rules.stats.hitRate'), r.hitRate],
+    [t('rules.stats.returnRate'), r.returnRate],
+    [t('rules.stats.net'), `${r.profit > 0 ? '+' : r.profit < 0 ? '−' : ''}${formatChips(Math.abs(r.profit))}`],
+    [t('rules.stats.biggestPayout'), formatChips(s.biggestWin)],
+    [t('rules.stats.biggestMultiple'), s.biggestMultiple ? `${s.biggestMultiple}×` : '—'],
     ['BIG / MEGA / EPIC', `${s.bigWins} / ${s.megaWins} / ${s.epicWins}`],
-    ['最常玩', s.spins ? `${MACHINES[favorite].en}（${s.machines[favorite].spins}）` : '—'],
+    // 中文保持原来的英文机器代号（ROYAL LION）；英文用标题大小写的机器名
+    [t('rules.stats.favorite'), s.spins ? t('rules.stats.favoriteValue', { name: lang === 'zh-CN' ? MACHINES[favorite].en : machineName(MACHINES[favorite], lang), n: s.machines[favorite].spins }) : '—'],
   ];
   return (
     <>

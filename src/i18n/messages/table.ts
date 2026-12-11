@@ -76,6 +76,19 @@ export const tablePairs = {
     check: ['{name} 过牌', '{name} checks'],
     win: ['{name} 赢得 {n}', '{name} wins {n}'],
     winHand: ['{name} 赢得 {n}（{hand}）', '{name} wins {n} ({hand})'],
+    /** 自己的动作：英文用第二人称动词（“You call”，不是“You calls”）；中文与上面套入“你”的结果逐字相同 */
+    self: {
+      sb: ['你 小盲 {n}', 'You post the small blind {n}'],
+      bb: ['你 大盲 {n}', 'You post the big blind {n}'],
+      bet: ['你 下注 {n}', 'You bet {n}'],
+      raiseTo: ['你 加注到 {n}', 'You raise to {n}'],
+      call: ['你 跟注 {n}', 'You call {n}'],
+      allIn: ['你 全押 {n}', 'You go all in for {n}'],
+      fold: ['你 弃牌', 'You fold'],
+      check: ['你 过牌', 'You check'],
+      win: ['你 赢得 {n}', 'You win {n}'],
+      winHand: ['你 赢得 {n}（{hand}）', 'You win {n} ({hand})'],
+    },
   },
   /** 座位名牌上的状态 */
   seat: {
@@ -212,6 +225,32 @@ export const tablePairs = {
     skip: ['跳过', 'Skip'],
     skipLabel: ['跳过失败演出（结果不变）', 'Skip the defeat scene (the result doesn’t change)'],
   },
+  /** 出局处决前输家的最后一句（animation/defeat/defeatRules.ts 的 LAST_WORDS 干净版；中文逐字相同，测试核对）。英文只有干净版 */
+  lastWords: {
+    wolf: ['……原来是这样结束的。', '…So this is how it ends.'],
+    cat: ['……真的假的？', '…Seriously?'],
+    rabbit: ['等、等一下……', 'W-wait…'],
+    fox: ['……不。', '…No.'],
+    tiger: ['我早就知道会这样。', 'I knew this would happen.'],
+    lion: ['……来吧。', '…Do it.'],
+    bear: ['……', '…'],
+    panda: ['……唉。', '…Sigh.'],
+    monkey: ['……一点都不好玩了。', '…This isn’t fun anymore.'],
+    frog: ['呱……？', 'Ribbit…?'],
+    dog: ['……对不起。', '…I’m sorry.'],
+    penguin: ['……好冷。', '…So cold.'],
+    koala: ['……让我再睡一会儿。', '…Let me sleep a little longer.'],
+    raccoon: ['……别这样。', '…Please don’t.'],
+    dragon: ['……哼。', '…Hmph.'],
+  },
+  /** 最后一句话的字幕外框 */
+  lastWordsQuote: ['「{text}」', '“{text}”'],
+  /** 百家乐桌布上印的字（3D 贴图）：中文版与原来相同 */
+  felt: {
+    player: ['PLAYER  闲', 'PLAYER'],
+    banker: ['BANKER  庄', 'BANKER'],
+    tie: ['TIE 和', 'TIE'],
+  },
   chat: {
     title: ['聊天', 'Chat'],
     head: ['💬 聊天', '💬 Chat'],
@@ -228,6 +267,15 @@ export const tablePairs = {
       bluff: ['我觉得你在诈牌。', 'I think you’re bluffing.'],
       allIn: ['全押！', 'All in!'],
       next: ['下一局！', 'Next hand!'],
+    },
+    /** 本机 AI 对玩家聊天的随口回复（net/localHost.ts：AI_LINES.call、AI_LINES.win 前两句与两句短回复；中文与原文逐字相同） */
+    aiReply: {
+      call: ['我跟。', 'I call.'],
+      noBelieve: ['我不信你！', 'I don’t believe you!'],
+      bluffing: ['你在诈我吧？', 'You’re bluffing me, right?'],
+      show: ['看看你有什么。', 'Let’s see what you’ve got.'],
+      hmph: ['哼～', 'Hmph~'],
+      wait: ['走着瞧！', 'Just you wait!'],
     },
   },
   /**

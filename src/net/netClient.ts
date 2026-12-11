@@ -373,7 +373,8 @@ class NetClient {
       g.set({ mode: null, view: null, bj: null, bac: null, slot: null, room: null, chat: [], pendingAction: null });
       if (g.screen === 'room' || g.screen === 'game') g.setScreen('online');
     }
-    g.toast(noticeText('replaced', message), 'error');
+    // 不是错误：本页面只是让位给另一个页面（提醒，琥珀色）
+    g.toast(noticeText('replaced', message), 'warning');
   }
 
   /** 登录 / 退出后重新连接，让服务器用新的身份识别这条连接 */
@@ -448,7 +449,7 @@ class NetClient {
         // 服务器已经更新到新版本，而这个页面还是旧代码：提示刷新（只提示一次，不自动刷新）
         if (typeof msg.protocol === 'number' && msg.protocol !== PROTOCOL_VERSION && !this.versionWarned) {
           this.versionWarned = true;
-          g.toast(t('status.net.updated'), 'error');
+          g.toast(t('status.net.updated'), 'warning');
         }
         tabStorage()?.setItem(SESSION_KEY, msg.sessionId);
         if (msg.rotateInMs) this.scheduleRotate(msg.rotateInMs);
@@ -457,7 +458,8 @@ class NetClient {
         const lastRoom = tabStorage()?.getItem(LAST_ROOM_KEY);
         if (msg.resumed === false && lastRoom) {
           rememberRoom(null);
-          g.toast(t('status.net.roomExpired', { code: lastRoom }), 'error');
+          // 房间随服务器重启结束（与 ROOM_CLOSED 一样是通知，不是错误）
+          g.toast(t('status.net.roomExpired', { code: lastRoom }), 'info');
           if (g.mode === 'online') {
             g.set({ mode: null, view: null, bj: null, bac: null, slot: null, room: null, chat: [] });
             if (g.screen === 'room' || g.screen === 'game') g.setScreen('online');
@@ -483,7 +485,8 @@ class NetClient {
           break;
         }
         g.set({ serverRestarting: true });
-        g.toast(noticeText('shutdown', msg.message), 'error');
+        // 服务器重启是需要玩家注意的提醒（琥珀色），不是玩家操作出错
+        g.toast(noticeText('shutdown', msg.message), 'warning');
         break;
       case 'room': {
         const prev = g.room;

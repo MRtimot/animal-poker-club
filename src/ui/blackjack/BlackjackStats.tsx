@@ -1,25 +1,27 @@
 // 21 点统计（收藏页与玩家档案共用）
 import { blackjackRates, type BlackjackStats as Stats } from '../../progress/blackjackStats';
 import { formatChips } from '../../utils/format';
+import { useT } from '../../i18n';
 
 export function BlackjackStatsGrid({ s }: { s: Stats }) {
   const r = blackjackRates(s);
+  const t = useT();
   const grid: [string, string | number][] = [
-    ['局数', s.rounds],
-    ['赢', s.wins],
-    ['输', s.losses],
-    ['平局', s.pushes],
-    ['胜率（不含平局）', r.winRate],
-    ['平局率', r.pushRate],
-    ['黑杰克', `${s.blackjacks}（${r.blackjackRate}）`],
-    ['爆牌', `${s.busts}（${r.bustRate}）`],
-    ['庄家爆牌', `${s.dealerBusts}（${r.dealerBustRate}）`],
-    ['净输赢', `${r.profit > 0 ? '+' : r.profit < 0 ? '−' : ''}${formatChips(Math.abs(r.profit))}`],
-    ['加倍', s.doubleDowns],
-    ['分牌', s.splits],
-    ['最高连胜', s.bestWinStreak],
-    ['单局最高赢取', formatChips(s.largestWin)],
-    ['单局最高下注', formatChips(s.largestBet)],
+    [t('rules.stats.rounds'), s.rounds],
+    [t('rules.stats.wins'), s.wins],
+    [t('rules.stats.losses'), s.losses],
+    [t('rules.stats.pushes'), s.pushes],
+    [t('rules.stats.winRateNoPush'), r.winRate],
+    [t('rules.stats.pushRate'), r.pushRate],
+    [t('rules.stats.blackjacks'), t('rules.stats.countRate', { n: s.blackjacks, rate: r.blackjackRate })],
+    [t('rules.stats.busts'), t('rules.stats.countRate', { n: s.busts, rate: r.bustRate })],
+    [t('rules.stats.dealerBusts'), t('rules.stats.countRate', { n: s.dealerBusts, rate: r.dealerBustRate })],
+    [t('rules.stats.net'), `${r.profit > 0 ? '+' : r.profit < 0 ? '−' : ''}${formatChips(Math.abs(r.profit))}`],
+    [t('rules.stats.doubles'), s.doubleDowns],
+    [t('rules.stats.splits'), s.splits],
+    [t('rules.stats.bestStreak'), s.bestWinStreak],
+    [t('rules.stats.largestWin'), formatChips(s.largestWin)],
+    [t('rules.stats.largestBet'), formatChips(s.largestBet)],
   ];
   return (
     <>

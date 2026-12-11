@@ -361,7 +361,9 @@ describe('PB1-10 文案提到四种玩法', () => {
       expect(m, name).not.toBeNull();
       for (const mode of ['德州扑克', '21 点', '百家乐', '老虎机']) expect(m![1], `${name}：${mode}`).toContain(mode);
     }
-    expect(read('src/ui/account/AccountScreens.tsx')).toMatch(/<p className="login-sub">德州扑克 · 21 点 · 百家乐 · 老虎机<\/p>/);
+    // Phase 7.2.4：登录页副标题走词典（简体中文逐字不变）
+    expect(read('src/ui/account/AccountScreens.tsx')).toMatch(/<p className="login-sub">\{t\('account\.login\.modes'\)\}<\/p>/);
+    expect(translate('zh-CN', 'account.login.modes')).toBe('德州扑克 · 21 点 · 百家乐 · 老虎机');
     expect(read('src/ui/home/sections/HeroSection.tsx')).toContain("t('home.hero.note')");
     expect(translate('zh-CN', 'home.hero.note')).toMatch(/德州扑克、21 点、百家乐，或者转一转老虎机/);
   });

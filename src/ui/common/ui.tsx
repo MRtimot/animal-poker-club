@@ -128,9 +128,10 @@ export function Modal({ title, children, onClose, actions, width }: { title?: Re
 export function Toasts() {
   const toasts = useGame((s) => s.toasts);
   return (
-    <div className="toasts">
+    // 读屏：普通提示礼貌地读出；错误立即读出（role="alert"）
+    <div className="toasts" aria-live="polite" aria-relevant="additions">
       {toasts.map((t) => (
-        <div key={t.id} className={`toast ${t.kind}`}>
+        <div key={t.id} className={`toast ${t.kind}`} role={t.kind === 'error' ? 'alert' : 'status'}>
           {t.text}
         </div>
       ))}

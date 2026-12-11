@@ -17,8 +17,8 @@ import { t } from '../i18n';
 export type AccountStatus = 'checking' | 'guest' | 'signingIn' | 'loading' | 'signedIn';
 export type SyncStatus = 'idle' | 'syncing' | 'saved' | 'retrying' | 'offline';
 
-/** 登录后依次恢复的内容（加载动画） */
-export const LOAD_STEPS = ['身份', '玩家资料', '等级', '筹码', '动物', '外观', '成就', '设置', '游戏状态'];
+/** 登录后依次恢复的内容（加载动画；显示文字见 account.login.step，中文与原来相同） */
+export const LOAD_STEPS = ['identity', 'profile', 'level', 'chips', 'animal', 'look', 'achievements', 'settings', 'game'] as const;
 
 interface AccountStore {
   status: AccountStatus;
@@ -383,7 +383,7 @@ async function afterLogin(first: AccountState) {
     useAccount.getState().set({ loadStep: -1 });
     g.setScreen('onboarding');
   } else {
-    useAccount.getState().set({ loadStep: -1, welcome: `欢迎回来，${state.nickname}` });
+    useAccount.getState().set({ loadStep: -1, welcome: t('account.login.welcomeBack', { name: state.nickname }) });
     g.setScreen('home');
     setTimeout(() => useAccount.getState().set({ welcome: null }), 3600);
   }

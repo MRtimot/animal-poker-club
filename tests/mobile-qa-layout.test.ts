@@ -51,7 +51,7 @@ describe('手机 QA：布局回归', () => {
 
   it('MQA-03 动物创建器：按钮行可以换行，平板 / 电脑面板放不下时在面板里滚动', () => {
     const tsx = read('src/ui/creator/CreatorScreen.tsx');
-    const at = tsx.indexOf('🎲 随机生成');
+    const at = tsx.indexOf("tr('account.creator.random')");
     const row = tsx.slice(tsx.lastIndexOf('<div className=', at), tsx.indexOf('</div>', at));
     expect(row).toMatch(/^<div className="row wrap">/);
     // 三个按钮（随机 / 圣诞系列 / 重新设置）都用小号按钮，窄面板里两个一行

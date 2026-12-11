@@ -12,6 +12,10 @@ import { statusPairs } from './status';
 import { serverPairs } from './server';
 import { onlinePairs } from './online';
 import { prefsPairs } from './prefs';
+import { collectionPairs } from './collection';
+import { accountPairs } from './account';
+import { lookPairs } from './look';
+import { rulesPairs } from './rules';
 
 export const zhCN = {
   meta: {
@@ -154,6 +158,10 @@ export const zhCN = {
   server: zhOf(serverPairs),
   online: zhOf(onlinePairs),
   prefs: zhOf(prefsPairs),
+  collection: zhOf(collectionPairs),
+  account: zhOf(accountPairs),
+  look: zhOf(lookPairs),
+  rules: zhOf(rulesPairs),
 } satisfies Messages;
 
 export type ZhMessages = typeof zhCN;

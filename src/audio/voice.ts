@@ -12,8 +12,11 @@
 import type { AnimalEmotion, AnimalVoiceProfile } from '../core/character/voice';
 import { emotionModifier } from '../core/character/voice';
 import { planSpeech, estimateSegmentMs, type SpeechPlan, type SpeechSegment } from '../core/character/prosody';
+import { useSettings } from '../store/settingsStore';
 
-export type VoiceStatus = 'ok' | 'unsupported' | 'no-chinese-voice' | 'loading';
+export type VoiceStatus = 'ok' | 'unsupported' | 'no-chinese-voice' | 'no-english-voice' | 'loading';
+/** 朗读用的语言：跟着界面语言（英文界面朗读英文台词，用设备的英文语音） */
+export type SpeechLanguage = 'zh' | 'en';
 export type VoiceResult = 'spoken' | 'text-only' | 'interrupted' | 'skipped';
 
 export interface SpeakOptions {
@@ -81,8 +84,11 @@ interface Job {
 }
 
 // 常见系统中文语音的名字（用来大致区分男声 / 女声；各平台不同，只是“偏好”）
-const FEMALE = ['tingting', 'ting-ting', 'meijia', 'mei-jia', 'sinji', 'huihui', 'yaoyao', 'xiaoxiao', 'xiaoyi', 'hanhan', 'yating', 'flo', 'sandy', 'shelley', 'grandma', 'female', '女'];
-const MALE = ['kangkang', 'yunxi', 'yunyang', 'yunjian', 'li-mu', 'limu', 'eddy', 'reed', 'rocko', 'grandpa', 'male', '男'];
+// 英文语音（Phase 7.2.4）：macOS / iOS 的 Reed、Rocko、Eddy、Flo、Sandy、Shelley、Grandpa、Grandma 也有英文版，动物偏好的关键词照样有效
+const FEMALE = ['tingting', 'ting-ting', 'meijia', 'mei-jia', 'sinji', 'huihui', 'yaoyao', 'xiaoxiao', 'xiaoyi', 'hanhan', 'yating', 'flo', 'sandy', 'shelley', 'grandma', 'samantha', 'victoria', 'karen', 'moira', 'tessa', 'zira', 'aria', 'jenny', 'female', '女'];
+const MALE = ['kangkang', 'yunxi', 'yunyang', 'yunjian', 'li-mu', 'limu', 'eddy', 'reed', 'rocko', 'grandpa', 'alex', 'daniel', 'fred', 'david', 'mark', 'guy', 'aaron', 'male', '男'];
+const isEnglish = (v: SpeechSynthesisVoice) => /^en([-_]|$)/i.test(v.lang);
+const isUS = (v: SpeechSynthesisVoice) => /^en[-_]US/i.test(v.lang);
 
 const isChinese = (v: SpeechSynthesisVoice) => /^(zh|cmn|yue)([-_]|$)/i.test(v.lang);
 const isMainland = (v: SpeechSynthesisVoice) => /^(zh[-_]CN|cmn[-_]Hans|zh[-_]Hans)/i.test(v.lang) || v.lang.toLowerCase() === 'zh';
@@ -127,6 +133,16 @@ export class BrowserVoiceEngine implements CharacterVoiceEngine {
   }
   /** 全部静音：只显示字幕 */
   private muted = false;
+  /** 朗读的语言（界面语言为英文时朗读英文台词） */
+  private speechLang: SpeechLanguage = 'zh';
+  setSpeechLanguage(lang: SpeechLanguage) {
+    if (lang === this.speechLang) return;
+    this.speechLang = lang;
+    this.cache.clear();
+  }
+  get speechLanguage(): SpeechLanguage {
+    return this.speechLang;
+  }
   private primed = false;
   private onVoices = () => {
     this.voices = this.env?.synth.getVoices() ?? [];
@@ -146,6 +162,7 @@ export class BrowserVoiceEngine implements CharacterVoiceEngine {
     if (!this.env) return 'unsupported';
     if (!this.voices.length) this.onVoices();
     if (!this.voices.length) return 'loading';
+    if (this.speechLang === 'en') return this.voices.some(isEnglish) ? 'ok' : 'no-english-voice';
     return this.voices.some(isChinese) ? 'ok' : 'no-chinese-voice';
   }
 
@@ -153,14 +170,25 @@ export class BrowserVoiceEngine implements CharacterVoiceEngine {
     return this.voices.filter(isChinese);
   }
 
+  englishVoices() {
+    return this.voices.filter(isEnglish);
+  }
+
+  /** 当前朗读语言可用的语音数量（设置页显示） */
+  voiceCount() {
+    return this.speechLang === 'en' ? this.englishVoices().length : this.chineseVoices().length;
+  }
+
   /**
    * 为角色挑选系统语音。回退顺序：
    * 这只动物偏好的语音 → 同性别的普通话语音 → 任意普通话语音 → 任意中文语音 → 无（只显示字幕）
    */
   pickVoice(profile: AnimalVoiceProfile): SpeechSynthesisVoice | null {
-    const zh = this.chineseVoices();
+    const en = this.speechLang === 'en';
+    const zh = en ? this.englishVoices() : this.chineseVoices();
     if (!zh.length) return null;
-    const mainland = zh.filter(isMainland);
+    // 中文：普通话优先；英文：美式英语优先
+    const mainland = zh.filter(en ? isUS : isMainland);
     const pool = mainland.length ? mainland : zh;
     // 1. 这只动物偏好的系统语音（普通话优先）
     for (const hint of profile.voiceHints ?? []) {
@@ -244,7 +272,7 @@ export class BrowserVoiceEngine implements CharacterVoiceEngine {
     }
     const v = r.voice;
     // 引擎自带的句尾静音很长时，“等、等一下”分开读会变成停顿：合回一句，让引擎自己读出顿挫
-    const segments = this.tailMs > 220 ? mergeStutters(job.plan.segments) : job.plan.segments;
+    const segments = this.tailMs > 220 ? mergeStutters(job.plan.segments, this.speechLang === 'en' ? ', ' : '、') : job.plan.segments;
     let started = false;
     let i = 0;
     const next = () => {
@@ -397,18 +425,18 @@ export class BrowserVoiceEngine implements CharacterVoiceEngine {
 }
 
 /** 把结巴段（“等、”）合并进下一段：“等、等一下！” */
-export function mergeStutters(segs: SpeechSegment[]): SpeechSegment[] {
+export function mergeStutters(segs: SpeechSegment[], joiner = '、'): SpeechSegment[] {
   const out: SpeechSegment[] = [];
   let carry = '';
   for (const s of segs) {
     if (s.kind === 'stutter') {
-      carry += s.text + '、';
+      carry += s.text + joiner;
       continue;
     }
     out.push(carry ? { ...s, text: carry + s.text } : s);
     carry = '';
   }
-  if (carry) out.push({ ...segs[segs.length - 1], text: carry.replace(/、$/, '') });
+  if (carry) out.push({ ...segs[segs.length - 1], text: carry.slice(0, -joiner.length) });
   return out;
 }
 
@@ -430,3 +458,8 @@ export { BrowserVoiceEngine as VoiceManager };
 
 /** 当前使用的角色语音引擎（不支持的设备上所有调用都会安全地返回“只显示字幕”） */
 export const voice = new BrowserVoiceEngine(browserEnv());
+
+// 朗读语言跟着界面语言（只影响挑哪一种系统语音；台词由 src/i18n/dialogue.ts 按语言取）
+const speechLangOf = (l: unknown): SpeechLanguage => (l === 'en' ? 'en' : 'zh');
+voice.setSpeechLanguage(speechLangOf(useSettings.getState().language));
+useSettings.subscribe((s) => voice.setSpeechLanguage(speechLangOf(s.language)));

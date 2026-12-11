@@ -16,7 +16,6 @@ import { accountApi } from '../../account/api';
 import { NICKNAME_MAX, nicknameError } from '../../core/account/types';
 import { FUR_COLORS, HATS, OUTFITS, SPECIES, SPECIES_MAP, type AnimalConfig } from '../../core/player/profile';
 import { ACHIEVEMENTS, MAX_LEVEL, playTotals } from '../../progress/progression';
-import { HAND_NAME } from '../../core/poker/handEvaluator';
 import { Avatar, BackButton, Bold, Btn, LevelBar, Modal } from '../common/ui';
 import { formatChips } from '../../utils/format';
 import { sound } from '../../audio/sound';
@@ -26,7 +25,10 @@ import { BaccaratStatsGrid } from '../baccarat/BaccaratStats';
 import { normalizeBaccarat } from '../../progress/baccaratStats';
 import { SlotStatsGrid } from '../slot/SlotStats';
 import { normalizeSlot } from '../../progress/slotStats';
-import { useT, type MessageKey } from '../../i18n';
+import { formatDateTime, useLanguage, useT, type MessageKey } from '../../i18n';
+import { animalName } from '../../i18n/names';
+import { handName, lookName, nicknameErrorText, speciesDesc } from '../common/gameText';
+import type { HandCategory } from '../../core/poker/handEvaluator';
 
 // ───────────── Google 登录按钮（Google Identity Services，标准 OpenID Connect） ─────────────
 
@@ -62,6 +64,8 @@ function GoogleButton({ clientId }: { clientId: string }) {
   const loginError = useAccount((s) => s.loginError);
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const busy = status === 'signingIn' || status === 'loading';
+  const t = useT();
+  const lang = useLanguage();
 
   useEffect(() => {
     let cancelled = false;
@@ -92,7 +96,8 @@ function GoogleButton({ clientId }: { clientId: string }) {
           shape: 'pill',
           text: 'signin_with',
           logo_alignment: 'left',
-          locale: 'zh-CN',
+          // Google 按钮的文字跟着界面语言
+          locale: lang === 'zh-CN' ? 'zh-CN' : 'en',
           width: 300,
         });
         setState('ready');
@@ -103,7 +108,7 @@ function GoogleButton({ clientId }: { clientId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [clientId, loginError]);
+  }, [clientId, loginError, lang]);
 
   return (
     <div className="gbtn-wrap">
@@ -111,7 +116,7 @@ function GoogleButton({ clientId }: { clientId: string }) {
       {(state !== 'ready' || busy) && (
         <div className={`gbtn-fake ${busy ? 'busy' : ''}`}>
           <GoogleG />
-          {busy ? '正在验证……' : state === 'failed' ? '无法连接 Google，请检查网络' : '使用 Google 登录'}
+          {busy ? t('account.login.verifying') : state === 'failed' ? t('account.login.googleFailed') : t('account.login.google')}
         </div>
       )}
     </div>
@@ -137,7 +142,8 @@ function GuestNickname({ onBack }: { onBack?: () => void }) {
   const name = useProfile((s) => s.name);
   const setName = useProfile((s) => s.setName);
   const [nick, setNick] = useState(name);
-  const err = nicknameError(nick);
+  const t = useT();
+  const err = nicknameErrorText(nicknameError(nick));
   const enter = () => {
     if (err) return;
     setName(nick.trim());
@@ -148,32 +154,32 @@ function GuestNickname({ onBack }: { onBack?: () => void }) {
   return (
     <>
       <div className="field" style={{ textAlign: 'left' }}>
-        <label>请输入你的游戏昵称</label>
+        <label>{t('account.login.nickLabel')}</label>
         <input
           className="input"
           autoFocus
           value={nick}
           maxLength={NICKNAME_MAX + 4}
-          placeholder="例如：Tomato"
+          placeholder={t('account.login.nickPlaceholder')}
           onChange={(e) => setNick(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && enter()}
         />
         <div className={`small ${err ? 'err-text' : 'muted'}`} style={{ marginTop: 6 }}>
-          {err ?? '昵称会显示在牌桌和房间里'}
+          {err ?? t('account.login.nickHint')}
         </div>
       </div>
       <Btn block onClick={enter} disabled={!!err}>
-        进入游戏
+        {t('account.login.enter')}
       </Btn>
       {onBack && (
         <Btn kind="ghost" block size="sm" className="mt8" onClick={onBack}>
-          返回
+          {t('account.login.back')}
         </Btn>
       )}
       <p className="login-note">
-        不需要注册、邮箱或密码。你的等级、动物和成就保存在这台设备的浏览器中，
+        {t('account.login.guestNote1')}
         <br />
-        可以随时在「设置」里导出存档备份。只使用虚拟筹码，没有任何真钱交易。
+        {t('account.login.guestNote2')}
       </p>
     </>
   );
@@ -184,7 +190,8 @@ export function LoginScreen() {
   const config = useAccount((s) => s.config);
   const status = useAccount((s) => s.status);
   const loginError = useAccount((s) => s.loginError);
-  const [devName, setDevName] = useState('测试玩家');
+  const t = useT();
+  const [devName, setDevName] = useState(() => t('account.login.devName'));
   const [guestStep, setGuestStep] = useState(false);
   const busy = status === 'signingIn' || status === 'loading';
   const canLogin = !!config && config.accounts !== false && (!!config.googleClientId || config.devLogin);
@@ -200,8 +207,8 @@ export function LoginScreen() {
           <div className="login-crest" aria-hidden>
             ♠ ♥ ♣ ♦
           </div>
-          <h1 className="login-title">动物扑克俱乐部</h1>
-          <p className="login-sub">德州扑克 · 21 点 · 百家乐 · 老虎机</p>
+          <h1 className="login-title">{t('brand.name')}</h1>
+          <p className="login-sub">{t('account.login.modes')}</p>
           <GuestNickname onBack={canLogin ? () => setGuestStep(false) : undefined} />
         </div>
       </div>
@@ -214,12 +221,12 @@ export function LoginScreen() {
         <div className="login-crest" aria-hidden>
           ♠ ♥ ♣ ♦
         </div>
-        <h1 className="login-title">动物扑克俱乐部</h1>
-        <p className="login-sub">登录以保存你的游戏进度</p>
+        <h1 className="login-title">{t('brand.name')}</h1>
+        <p className="login-sub">{t('account.login.saveProgress')}</p>
         <ul className="login-perks">
-          <li>等级、经验、筹码与成就永久保存</li>
-          <li>换电脑、换手机，进度都在</li>
-          <li>你的动物和外观跟着你走</li>
+          <li>{t('account.login.perk1')}</li>
+          <li>{t('account.login.perk2')}</li>
+          <li>{t('account.login.perk3')}</li>
         </ul>
 
         {config?.googleClientId ? (
@@ -228,35 +235,35 @@ export function LoginScreen() {
           <div className="gbtn-wrap">
             <div className="gbtn-fake disabled">
               <GoogleG />
-              Google 登录暂未开放
+              {t('account.login.googleOff')}
             </div>
-            {import.meta.env.DEV && <div className="small muted" style={{ marginTop: 6 }}>开发提示：服务器未设置 GOOGLE_CLIENT_ID</div>}
+            {import.meta.env.DEV && <div className="small muted" style={{ marginTop: 6 }}>{t('account.login.devHint')}</div>}
           </div>
         )}
         {loginError && <div className="login-error">{loginError}</div>}
 
         {config?.devLogin && (
           <div className="dev-login">
-            <div className="small muted">开发环境测试登录（正式环境不可用）</div>
+            <div className="small muted">{t('account.login.devLogin')}</div>
             <div className="row" style={{ gap: 8 }}>
               <input className="input" value={devName} maxLength={24} onChange={(e) => setDevName(e.target.value)} />
               <Btn kind="ghost" size="sm" disabled={busy || !devName.trim()} onClick={() => signInDev(devName.trim())}>
-                测试登录
+                {t('account.login.devButton')}
               </Btn>
             </div>
           </div>
         )}
 
         <div className="login-or">
-          <span>或</span>
+          <span>{t('account.login.or')}</span>
         </div>
         <Btn kind="ghost" block disabled={busy} onClick={() => setGuestStep(true)}>
-          以游客身份继续
+          {t('account.login.guest')}
         </Btn>
         <p className="login-note">
-          由 Google 验证你的身份，我们不会看到或保存你的 Google 密码。
+          {t('account.login.googleNote1')}
           <br />
-          只使用虚拟筹码，没有任何真钱交易。
+          {t('account.login.googleNote2')}
         </p>
       </div>
     </div>
@@ -269,13 +276,14 @@ export function ProfileLoading() {
   const step = useAccount((s) => s.loadStep);
   const account = useAccount((s) => s.account);
   const status = useAccount((s) => s.status);
+  const t = useT();
   if (status !== 'loading' && step < 0) return null;
   if (step < 0) {
     return (
       <div className="profile-loading">
         <div className="pl-card panel">
           <div className="pl-spinner" />
-          <div className="pl-title">正在验证……</div>
+          <div className="pl-title">{t('account.login.verifying')}</div>
         </div>
       </div>
     );
@@ -288,12 +296,12 @@ export function ProfileLoading() {
             <Avatar animal={account.animal} src={account.avatarUrl} size="lg" />
           </div>
         )}
-        <div className="pl-title">正在加载玩家资料……</div>
+        <div className="pl-title">{t('account.login.loading')}</div>
         <ol className="pl-steps">
           {LOAD_STEPS.map((s, i) => (
             <li key={s} className={i < step ? 'done' : i === step ? 'now' : ''}>
               <span className="pl-dot" />
-              {s}
+              {t(`account.login.step.${s}`)}
             </li>
           ))}
         </ol>
@@ -399,12 +407,13 @@ export function AccountChip() {
 
 // ───────────── 首次登录：创建玩家档案 ─────────────
 
-const STYLE_PRESETS: { id: string; name: string; patch: Partial<AnimalConfig> }[] = [
-  { id: 'gent', name: '绅士', patch: { outfit: 'suit', hat: 'tophat', glasses: 'none', outfitColor: '#1f2a44' } },
-  { id: 'casual', name: '休闲', patch: { outfit: 'hoodie', hat: 'cap', glasses: 'none', outfitColor: '#3f6e9a' } },
-  { id: 'cool', name: '酷酷', patch: { outfit: 'denim', hat: 'none', glasses: 'shades', outfitColor: '#2f4d6e' } },
-  { id: 'royal', name: '贵族', patch: { outfit: 'gown', hat: 'crown', glasses: 'gold', outfitColor: '#6b1f3a' } },
-  { id: 'racer', name: '赛车手', patch: { outfit: 'racer', hat: 'none', glasses: 'round', outfitColor: '#b8322e' } },
+// 名字见 account.onboarding.preset（中文与原来相同）
+const STYLE_PRESETS: { id: 'gent' | 'casual' | 'cool' | 'royal' | 'racer'; patch: Partial<AnimalConfig> }[] = [
+  { id: 'gent', patch: { outfit: 'suit', hat: 'tophat', glasses: 'none', outfitColor: '#1f2a44' } },
+  { id: 'casual', patch: { outfit: 'hoodie', hat: 'cap', glasses: 'none', outfitColor: '#3f6e9a' } },
+  { id: 'cool', patch: { outfit: 'denim', hat: 'none', glasses: 'shades', outfitColor: '#2f4d6e' } },
+  { id: 'royal', patch: { outfit: 'gown', hat: 'crown', glasses: 'gold', outfitColor: '#6b1f3a' } },
+  { id: 'racer', patch: { outfit: 'racer', hat: 'none', glasses: 'round', outfitColor: '#b8322e' } },
 ];
 
 export function OnboardingScreen() {
@@ -417,7 +426,9 @@ export function OnboardingScreen() {
   const [err, setErr] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const unlocked = new Set(account?.unlockedAnimals ?? ['cat']);
-  const localErr = nicknameError(nick);
+  const t = useT();
+  const lang = useLanguage();
+  const localErr = nicknameErrorText(nicknameError(nick));
 
   const finish = async () => {
     setSaving(true);
@@ -425,13 +436,14 @@ export function OnboardingScreen() {
     const e = await submitProfile({ nickname: nick, animal, onboarded: true });
     setSaving(false);
     if (e) {
-      setErr(e.message);
+      // 昵称不合格（本机检查或服务器 400）：中文原样，英文按原文反查
+      setErr(e.code === 'nickname' ? nicknameErrorText(e.message) : e.message);
       // 按错误代码判断（不看提示文字）：昵称不合格时回到昵称这一步
       if (e.code === 'nickname') setStep(0);
       return;
     }
     sound.play('unlock', 0.4);
-    useAccount.getState().set({ welcome: `欢迎来到动物扑克俱乐部，${nick.trim()}` });
+    useAccount.getState().set({ welcome: t('account.login.welcomeNew', { name: nick.trim() }) });
     setTimeout(() => useAccount.getState().set({ welcome: null }), 3600);
     setScreen('home');
   };
@@ -440,36 +452,36 @@ export function OnboardingScreen() {
     <div className="screen side-screen onboarding">
       <div className="panel side-panel">
         <div className="ob-steps">
-          {['昵称', '动物', '风格'].map((s, i) => (
+          {(['nick', 'animal', 'style'] as const).map((s, i) => (
             <span key={s} className={i === step ? 'on' : i < step ? 'done' : ''}>
-              {i + 1}. {s}
+              {i + 1}. {t(`account.onboarding.tabs.${s}`)}
             </span>
           ))}
         </div>
         {step === 0 && (
           <>
-            <h2>欢迎来到动物扑克俱乐部</h2>
+            <h2>{t('account.onboarding.welcome')}</h2>
             <p className="muted small" style={{ marginBottom: 16 }}>
-              先给自己取一个游戏昵称。昵称会显示在牌桌上，和你的 Google 账号名称分开。
+              {t('account.onboarding.intro')}
             </p>
             <div className="field">
-              <label>游戏昵称</label>
-              <input className="input" value={nick} maxLength={NICKNAME_MAX + 4} onChange={(e) => setNick(e.target.value)} placeholder="例如：狐狸先生" />
+              <label>{t('account.onboarding.nickLabel')}</label>
+              <input className="input" value={nick} maxLength={NICKNAME_MAX + 4} onChange={(e) => setNick(e.target.value)} placeholder={t('account.onboarding.nickPlaceholder')} />
               <div className={`small ${localErr || err ? 'err-text' : 'muted'}`} style={{ marginTop: 6 }}>
-                {err ?? localErr ?? `${[...nick.trim()].length}/${NICKNAME_MAX} · 中文、字母、数字均可`}
+                {err ?? localErr ?? t('account.onboarding.nickCount', { n: [...nick.trim()].length, max: NICKNAME_MAX })}
               </div>
             </div>
             <div className="grow" />
             <Btn block disabled={!!localErr} onClick={() => (setErr(null), setStep(1))}>
-              下一步
+              {t('account.onboarding.next')}
             </Btn>
           </>
         )}
         {step === 1 && (
           <>
-            <h2>选择你的动物</h2>
+            <h2>{t('account.onboarding.pickAnimal')}</h2>
             <p className="muted small" style={{ marginBottom: 12 }}>
-              更多动物会随着等级和成就解锁。
+              {t('account.onboarding.moreAnimals')}
             </p>
             <div className="ob-species">
               {SPECIES.map((s) => {
@@ -483,10 +495,10 @@ export function OnboardingScreen() {
                       setAnimal({ ...animal, species: s.id, furColor: 'default' });
                       sound.play('pop');
                     }}
-                    title={ok ? s.desc : '尚未解锁'}
+                    title={ok ? speciesDesc(s.id, lang) : t('account.onboarding.locked')}
                   >
                     <span className="e">{ok ? s.emoji : '🔒'}</span>
-                    <span>{s.name}</span>
+                    <span>{animalName(s.id, lang)}</span>
                   </button>
                 );
               })}
@@ -494,19 +506,19 @@ export function OnboardingScreen() {
             <div className="grow" />
             <div className="row" style={{ gap: 10 }}>
               <Btn kind="ghost" onClick={() => setStep(0)}>
-                上一步
+                {t('account.onboarding.back')}
               </Btn>
               <Btn className="grow" onClick={() => setStep(2)}>
-                下一步
+                {t('account.onboarding.next')}
               </Btn>
             </div>
           </>
         )}
         {step === 2 && (
           <>
-            <h2>外观与初始风格</h2>
+            <h2>{t('account.onboarding.lookTitle')}</h2>
             <div className="field">
-              <label>初始风格</label>
+              <label>{t('account.onboarding.styleLabel')}</label>
               <div className="ob-presets">
                 {STYLE_PRESETS.map((p) => (
                   <button
@@ -517,37 +529,37 @@ export function OnboardingScreen() {
                       sound.play('pop');
                     }}
                   >
-                    <b>{p.name}</b>
+                    <b>{t(`account.onboarding.preset.${p.id}`)}</b>
                     <span className="small muted">
-                      {OUTFITS.find((o) => o.id === p.patch.outfit)?.name} · {HATS.find((h) => h.id === p.patch.hat)?.name}
+                      {lookName('outfit', OUTFITS.find((o) => o.id === p.patch.outfit)!, lang)} · {lookName('hat', HATS.find((h) => h.id === p.patch.hat)!, lang)}
                     </span>
                   </button>
                 ))}
               </div>
             </div>
             <div className="field">
-              <label>毛色</label>
+              <label>{t('account.onboarding.fur')}</label>
               <div className="ob-colors">
                 {FUR_COLORS.map((f) => (
                   <button
                     key={f.id}
                     className={`ob-color ${animal.furColor === f.id ? 'on' : ''}`}
                     style={{ background: f.hex || SPECIES_MAP[animal.species].color }}
-                    title={f.name}
+                    title={lookName('fur', f, lang)}
                     onClick={() => setAnimal({ ...animal, furColor: f.id })}
                   />
                 ))}
               </div>
             </div>
-            <p className="small muted">之后可以随时在「动物创建器」里调整更多细节。</p>
+            <p className="small muted">{t('account.onboarding.later')}</p>
             {err && <div className="login-error">{err}</div>}
             <div className="grow" />
             <div className="row" style={{ gap: 10 }}>
               <Btn kind="ghost" onClick={() => setStep(1)} disabled={saving}>
-                上一步
+                {t('account.onboarding.back')}
               </Btn>
               <Btn kind="pink" className="grow" onClick={finish} disabled={saving}>
-                {saving ? '正在保存……' : '创建玩家档案'}
+                {saving ? t('account.onboarding.saving') : t('account.onboarding.create')}
               </Btn>
             </div>
           </>
@@ -574,6 +586,7 @@ export function ProfileScreen() {
   // 删除账号的确认词按界面语言显示（中文“删除账号”、英文“DELETE ACCOUNT”），必须完整输入当前显示的那一个；
   // 发给服务器的确认值仍是原来的“删除账号”（src/account/api.ts，协议不变）
   const tr = useT();
+  const lang = useLanguage();
   const confirmWord = tr('prefs.deleteAccount.word');
 
   useEffect(() => {
@@ -584,29 +597,29 @@ export function ProfileScreen() {
   const s = account.stats;
   const winRate = s.handsPlayed ? Math.round((s.handsWon / s.handsPlayed) * 100) + '%' : '0%';
   const grid: [string, string | number][] = [
-    ['游戏场次', s.gamesPlayed],
-    ['冠军次数', s.gamesWon],
-    ['完成手数', s.handsPlayed],
-    ['胜利次数', s.handsWon],
-    ['胜率', winRate],
-    ['弃牌次数', s.folds],
-    ['全押次数', s.allIns],
-    ['最大底池', formatChips(s.biggestPot)],
-    ['最大单局盈利', formatChips(s.biggestProfit)],
-    ['最佳牌型', s.bestHand >= 0 ? HAND_NAME[s.bestHand as 0] : '—'],
-    ['总下注', formatChips(s.totalBet)],
-    ['总赢取筹码', formatChips(s.totalWinnings)],
-    ['成就', `${Object.keys(account.achievements).length}/${ACHIEVEMENTS.length}`],
-    ['已解锁动物', `${account.unlockedAnimals.length}/${SPECIES.length}`],
-    ['最高连胜', s.bestStreak],
-    ['在线局数', s.onlineHands],
+    [tr('account.profile.stat.games'), s.gamesPlayed],
+    [tr('account.profile.stat.titles'), s.gamesWon],
+    [tr('account.profile.stat.hands'), s.handsPlayed],
+    [tr('account.profile.stat.handsWon'), s.handsWon],
+    [tr('account.profile.stat.winRate'), winRate],
+    [tr('account.profile.stat.folds'), s.folds],
+    [tr('account.profile.stat.allIns'), s.allIns],
+    [tr('account.profile.stat.biggestPot'), formatChips(s.biggestPot)],
+    [tr('account.profile.stat.biggestProfit'), formatChips(s.biggestProfit)],
+    [tr('account.profile.stat.bestHand'), s.bestHand >= 0 ? handName(s.bestHand as HandCategory, lang) : '—'],
+    [tr('account.profile.stat.totalBet'), formatChips(s.totalBet)],
+    [tr('account.profile.stat.totalWon'), formatChips(s.totalWinnings)],
+    [tr('account.profile.stat.achievements'), `${Object.keys(account.achievements).length}/${ACHIEVEMENTS.length}`],
+    [tr('account.profile.stat.animals'), `${account.unlockedAnimals.length}/${SPECIES.length}`],
+    [tr('account.profile.stat.bestStreak'), s.bestStreak],
+    [tr('account.profile.stat.online'), s.onlineHands],
   ];
 
   const saveNick = async () => {
     setBusy(true);
     const e = await submitProfile({ nickname: nick });
     setBusy(false);
-    if (e) setErr(e.message);
+    if (e) setErr(e.code === 'nickname' ? nicknameErrorText(e.message) : e.message);
     else {
       setEditing(false);
       setErr(null);
@@ -615,7 +628,7 @@ export function ProfileScreen() {
 
   return (
     <div className="screen side-screen profile-screen">
-      <BackButton onClick={() => setScreen('home')} label="首页" />
+      <BackButton onClick={() => setScreen('home')} label={tr('account.profile.home')} />
       <div className="panel side-panel">
         <div className="pf-head">
           <Avatar animal={animal} src={account.avatarUrl} size="lg" />
@@ -625,41 +638,42 @@ export function ProfileScreen() {
                 <div className="row" style={{ gap: 8 }}>
                   <input className="input" autoFocus value={nick} maxLength={NICKNAME_MAX + 4} onChange={(e) => (setNick(e.target.value), setErr(null))} onKeyDown={(e) => e.key === 'Enter' && saveNick()} />
                   <Btn size="sm" onClick={saveNick} disabled={busy || !!nicknameError(nick)}>
-                    保存
+                    {tr('account.profile.save')}
                   </Btn>
                   <Btn size="sm" kind="ghost" onClick={() => (setEditing(false), setErr(null))}>
-                    取消
+                    {tr('account.profile.cancel')}
                   </Btn>
                 </div>
                 <div className={`small ${err || nicknameError(nick) ? 'err-text' : 'muted'}`} style={{ marginTop: 4 }}>
-                  {err ?? nicknameError(nick) ?? '昵称会显示在牌桌和房间里'}
+                  {err ?? nicknameErrorText(nicknameError(nick)) ?? tr('account.login.nickHint')}
                 </div>
               </>
             ) : (
               <h2 className="pf-name">
                 {account.nickname}
-                <button className="pf-edit" onClick={() => (setNick(account.nickname), setEditing(true))} title="修改游戏昵称" disabled={cached}>
+                <button className="pf-edit" onClick={() => (setNick(account.nickname), setEditing(true))} title={tr('account.profile.editNick')} disabled={cached}>
                   ✎
                 </button>
               </h2>
             )}
             <div className="small muted">
-              {SPECIES_MAP[animal.species].emoji} {SPECIES_MAP[animal.species].name} · 加入于 {new Date(account.createdAt).toLocaleDateString('zh-CN')}
+              {SPECIES_MAP[animal.species].emoji} {animalName(animal.species, lang)} ·{' '}
+              {tr('account.profile.joined', { date: lang === 'zh-CN' ? new Date(account.createdAt).toLocaleDateString('zh-CN') : formatDateTime(account.createdAt, { dateStyle: 'medium' }, lang) })}
             </div>
           </div>
         </div>
         <div className="pf-top">
           <div>
             <div className="pf-lv">Lv. {account.level}</div>
-            <div className="small muted">{account.level >= MAX_LEVEL ? '已达最高等级' : `经验值 ${formatChips(account.xp)}`}</div>
+            <div className="small muted">{account.level >= MAX_LEVEL ? tr('account.profile.maxLevel') : tr('account.profile.xp', { n: formatChips(account.xp) })}</div>
           </div>
           <div style={{ textAlign: 'right' }}>
             <div className="pf-chips">🪙 {formatChips(account.chips)}</div>
-            <div className="small muted">虚拟筹码（不是真钱）</div>
+            <div className="small muted">{tr('account.profile.virtualChips')}</div>
           </div>
         </div>
         <LevelBar />
-        {cached && <div className="pf-cached">正在显示离线缓存 · 等级、筹码与经验以服务器数据为准</div>}
+        {cached && <div className="pf-cached">{tr('account.profile.cached')}</div>}
 
         <div className="stat-grid" style={{ margin: '16px 0' }}>
           {grid.map(([k, v]) => (
@@ -677,18 +691,18 @@ export function ProfileScreen() {
 
         <div className="row wrap" style={{ gap: 10 }}>
           <Btn kind="ghost" onClick={() => setScreen('collection')}>
-            📚 收藏与成就
+            {tr('account.profile.collection')}
           </Btn>
           <Btn kind="ghost" onClick={() => setScreen('creator')}>
-            🐾 修改外观
+            {tr('account.profile.editLook')}
           </Btn>
         </div>
 
         <div className="pf-account">
-          <div className="small muted">已绑定 Google 账号 · 进度自动保存到云端，换设备登录同一账号即可恢复</div>
+          <div className="small muted">{tr('account.profile.linked')}</div>
           <div className="row wrap" style={{ gap: 10, marginTop: 10 }}>
             <Btn kind="ghost" onClick={() => signOut()}>
-              退出登录
+              {tr('account.profile.signOut')}
             </Btn>
             <Btn kind="red" size="sm" onClick={() => (setTyped(''), setConfirm(true))} disabled={cached}>
               {tr('prefs.deleteAccount.button')}

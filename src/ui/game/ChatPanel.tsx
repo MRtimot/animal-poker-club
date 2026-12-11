@@ -4,7 +4,7 @@ import { ITEM_BY_ID } from '../../core/season/collection';
 import { useCollection, ownedAll, equipped } from '../../store/collectionStore';
 import { XMAS_EMOTE_BY_EMOJI } from '../../core/season/christmasEmotes';
 import { useSettings } from '../../store/settingsStore';
-import { localizeDialogue } from '../../i18n/dialogue';
+import { localizeDialogue, useDialoguePacks } from '../../i18n/dialogue';
 import { useLanguage, useT } from '../../i18n';
 import { CHRISTMAS_EMOTES, EMOTES, QUICK_CHATS } from '../../core/protocol';
 import { useSeason } from '../../store/seasonStore';
@@ -13,6 +13,9 @@ import { sound } from '../../audio/sound';
 import { isPC } from '../../utils/pc';
 import { systemChatText } from '../common/systemChat';
 import { QUICK_CHAT_KEYS, quickChatText } from '../common/gameText';
+import { dealerName, seatName } from '../../i18n/names';
+import { DEALER_ID } from '../../core/blackjack/types';
+import type { Language } from '../../i18n';
 
 
 const NAME_COLORS = ['#ffb36b', '#5fe1ff', '#ff8cc4', '#9ff0b8', '#d6a8ff', '#ffe08a', '#8ab8ff', '#ff9a9a'];
@@ -30,6 +33,8 @@ function isNarrow() {
 export function ChatPanel({ side = 'right' }: { side?: 'left' | 'right' }) {
   const chat = useGame((s) => s.chat);
   const me = useGame((s) => s.playerId);
+  // 英文台词包按需下载：下载完成后重新取句子（之前跳过的台词也会出现）
+  useDialoguePacks((s) => s.version);
   const profanity = useSettings((s) => s.profanity);
   const lang = useLanguage();
   const t = useT();
@@ -123,7 +128,7 @@ export function ChatPanel({ side = 'right' }: { side?: 'left' | 'right' }) {
           ) : (
             <div key={m.id} className={`chat-msg ${m.kind}`}>
               <span className="who" style={{ color: m.from === me ? '#5fe1ff' : colorFor(m.from) }}>
-                {m.name}
+                {chatName(m, lang)}
                 {m.from === me ? t('table.hud.youMark') : ''}:
               </span>
               <span className="txt">{line}</span>
@@ -164,4 +169,15 @@ export function ChatPanel({ side = 'right' }: { side?: 'left' | 'right' }) {
       </div>
     </div>
   );
+}
+
+/** 聊天记录里的名字：和座位名牌一样（AI / 庄家的名字按当前语言；真人玩家的名字原样；已经离开的按真人处理） */
+function chatName(m: { from: string; name: string }, lang: Language): string {
+  const g = useGame.getState();
+  if (m.from === DEALER_ID) {
+    const d = (g.bj ?? g.bac)?.dealer.profile;
+    return d ? dealerName(m.name, d.animal.species, lang) : m.name;
+  }
+  const p = (g.view ?? g.bj ?? g.bac)?.players.find((x) => x.id === m.from);
+  return seatName({ name: m.name, isAI: p?.isAI ?? false }, lang);
 }

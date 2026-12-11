@@ -24,6 +24,7 @@ import type { BaccaratView } from '../core/baccarat/types';
 import { computeBaccaratLayout } from '../three/baccarat/layout';
 import { defeatVerdict } from './defeat/defeatRules';
 import { defeatActive } from './defeat/defeatStore';
+import { dealerName, seatName } from '../i18n/names';
 
 const GAP: Partial<Record<GameEvent['type'], number>> = {
   handStart: 200,
@@ -413,15 +414,18 @@ export function useChatReactions(view: TableView | null, bj: BlackjackView | nul
         if (age > 6000 || !dialogueAllowed(m.dialogue)) continue;
         // 21 点 / 百家乐的庄家不在座位列表里（两种牌桌的庄家编号相同）
         const dealer = bj?.dealer.profile.animal ?? bac?.dealer.profile.animal;
-        const animal = m.from === DEALER_ID ? dealer : (view ?? bj ?? bac)?.players.find((p) => p.id === m.from)?.profile.animal;
+        const seat = m.from === DEALER_ID ? null : (view ?? bj ?? bac)?.players.find((p) => p.id === m.from);
+        const animal = m.from === DEALER_ID ? dealer : seat?.profile.animal;
         if (!animal) continue;
+        // 气泡上的名字：和座位名牌一样按当前语言显示（AI / 庄家的名字有英文；真人玩家的名字原样）
+        const speakerName = m.from === DEALER_ID ? dealerName(m.name, animal.species) : seatName({ name: m.name, isAI: seat?.isAI });
         // 当前语言没有这一句台词：不显示、不朗读（不会把中文台词给英文玩家，D3）
         const line = localizeDialogue(m.dialogue, m.text);
         if (line === null) continue;
-        void playDialogue(m.from, line, m.dialogue, animal, { name: m.name });
+        void playDialogue(m.from, line, m.dialogue, animal, { name: speakerName });
         continue;
       }
-      fx.bubble(m.from, m.kind === 'chat' ? quickChatText(m.text) : m.text, m.kind === 'emote' ? 'emote' : 'chat');
+      fx.bubble(m.from, quickChatText(m.text), m.kind === 'emote' ? 'emote' : 'chat');
       sound.play('pop');
       if (m.kind === 'emote') {
         const a = EMOTE_ANIM[m.text];

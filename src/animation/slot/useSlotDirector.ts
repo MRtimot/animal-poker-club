@@ -25,6 +25,7 @@ import { dialogueAllowed, playDialogue } from '../dialoguePlayback';
 import { TimerBag } from '../timerBag';
 import { useSlotCine, resetSlotCine, slotCineBusy } from './cineStore';
 import { TIER_MS } from './profiles';
+import { dealerName } from '../../i18n/names';
 
 let skip: (() => void) | null = null;
 /** 跳过中奖演出（只跳过画面：派彩、余额都不变；数字直接显示真实派彩） */
@@ -84,7 +85,7 @@ export function useSlotDirector(view: SlotView | null) {
     // 当前语言没有这一句主持台词：不显示、不朗读（D3）
     const text = localizeDialogue(line.ref, line.text);
     if (text === null) return;
-    void playDialogue(SLOT_HOST_ID, text, line.ref, host.animal, { name: host.name });
+    void playDialogue(SLOT_HOST_ID, text, line.ref, host.animal, { name: dealerName(host.name, host.species) });
   };
 
   const ensureAmbience = (v: SlotView) => {

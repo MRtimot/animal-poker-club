@@ -9,7 +9,7 @@ import { useSettings } from '../../../store/settingsStore';
 import { useGame } from '../../../store/gameStore';
 import { session } from '../../../net/session';
 import { formatChips } from '../../../utils/format';
-import { useLanguage, useT } from '../../../i18n';
+import { useT } from '../../../i18n';
 
 const BARS: DefeatPhase[] = ['realize', 'winner', 'reaction', 'tension', 'lastword', 'prep', 'ecu', 'insert', 'silence', 'impact', 'headfall', 'collapse', 'aftermath'];
 const TENSE: DefeatPhase[] = ['tension', 'lastword', 'prep', 'ecu', 'insert', 'silence'];
@@ -26,7 +26,6 @@ export function DefeatOverlay({ gameOver = false }: { gameOver?: boolean }) {
   const seen = useSettings((s) => s.defeatSeen);
   const mode = useGame((s) => s.mode);
   const t = useT();
-  const lang = useLanguage();
 
   // 电脑：Esc 跳过演出 / 在“出局”画面上继续
   useEffect(() => {
@@ -62,10 +61,9 @@ export function DefeatOverlay({ gameOver = false }: { gameOver?: boolean }) {
       {/* 处决的一瞬间：一道刀光横过画面（减少动态效果时不显示，只保留柔和的闪光） */}
       {full && phase === 'impact' && !skipped && !seq.reduced && <div key={seq.key + '-slash'} className={`dcine-slash${seq.decap?.side === -1 ? ' flip' : ''}`} aria-hidden />}
       {/* 最后一句话：字幕（声音由角色语音播放；关闭语音时只有字幕） */}
-      {/* 最后一句话是角色台词：英文台词完成之前，英文界面不显示中文字幕（D3） */}
-      {full && phase === 'lastword' && !skipped && seq.decap?.lastWords && lang === 'zh-CN' && (
+      {full && phase === 'lastword' && !skipped && seq.decap?.lastWords && (
         <div key={seq.key + '-lw'} className="dcine-lastword" role="status">
-          「{seq.decap.lastWords}」
+          {t('table.lastWordsQuote', { text: seq.decap.lastWords })}
         </div>
       )}
       {full && <div className={`dcine-black${dark ? ' on' : ''}`} aria-hidden />}

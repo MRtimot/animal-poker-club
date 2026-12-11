@@ -5,8 +5,8 @@ import { pickLine } from '../../../core/character/dialogue';
 import { PERSONALITIES, DIFFICULTY_NAME } from '../../../core/ai/ai';
 import { SPECIES_MAP } from '../../../core/player/profile';
 import { playDialogue } from '../../../animation/dialoguePlayback';
-import { useLanguage, useT } from '../../../i18n';
-import { dialogueForLanguage } from '../../../i18n/dialogue';
+import { translate, useLanguage, useT } from '../../../i18n';
+import { dialogueForLanguage, previewDialogue, useDialoguePacks } from '../../../i18n/dialogue';
 import { animalName } from '../../../i18n/names';
 import { voice } from '../../../audio/voice';
 import { getHomeCast, RIVAL } from '../../../three/scenes/homeCast';
@@ -30,6 +30,7 @@ export function AISection() {
   const [speaking, setSpeaking] = useState(false);
   const t = useT();
   // 当前语言下的两句示范台词；没有这一句时为 null：不显示气泡、不朗读（不把中文台词给英文玩家，D3）
+  useDialoguePacks((s) => s.version); // 英文台词包下载完成后重新显示
   const think = dialogueForLanguage(lines.think.ref, lines.think.text, lang);
   const call = dialogueForLanguage(lines.call.ref, lines.call.text, lang);
 
@@ -39,14 +40,20 @@ export function AISection() {
     setNote('');
     try {
       // 当前语言还没有这两句台词：不朗读中文，说明一下（D3）
-      if (think === null || call === null) {
-        setNote(t('dialogue.unavailable'));
+      // 英文台词包可能还在下载：等它下载完再取句子（不会先说“没有台词”）。
+      // 按下载完成时的语言取句子：下载期间切回简体中文就用中文原句，不用点击时的旧语言
+      const now = await previewDialogue([lines.think, lines.call]);
+      const [thinkLine, callLine] = now.texts;
+      const say = (key: string) => translate(now.lang, key);
+      const speaker = animalName(wolf.species, now.lang);
+      if (thinkLine == null || callLine == null) {
+        setNote(say('dialogue.unavailable'));
         return;
       }
-      const r1 = await playDialogue(SPEAKER, think, lines.think.ref, wolf, { name, bubble: false, withVoice: true });
-      if (r1 === 'spoken') await playDialogue(SPEAKER, call, lines.call.ref, wolf, { name, bubble: false, withVoice: true });
-      if (r1 === 'off') setNote(t('home.ai.voiceOff'));
-      else if (r1 === 'text-only') setNote(t(voice.status() === 'ok' ? 'home.ai.tapAgain' : 'home.ai.noVoice'));
+      const r1 = await playDialogue(SPEAKER, thinkLine, lines.think.ref, wolf, { name: speaker, bubble: false, withVoice: true });
+      if (r1 === 'spoken') await playDialogue(SPEAKER, callLine, lines.call.ref, wolf, { name: speaker, bubble: false, withVoice: true });
+      if (r1 === 'off') setNote(say('home.ai.voiceOff'));
+      else if (r1 === 'text-only') setNote(say(voice.status() === 'ok' ? 'home.ai.tapAgain' : 'home.ai.noVoice'));
     } finally {
       setSpeaking(false);
     }

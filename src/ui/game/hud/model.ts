@@ -60,15 +60,20 @@ export interface FeedEntry {
   tone: 'action' | 'raise' | 'fold' | 'street' | 'win' | 'blind';
 }
 
+type FeedVerb = 'sb' | 'bb' | 'bet' | 'raiseTo' | 'call' | 'allIn' | 'fold' | 'check' | 'win' | 'winHand';
+
 /** 牌局记录（这一手发生了什么）：只包含已经演出的事件 */
 export function feedEntries(view: TableView, shown: Shown, limit = 5): FeedEntry[] {
   const upTo = shownUpTo(view, shown);
   const seat = new Map(view.players.map((p) => [p.id, p]));
   const who = (id: string) => {
     const p = seat.get(id);
-    if (!p) return { icon: '🐾', name: t('table.feed.player') };
-    return { icon: speciesEmoji(p), name: id === view.viewerId ? t('table.feed.you') : seatName(p) };
+    if (!p) return { icon: '🐾', name: t('table.feed.player'), self: false };
+    const self = id === view.viewerId;
+    return { icon: speciesEmoji(p), name: self ? t('table.feed.you') : seatName(p), self };
   };
+  // 自己的动作用第二人称（英文“You call 40”，不是“You calls 40”）；中文两种写法结果相同
+  const fk = <K extends FeedVerb>(w: { self: boolean }, k: K) => (w.self ? (`table.feed.self.${k}` as const) : (`table.feed.${k}` as const));
   const out: FeedEntry[] = [];
   // sub：同一个事件产生多行时（平分底池：每位赢家一行）区分每一行，否则列表的 key 会重复
   const push = (e: GameEvent, entry: Omit<FeedEntry, 'key'>, sub = '') => out.push({ key: `${view.handNumber}-${e.seq}${sub ? '-' + sub : ''}`, ...entry });
@@ -81,7 +86,7 @@ export function feedEntries(view: TableView, shown: Shown, limit = 5): FeedEntry
     switch (e.type) {
       case 'blind': {
         const w = who(e.playerId);
-        push(e, { icon: w.icon, text: t(e.kind === 'sb' ? 'table.feed.sb' : 'table.feed.bb', { name: w.name, n: formatChips(e.amount) }), tone: 'blind' });
+        push(e, { icon: w.icon, text: t(fk(w, e.kind === 'sb' ? 'sb' : 'bb'), { name: w.name, n: formatChips(e.amount) }), tone: 'blind' });
         break;
       }
       case 'action': {
@@ -91,13 +96,13 @@ export function feedEntries(view: TableView, shown: Shown, limit = 5): FeedEntry
         const text =
           e.action === 'raise'
             ? opening
-              ? t('table.feed.bet', { name: w.name, n: formatChips(e.betTo) })
-              : t('table.feed.raiseTo', { name: w.name, n: formatChips(e.betTo) })
+              ? t(fk(w, 'bet'), { name: w.name, n: formatChips(e.betTo) })
+              : t(fk(w, 'raiseTo'), { name: w.name, n: formatChips(e.betTo) })
             : e.action === 'call'
-              ? t('table.feed.call', { name: w.name, n: formatChips(e.added) })
+              ? t(fk(w, 'call'), { name: w.name, n: formatChips(e.added) })
               : e.action === 'allin'
-                ? t('table.feed.allIn', { name: w.name, n: formatChips(e.betTo) })
-                : t(e.action === 'fold' ? 'table.feed.fold' : 'table.feed.check', { name: w.name });
+                ? t(fk(w, 'allIn'), { name: w.name, n: formatChips(e.betTo) })
+                : t(fk(w, e.action === 'fold' ? 'fold' : 'check'), { name: w.name });
         push(e, { icon: w.icon, text, tone: e.action === 'fold' ? 'fold' : e.action === 'raise' || e.action === 'allin' ? 'raise' : 'action' });
         break;
       }
@@ -116,7 +121,7 @@ export function feedEntries(view: TableView, shown: Shown, limit = 5): FeedEntry
           const w = who(id);
           const hand = e.uncontested ? '' : view.summary?.winners.find((x) => x.playerId === id && x.handName)?.handName;
           const n = formatChips(amount);
-          push(e, { icon: '🏆', text: hand ? t('table.feed.winHand', { name: w.name, n, hand: handNameFromText(hand) }) : t('table.feed.win', { name: w.name, n }), tone: 'win' }, id);
+          push(e, { icon: '🏆', text: hand ? t(fk(w, 'winHand'), { name: w.name, n, hand: handNameFromText(hand) }) : t(fk(w, 'win'), { name: w.name, n }), tone: 'win' }, id);
         }
         break;
       }

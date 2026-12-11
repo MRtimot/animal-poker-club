@@ -63,8 +63,9 @@ export const prefsPairs = {
     noChinese: ['🔇 当前设备没有中文语音，只显示台词字幕', '🔇 This device has no Chinese voice. Only subtitles are shown.'],
     loading: ['正在检测设备上的语音…', 'Checking the voices on this device…'],
     ok: ['使用设备自带的语音合成（检测到 {n} 个中文语音），每只动物的音高、语速和语气不同', 'Uses your device’s built-in speech ({n} Chinese voices found). Each animal has its own pitch, pace and tone.'],
-    /** 英文界面：动物还没有英文台词（D3），先说明清楚，而不是只说“没有中文语音” */
-    enNote: ['动物的英文台词还在准备中；英文界面下动物暂时不说话。下面的设置会保留，之后自动生效。', 'English lines for the animals are still on the way, so the animals stay quiet in English for now. The settings below are kept and will apply once lines are available.'],
+    /** 英文界面（Phase 7.2.4：动物有了英文台词，用设备的英文语音朗读） */
+    noEnglish: ['🔇 当前设备没有英文语音，只显示台词字幕', '🔇 This device has no English voice. Only subtitles are shown.'],
+    okEnglish: ['使用设备自带的语音合成（检测到 {n} 个英文语音），每只动物的音高、语速和语气不同', 'Uses your device’s built-in speech ({n} English voices found). Each animal has its own pitch, pace and tone.'],
     quality: ['声音质量：', 'Voice quality: '],
     system: ['系统语音（System Voice）', 'System voice'],
     none: ['无（只显示字幕）', 'None (subtitles only)'],

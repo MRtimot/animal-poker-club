@@ -1,21 +1,23 @@
 // 百家乐统计（收藏页与玩家档案共用）：全部来自真实结算结果
 import { baccaratRates, type BaccaratStats as Stats } from '../../progress/baccaratStats';
 import { formatChips } from '../../utils/format';
+import { useT } from '../../i18n';
 
 export function BaccaratStatsGrid({ s }: { s: Stats }) {
   const r = baccaratRates(s);
+  const t = useT();
   const grid: [string, string | number][] = [
-    ['局数', s.rounds],
-    ['胜率（不含平）', r.winRate],
-    ['押闲胜率', `${r.playerBetWinRate}（${s.playerBets} 次）`],
-    ['押庄胜率', `${r.bankerBetWinRate}（${s.bankerBets} 次）`],
-    ['押和命中', `${r.tieBetWinRate}（${s.tieBets} 次）`],
-    ['开出：闲 / 庄 / 和', `${s.playerResults} / ${s.bankerResults} / ${s.tieResults}`],
-    ['例牌', s.naturals],
-    ['净输赢', `${r.profit > 0 ? '+' : r.profit < 0 ? '−' : ''}${formatChips(Math.abs(r.profit))}`],
-    ['单局最高赢取', formatChips(s.largestWin)],
-    ['单局最高下注', formatChips(s.largestBet)],
-    ['最高连胜', s.bestWinStreak],
+    [t('rules.stats.rounds'), s.rounds],
+    [t('rules.stats.winRateNoTie'), r.winRate],
+    [t('rules.stats.playerBetRate'), t('rules.stats.rateTimes', { rate: r.playerBetWinRate, n: s.playerBets })],
+    [t('rules.stats.bankerBetRate'), t('rules.stats.rateTimes', { rate: r.bankerBetWinRate, n: s.bankerBets })],
+    [t('rules.stats.tieBetRate'), t('rules.stats.rateTimes', { rate: r.tieBetWinRate, n: s.tieBets })],
+    [t('rules.stats.results'), `${s.playerResults} / ${s.bankerResults} / ${s.tieResults}`],
+    [t('rules.stats.naturals'), s.naturals],
+    [t('rules.stats.net'), `${r.profit > 0 ? '+' : r.profit < 0 ? '−' : ''}${formatChips(Math.abs(r.profit))}`],
+    [t('rules.stats.largestWin'), formatChips(s.largestWin)],
+    [t('rules.stats.largestBet'), formatChips(s.largestBet)],
+    [t('rules.stats.bestStreak'), s.bestWinStreak],
   ];
   return (
     <>

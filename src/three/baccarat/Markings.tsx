@@ -6,6 +6,7 @@ import type { BaccaratRules } from '../../core/baccarat/rules';
 import { TABLE_Y, type SeatLayout } from '../layout';
 import { embossDecal } from '../realism';
 import { HAND_X, HAND_Z, bacSpotPos } from './layout';
+import { translate, useLanguage } from '../../i18n';
 
 const W = 4.8;
 const D = 4.2;
@@ -46,6 +47,8 @@ function rgba(hex: string, a: number) {
 }
 
 export function BaccaratMarkings({ rules, layout, seats, accent }: { rules: BaccaratRules; layout: Map<string, SeatLayout>; seats: string[]; accent: string }) {
+  // 桌布上的字跟随界面语言（简体中文与原来相同：“PLAYER  闲”）
+  const lang = useLanguage();
   const { map, normalMap, mat } = useMemo(() => {
     const w = Math.round(W * PX);
     const h = Math.round(D * PX);
@@ -60,8 +63,8 @@ export function BaccaratMarkings({ rules, layout, seats, accent }: { rules: Bacc
         const text = rgba(accent, 0.7);
         g.lineWidth = 4;
         for (const [side, label, sub] of [
-          ['player', 'PLAYER  闲', '1 TO 1'],
-          ['banker', 'BANKER  庄', '1 TO 1 · 5% COMMISSION'],
+          ['player', translate(lang, 'table.felt.player'), '1 TO 1'],
+          ['banker', translate(lang, 'table.felt.banker'), '1 TO 1 · 5% COMMISSION'],
         ] as const) {
           const cx = side === 'player' ? -HAND_X : HAND_X;
           const [x0, y0] = toPx(cx - 0.82, HAND_Z - 0.62);
@@ -82,7 +85,7 @@ export function BaccaratMarkings({ rules, layout, seats, accent }: { rules: Bacc
         g.fillStyle = text;
         g.font = `700 ${Math.round(0.15 * PX)}px Georgia, "Songti SC", serif`;
         const [tx, ty] = toPx(0, HAND_Z - 0.18);
-        g.fillText('TIE 和', tx, ty);
+        g.fillText(translate(lang, 'table.felt.tie'), tx, ty);
         g.font = `600 ${Math.round(0.1 * PX)}px Georgia, serif`;
         g.fillText(`${rules.tiePays} TO 1`, tx, ty + 0.15 * PX);
         g.fillStyle = rgba(accent, 0.42);
@@ -93,7 +96,7 @@ export function BaccaratMarkings({ rules, layout, seats, accent }: { rules: Bacc
     );
     const mat = new THREE.MeshStandardMaterial({ map: d.map, normalMap: d.normalMap, normalScale: new THREE.Vector2(0.5, 0.5), transparent: true, depthWrite: false, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2 });
     return { ...d, mat };
-  }, [accent, rules.tiePays]);
+  }, [accent, rules.tiePays, lang]);
   const rings = useMemo(() => {
     const geo = new THREE.RingGeometry(0.15, 0.166, 40);
     const make = (c: string) => new THREE.MeshStandardMaterial({ color: c, transparent: true, opacity: 0.5, roughness: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });

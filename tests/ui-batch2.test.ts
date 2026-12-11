@@ -20,6 +20,7 @@ const read = (f: string) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8
 import { REWARD_LINES_PER_TOAST, pumpRewards, rewardToastMs, useGame } from '../src/store/gameStore';
 import { CHRISTMAS_COLLECTION, ITEM_BY_ID, progressOf, type SeasonCounters } from '../src/core/season/collection';
 import { NEAR_SORT_BELOW, defaultCollectionSort, goalPlace, nextGoal, unlockRatio } from '../src/core/season/nextGoal';
+import { translate } from '../src/i18n';
 
 const reset = (screen: 'game' | 'home' = 'game') => useGame.setState({ screen, toasts: [], rewardQueue: [], rewardHolds: [] });
 const shown = () => useGame.getState().toasts;
@@ -231,8 +232,11 @@ describe('UI2-05 手机角色创建页', () => {
     expect(tail).toMatch(/\.creator-left \{\n      height: 38dvh;/);
     expect(tail).toMatch(/\.creator-name-field label \{\n    position: absolute;/);
     const src = read('src/ui/creator/CreatorScreen.tsx');
-    expect(src).toMatch(/<label htmlFor="creator-name">动物名字（显示在头顶）<\/label>/);
-    expect(src).toMatch(/<Btn\n              className="grow"\n              onClick=\{\(\) => \{\n                if \(!name\.trim\(\)\) return toast\('请先给动物取个名字', 'error'\);\n                save\(\);\n                net\.updateProfile\(\);\n                setScreen\('quick'\);/);
+    // Phase 7.2.4：文字走词典（简体中文逐字不变）
+    expect(src).toMatch(/<label htmlFor="creator-name">\{tr\('account\.creator\.nameLabel'\)\}<\/label>/);
+    expect(translate('zh-CN', 'account.creator.nameLabel')).toBe('动物名字（显示在头顶）');
+    expect(translate('zh-CN', 'account.creator.needName')).toBe('请先给动物取个名字');
+    expect(src).toMatch(/<Btn\n              className="grow"\n              onClick=\{\(\) => \{\n                if \(!name\.trim\(\)\) return toast\(tr\('account\.creator\.needName'\), 'error'\);\n                save\(\);\n                net\.updateProfile\(\);\n                setScreen\('quick'\);/);
     expect(src).not.toMatch(/kind="pink"/);
   });
 });
@@ -313,7 +317,10 @@ describe('UI2-06 收藏页：下一个目标与默认排序', () => {
     expect(defaultCollectionSort(14, 59)).toBe('NEAR');
     expect(defaultCollectionSort(15, 59)).toBe('RARITY');
     const src = read('src/ui/collection/ChristmasCollection.tsx');
-    expect(src).toMatch(/<option value="NEAR">接近解锁优先<\/option>/);
+    // Phase 7.2.4：排序选项按 SORTS 生成、文字走词典（简体中文逐字不变）
+    expect(src).toMatch(/const SORTS: Sort\[\] = \['NEAR', 'RARITY', 'NEWEST', 'COLLECTED', 'LOCKED', 'ALPHA'\];/);
+    expect(src).toMatch(/\{SORTS\.map\(\(v\) => \(\n\s*<option key=\{v\} value=\{v\}>/);
+    expect(translate('zh-CN', 'collection.xmas.sort.NEAR')).toBe('接近解锁优先');
     // 玩家选的排序只记在本标签页（sessionStorage），不写进存档
     expect(src).toMatch(/const SORT_KEY = 'apc-collection-sort';/);
     expect(src).toMatch(/sessionStorage\.setItem\(SORT_KEY, v\)/);
@@ -325,6 +332,7 @@ describe('UI2-06 收藏页：下一个目标与默认排序', () => {
     const card = src.slice(src.indexOf('<section className="xc-goal"'), src.indexOf('</section>', src.indexOf('<section className="xc-goal"')));
     expect(card).not.toMatch(/goal\.item\.name/);
     expect(card).not.toMatch(/goal\.item\.icon/);
-    expect(card).toMatch(/？？？/);
+    expect(card).toMatch(/t\('collection\.xmas\.hidden'\)/);
+    expect(translate('zh-CN', 'collection.xmas.hidden')).toBe('？？？');
   });
 });

@@ -270,7 +270,8 @@ describe('I18N-20 快捷聊天跨语言', () => {
     expect(chat).toMatch(/session\.chat\(QUICK_CHATS\[i\]\)/);
     expect(chat).not.toMatch(/session\.chat\(q\)/);
     expect(chat).toMatch(/quickChatText\(m\.text, lang\)/);
-    expect(read('src/animation/director.ts')).toMatch(/m\.kind === 'chat' \? quickChatText\(m\.text\) : m\.text/);
+    // 气泡：聊天与短回复（例如本机 AI 的“哼～”按表情发送）都按自己的语言显示（Phase 7.2.4）
+    expect(read('src/animation/director.ts')).toMatch(/fx\.bubble\(m\.from, quickChatText\(m\.text\), m\.kind === 'emote' \? 'emote' : 'chat'\)/);
   });
 
   it('收到时：中文或英文的快捷聊天都显示成自己的语言；其他文字原样', () => {
@@ -348,9 +349,11 @@ describe('I18N-21 设置页', () => {
     expect(new URL(bugReportUrl(d, 'zh-CN')).searchParams.get('title')).toBe('[问题] ');
   });
 
-  it('英文模式下角色语音说明动物暂时不说话（D3），中文不变', () => {
+  it('英文模式下角色语音检测英文语音（Phase 7.2.4：动物有英文台词了），中文不变', () => {
     const src = read('src/ui/settings/SettingsScreen.tsx');
-    expect(src).toMatch(/\{en\s*\n\s*\? t\('prefs\.voice\.enNote'\)/);
+    expect(src).toMatch(/status === 'no-english-voice'\s*\n\s*\? t\('prefs\.voice\.noEnglish'\)/);
+    expect(src).toMatch(/t\(en \? 'prefs\.voice\.okEnglish' : 'prefs\.voice\.ok', \{ n \}\)/);
+    expect(src).not.toMatch(/prefs\.voice\.enNote/);
     expect(zh('prefs.voice.noChinese')).toBe('🔇 当前设备没有中文语音，只显示台词字幕');
   });
 });

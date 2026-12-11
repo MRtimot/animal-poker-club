@@ -399,12 +399,13 @@ describe('E3-07 房间关闭与正常通知', () => {
     a2.close();
   });
 
-  it('显示方式：严重程度表（错误 15 / 提醒 32 / 通知 2）；房间关闭与重复操作是通知；重启 / 取代仍是红色（E1 / E2 没有改 notice）', () => {
+  it('显示方式：严重程度表（错误 15 / 提醒 32 / 通知 2）；房间关闭与重复操作是通知；重启 / 取代是提醒（Phase 7.2.4 修复 O1）', () => {
     const count = (s: string) => Object.values(MSG_REGISTRY).filter((e) => e.severity === s).length;
     expect([count('error'), count('warning'), count('notice')]).toEqual([15, 32, 2]);
     expect(Object.entries(MSG_REGISTRY).filter(([, e]) => e.severity === 'notice').map(([c]) => c)).toEqual(['ROOM_CLOSED', 'DUPLICATE_ACTION']);
     const net = read('src/net/netClient.ts');
-    expect(net).toContain("g.toast(noticeText('shutdown', msg.message), 'error');");
+    expect(net).toContain("g.toast(noticeText('shutdown', msg.message), 'warning');");
+    expect(net).toContain("g.toast(noticeText('replaced', message), 'warning');");
     // 样式：error 红、warning 琥珀、info 用默认的中性样式；没有图标
     const css = read('src/styles.css');
     expect(css).toMatch(/\.toast\.error \{/);
